@@ -124,7 +124,7 @@ fun FixturesScreen(
     val leagueListState = androidx.compose.runtime.saveable.rememberSaveable(state.selected?.id, saver = androidx.compose.foundation.lazy.LazyListState.Saver) {
         androidx.compose.foundation.lazy.LazyListState()
     }
-    val tabToday = remember(state.fixtures, state.topPicks, state.handicapPicks, state.over15Picks, state.lokiPicks, state.cornerPicks, state.trendPicks, now) {
+    val tabToday = remember(state.fixtures, state.topPicks, state.handicapPicks, state.over15Picks, state.lokiPicks, state.cornerPicks, state.h1u15Picks, state.h1u25Picks, state.trendPicks, now) {
         listOf(
             Countdown.anyToday(state.fixtures.map { it.fixture.date to it.fixture.time }, now),
             Countdown.anyToday(state.topPicks.map { it.date to it.time }, now),
@@ -132,6 +132,8 @@ fun FixturesScreen(
             Countdown.anyToday(state.over15Picks.map { it.date to it.time }, now),
             Countdown.anyToday(state.lokiPicks.map { it.date to it.time }, now),
             Countdown.anyToday(state.cornerPicks.map { it.date to it.time }, now),
+            Countdown.anyToday(state.h1u15Picks.map { it.date to it.time }, now),
+            Countdown.anyToday(state.h1u25Picks.map { it.date to it.time }, now),
             Countdown.anyToday(state.trendPicks.map { it.date to it.time }, now)
         )
     }
@@ -177,7 +179,13 @@ fun FixturesScreen(
                 TabLabel("Corners", tabToday[5])
             })
             Tab(selected = section == 7, onClick = { section = 7 }, text = {
-                TabLabel("Trends", tabToday[6])
+                TabLabel("1H Under 1.5", tabToday[6])
+            })
+            Tab(selected = section == 8, onClick = { section = 8 }, text = {
+                TabLabel("1H Under 2.5", tabToday[7])
+            })
+            Tab(selected = section == 9, onClick = { section = 9 }, text = {
+                TabLabel("Trends", tabToday[8])
             })
         }
         Box(Modifier.weight(1f)) {
@@ -209,9 +217,21 @@ fun FixturesScreen(
                 emptyText = "No upcoming games have Poisson or Stats backing a corner line yet (needs corner counts in the matches file)."
             )
             else if (section == 7) TopPicksList(
+                state, onOpenTopPick, picks = state.h1u15Picks, prefix = "u15", source = "1H Under 1.5", showBest = false,
+                title = "1st half Under 1.5 goals of each week",
+                subtitle = "every game at 72%+ chance of 0 or 1 goals before half-time, from each team's half-time scores (HTHG / HTAG) · strongest first · tap a card to open the analysis",
+                emptyText = "No upcoming games qualify yet. This list needs a league whose matches file has half-time scores (HTHG / HTAG) for 60+ games."
+            )
+            else if (section == 8) TopPicksList(
+                state, onOpenTopPick, picks = state.h1u25Picks, prefix = "u25", source = "1H Under 2.5", showBest = false,
+                title = "1st half Under 2.5 goals of each week",
+                subtitle = "every game at 90%+ chance of 2 goals or fewer before half-time, from each team's half-time scores (HTHG / HTAG) · strongest first · tap a card to open the analysis",
+                emptyText = "No upcoming games qualify yet. This list needs a league whose matches file has half-time scores (HTHG / HTAG) for 60+ games."
+            )
+            else if (section == 9) TopPicksList(
                 state, onOpenTopPick, picks = state.trendPicks, prefix = "tr", source = "Trends", showBest = false,
                 title = "Trend picks of each week",
-                subtitle = "each week split by list (Top 20, Handicap, Over 1.5, Loki, Corners): the models' own picks in the markets, confidence bands and leagues that list's Report calls Strong · best 20 per list per week · tap a card to open the analysis",
+                subtitle = "each week split by list (Top 20, Handicap, Over 1.5, Loki, Corners, 1st-half goals): the models' own picks in the markets, confidence bands and leagues that list's Report calls Strong · best 20 per list per week · tap a card to open the analysis",
                 emptyText = "Nothing the models picked for upcoming games is in a Strong league or market yet. Strong needs 65%+ right over enough settled picks in the Report.",
                 header = { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { TrendSpots(state); SlipCard(state) } },
                 bySection = state.trendByList,

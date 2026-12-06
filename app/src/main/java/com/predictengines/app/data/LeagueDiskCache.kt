@@ -84,6 +84,10 @@ class LeagueDiskCache(context: Context) {
             o.put("cr", JSONObject().put("k", cp.key).put("l", cp.label)
                 .put("v", arr(cp.votes) { x -> JSONArray().put(x.model).put(x.confidence) }))
         }
+        val sm = fx.summary
+        if (sm != null && (sm.h1u15 != null || sm.h1u25 != null)) {
+            o.put("h1", JSONArray().put(sm.h1u15 ?: JSONObject.NULL).put(sm.h1u25 ?: JSONObject.NULL))
+        }
         if (c != null) {
             o.put("models", JSONArray(c.models))
             o.put("picks", arr(c.picks) { p ->
@@ -161,7 +165,9 @@ class LeagueDiskCache(context: Context) {
                             c.getString("k"), c.getString("l"),
                             list(c.getJSONArray("v")) { x -> (x as JSONArray).let { ConsensusVote(it.getString(0), it.getDouble(1)) } }
                         )
-                    }
+                    },
+                    f.optJSONArray("h1")?.let { a -> if (a.isNull(0)) null else a.getDouble(0) },
+                    f.optJSONArray("h1")?.let { a -> if (a.isNull(1)) null else a.getDouble(1) }
                 )
             } else null
             FixtureItem(

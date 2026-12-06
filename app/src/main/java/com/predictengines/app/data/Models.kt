@@ -149,7 +149,10 @@ data class FixtureSummary(
     /** Kryptonite warnings for the two teams, as of this game's date. */
     val flags: List<KryptoFlag> = emptyList(),
     /** The best corner line Poisson and/or Stats back for this game, for the Corners list; null when neither backs one. */
-    val corner: CornerListPick? = null
+    val corner: CornerListPick? = null,
+    /** Chance (%) of at most 1 / at most 2 first-half goals, only when it clears the 1st-half lists' cut-off; null otherwise. */
+    val h1u15: Double? = null,
+    val h1u25: Double? = null
 )
 
 /** One corner selection on the Corners list: [key] is e.g. "C_U10.5" or "TC_H_O5.5", [votes] who backs it. */

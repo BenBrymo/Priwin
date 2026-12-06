@@ -131,11 +131,18 @@ object TopPicksEngine {
                 backers = cp.votes, against = emptyList(), abstain = emptyList(), modelCount = 3,
                 strength = avg + 100.0 * (cp.votes.size - 1)
             )
-        } + upcoming(league, items, now) { fx ->
-            // the first-half goals pick (best line) shares this list; one backer, so it ranks among the single-backer corner picks
-            val h1 = fx.summary?.consensus?.picks?.filter { it.key.startsWith("H1_") }?.maxByOrNull { it.strength } ?: return@upcoming null
-            val p = h1.backers.firstOrNull()?.confidence ?: return@upcoming null
-            h1.copy(strength = p)
+        }
+
+    /** One of the two first-half lists: every upcoming game whose chance of [key] (1H Under 1.5 / 2.5) cleared the cut-off. */
+    fun firstHalfCandidates(league: League, items: List<FixtureItem>, key: String, now: LocalDateTime = LocalDateTime.now()): List<TopPick> =
+        upcoming(league, items, now) { fx ->
+            val p = (if (key == com.predictengines.app.engine.FirstHalfEngine.KEY_U15) fx.summary?.h1u15 else fx.summary?.h1u25) ?: return@upcoming null
+            ConsensusPick(
+                key = key, label = com.predictengines.app.engine.ConsensusEngine.label(key, "", ""),
+                group = com.predictengines.app.engine.FirstHalfEngine.GROUP,
+                backers = listOf(ConsensusVote(com.predictengines.app.engine.FirstHalfEngine.MODEL, p)),
+                against = emptyList(), abstain = emptyList(), modelCount = 3, strength = p
+            )
         }
 
     /**
