@@ -109,19 +109,24 @@ class LeagueDiskCache(context: Context) {
         if (x != null) a.put(JSONArray()
             .put(x.homeCorners ?: JSONObject.NULL).put(x.awayCorners ?: JSONObject.NULL)
             .put(x.homeCards ?: JSONObject.NULL).put(x.awayCards ?: JSONObject.NULL)
-            .put(x.homeReds ?: JSONObject.NULL).put(x.awayReds ?: JSONObject.NULL))
+            .put(x.homeReds ?: JSONObject.NULL).put(x.awayReds ?: JSONObject.NULL)
+            .put(x.htHome ?: JSONObject.NULL).put(x.htAway ?: JSONObject.NULL))
         return a
     }
 
     private fun match(a: JSONArray): Match {
         val e = a.optJSONArray(5)
         fun n(i: Int): Int? = if (e == null || e.isNull(i)) null else e.getInt(i)
-        val x = if (e == null) null else MatchExtras.fromFile(n(0), n(1), null, null, null, null)
-            ?.copy(
-                homeCards = n(2), awayCards = n(3), cards = if (n(2) != null && n(3) != null) n(2)!! + n(3)!! else null,
-                homeReds = if (e != null && e.length() > 5) n(4) else null,
-                awayReds = if (e != null && e.length() > 5) n(5) else null
-            )
+        val x = if (e == null) null else MatchExtras(
+            corners = if (n(0) != null && n(1) != null) n(0)!! + n(1)!! else null,
+            homeCorners = n(0), awayCorners = n(1),
+            cards = if (n(2) != null && n(3) != null) n(2)!! + n(3)!! else null,
+            homeCards = n(2), awayCards = n(3),
+            homeReds = if (e.length() > 5) n(4) else null,
+            awayReds = if (e.length() > 5) n(5) else null,
+            htHome = if (e.length() > 7) n(6) else null,
+            htAway = if (e.length() > 7) n(7) else null
+        ).takeUnless { it.isEmpty }
         return Match(a.getString(0), a.getString(1), a.getString(2), a.getInt(3), a.getInt(4), x)
     }
 

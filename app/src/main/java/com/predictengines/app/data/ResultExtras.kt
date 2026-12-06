@@ -21,11 +21,15 @@ data class MatchExtras(
     val awayCards: Int? = null,
     /** Red cards of each team from the matches file (already included in the card totals). */
     val homeReds: Int? = null,
-    val awayReds: Int? = null
+    val awayReds: Int? = null,
+    /** Half-time score (HTHG / HTAG in the matches file, or entered with a result). */
+    val htHome: Int? = null,
+    val htAway: Int? = null
 ) {
     val isEmpty: Boolean
         get() = corners == null && cards == null && first == null &&
-            homeCorners == null && awayCorners == null && homeCards == null && awayCards == null
+            homeCorners == null && awayCorners == null && homeCards == null && awayCards == null &&
+            htHome == null && htAway == null
 
     /** What you entered wins, field by field; anything you left empty is filled from [file] (the matches file). */
     fun orElse(file: MatchExtras?): MatchExtras {
@@ -39,20 +43,22 @@ data class MatchExtras(
             cards = if (hk != null && ak != null) hk + ak else cards ?: file.cards,
             first = first ?: file.first,
             homeCorners = hc, awayCorners = ac, homeCards = hk, awayCards = ak,
-            homeReds = homeReds ?: file.homeReds, awayReds = awayReds ?: file.awayReds
+            homeReds = homeReds ?: file.homeReds, awayReds = awayReds ?: file.awayReds,
+            htHome = htHome ?: file.htHome, htAway = htAway ?: file.htAway
         )
     }
 
     companion object {
         /** Builds extras from the file's per-team numbers. Cards = yellow + red (a missing red count counts as 0). */
-        fun fromFile(hc: Int?, ac: Int?, hy: Int?, ay: Int?, hr: Int?, ar: Int?): MatchExtras? {
+        fun fromFile(hc: Int?, ac: Int?, hy: Int?, ay: Int?, hr: Int?, ar: Int?, hth: Int? = null, hta: Int? = null): MatchExtras? {
             val hk = hy?.let { it + (hr ?: 0) }
             val ak = ay?.let { it + (ar ?: 0) }
             val x = MatchExtras(
                 corners = if (hc != null && ac != null) hc + ac else null,
                 cards = if (hk != null && ak != null) hk + ak else null,
                 homeCorners = hc, awayCorners = ac, homeCards = hk, awayCards = ak,
-                homeReds = hr, awayReds = ar
+                homeReds = hr, awayReds = ar,
+                htHome = if (hth != null && hta != null) hth else null, htAway = if (hth != null && hta != null) hta else null
             )
             return if (x.isEmpty) null else x
         }
@@ -85,7 +91,9 @@ class ResultExtrasStore(context: Context) {
                     homeCards = if (e.has("hk")) e.getInt("hk") else null,
                     awayCards = if (e.has("ak")) e.getInt("ak") else null,
                     homeReds = if (e.has("hr")) e.getInt("hr") else null,
-                    awayReds = if (e.has("ar")) e.getInt("ar") else null
+                    awayReds = if (e.has("ar")) e.getInt("ar") else null,
+                    htHome = if (e.has("th")) e.getInt("th") else null,
+                    htAway = if (e.has("ta")) e.getInt("ta") else null
                 )
             }
         }
@@ -107,6 +115,8 @@ class ResultExtrasStore(context: Context) {
             v.awayCards?.let { e.put("ak", it) }
             v.homeReds?.let { e.put("hr", it) }
             v.awayReds?.let { e.put("ar", it) }
+            v.htHome?.let { e.put("th", it) }
+            v.htAway?.let { e.put("ta", it) }
             o.put(k, e)
         }
         write(extrasFile, o)
@@ -138,4 +148,5 @@ class ResultExtrasStore(context: Context) {
 
 /** The result a fixture was settled with, e.g. "2-1|9|4|HOME" (used to notice an edited score). */
 fun settleSignature(homeGoals: Int, awayGoals: Int, x: MatchExtras?): String =
-    "$homeGoals-$awayGoals|${x?.corners ?: ""}|${x?.cards ?: ""}|${x?.first?.name ?: ""}"
+    "$homeGoals-$awayGoals|${x?.corners ?: ""}|${x?.cards ?: ""}|${x?.first?.name ?: ""}" +
+        (if (x?.htHome != null && x.htAway != null) "|${x.htHome}-${x.htAway}" else "")

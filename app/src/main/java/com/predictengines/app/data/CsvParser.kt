@@ -44,13 +44,17 @@ object CsvParser {
     private val HR_KEYS = listOf("hr", "homered", "homereds", "homeredcards")
     private val AR_KEYS = listOf("ar", "awayred", "awayreds", "awayredcards")
 
+    private val HTH_KEYS = listOf("hthg", "halftimehomegoals", "homehalftimegoals", "hthomegoals", "homegoalsht", "ht1", "hth")
+    private val HTA_KEYS = listOf("htag", "halftimeawaygoals", "awayhalftimegoals", "htawaygoals", "awaygoalsht", "ht2", "hta")
+
     private const val HEADER_SCAN_ROWS = 15
 
     /** Where the needed columns are, and which row is the header. */
     private class MatchCols(
         val headerRow: Int, val date: Int, val time: Int, val home: Int, val away: Int, val hg: Int, val ag: Int,
         val labels: List<String>,
-        val hc: Int = -1, val ac: Int = -1, val hy: Int = -1, val ay: Int = -1, val hr: Int = -1, val ar: Int = -1
+        val hc: Int = -1, val ac: Int = -1, val hy: Int = -1, val ay: Int = -1, val hr: Int = -1, val ar: Int = -1,
+        val hth: Int = -1, val hta: Int = -1
     )
 
     private fun pick(header: List<String>, keys: List<String>): Int {
@@ -82,7 +86,8 @@ object CsvParser {
             fun opt(keys: List<String>) = pick(h, keys).takeIf { it >= 0 && it !in taken } ?: -1
             return MatchCols(
                 r, date, time, home, away, hg, ag, table[r],
-                opt(HC_KEYS), opt(AC_KEYS), opt(HY_KEYS), opt(AY_KEYS), opt(HR_KEYS), opt(AR_KEYS)
+                opt(HC_KEYS), opt(AC_KEYS), opt(HY_KEYS), opt(AY_KEYS), opt(HR_KEYS), opt(AR_KEYS),
+                opt(HTH_KEYS), opt(HTA_KEYS)
             )
         }
         return null
@@ -113,14 +118,14 @@ object CsvParser {
         val agI: Int
         val dataRows: List<List<String>>
         var note: String? = null
-        var hcI = -1; var acI = -1; var hyI = -1; var ayI = -1; var hrI = -1; var arI = -1
+        var hcI = -1; var acI = -1; var hyI = -1; var ayI = -1; var hrI = -1; var arI = -1; var hthI = -1; var htaI = -1
         if (cols != null) {
-            hcI = cols.hc; acI = cols.ac; hyI = cols.hy; ayI = cols.ay; hrI = cols.hr; arI = cols.ar
+            hcI = cols.hc; acI = cols.ac; hyI = cols.hy; ayI = cols.ay; hrI = cols.hr; arI = cols.ar; hthI = cols.hth; htaI = cols.hta
             dateI = cols.date; homeI = cols.home; awayI = cols.away; hgI = cols.hg; agI = cols.ag
             dataRows = table.drop(cols.headerRow + 1)
             note = usedNote(
                 cols.labels,
-                listOf(cols.date, cols.time, cols.home, cols.away, cols.hg, cols.ag, cols.hc, cols.ac, cols.hy, cols.ay, cols.hr, cols.ar)
+                listOf(cols.date, cols.time, cols.home, cols.away, cols.hg, cols.ag, cols.hc, cols.ac, cols.hy, cols.ay, cols.hr, cols.ar, cols.hth, cols.hta)
             )
         } else if (hasTeamHeader(table)) {
             return Parsed(
@@ -154,7 +159,7 @@ object CsvParser {
                 continue
             }
             fun num(i: Int) = if (i >= 0) parseGoals(row.getOrNull(i)) else null
-            val x = MatchExtras.fromFile(num(hcI), num(acI), num(hyI), num(ayI), num(hrI), num(arI))
+            val x = MatchExtras.fromFile(num(hcI), num(acI), num(hyI), num(ayI), num(hrI), num(arI), num(hthI), num(htaI))
             out.add(Match(stripTime(row.getOrNull(dateI).orEmpty().trim()), cleanName(home), cleanName(away), hg, ag, x))
         }
         if (out.isEmpty()) {

@@ -53,7 +53,8 @@ fun inputColors() = OutlinedTextFieldDefaults.colors(
 private fun buildExtras(
     initial: MatchExtras?,
     hc: Int?, ac: Int?, hk: Int?, ak: Int?,
-    first: FirstScorer?, goalsHome: Int, goalsAway: Int
+    first: FirstScorer?, goalsHome: Int, goalsAway: Int,
+    hth: Int? = null, hta: Int? = null
 ): MatchExtras? {
     val corners = when {
         hc != null && ac != null -> hc + ac
@@ -66,7 +67,12 @@ private fun buildExtras(
         else -> null
     }
     val f = if (goalsHome > 0 && goalsAway > 0) first else null
-    val x = MatchExtras(corners, cards, f, hc, ac, hk, ak)
+    // a half-time score counts only when both halves of it are given and it doesn't exceed the final score
+    val htOk = hth != null && hta != null && hth <= goalsHome && hta <= goalsAway
+    val x = MatchExtras(
+        corners, cards, f, hc, ac, hk, ak,
+        htHome = if (htOk) hth else null, htAway = if (htOk) hta else null
+    )
     return if (x.isEmpty) null else x
 }
 
@@ -94,6 +100,8 @@ fun ScoreDialog(
     var hk by remember { mutableStateOf(initialExtras?.homeCards) }
     var ak by remember { mutableStateOf(initialExtras?.awayCards) }
     var first by remember { mutableStateOf(initialExtras?.first) }
+    var hth by remember { mutableStateOf(initialExtras?.htHome) }
+    var hta by remember { mutableStateOf(initialExtras?.htAway) }
 
     val h = hg
     val a = ag
@@ -149,6 +157,15 @@ fun ScoreDialog(
                 NumberPickerRow("$home cards", hk, 10, { hk = it }, accent = IndigoPrimary, clearable = true)
                 NumberPickerRow("$away cards", ak, 10, { ak = it }, accent = IndigoPrimary, clearable = true)
 
+                Text("Half-time score (optional)", style = MaterialTheme.typography.labelLarge, color = TextPrimary)
+                NumberPickerRow("$home at half-time", hth, 10, { hth = it }, accent = WinGreen, clearable = true)
+                NumberPickerRow("$away at half-time", hta, 10, { hta = it }, accent = WinGreen, clearable = true)
+                if (hth != null && hta != null && (hth!! > (h ?: 0) || hta!! > (a ?: 0))) {
+                    Text("The half-time score can't be higher than the final score, so it will be ignored.", style = MaterialTheme.typography.labelSmall, color = LossRed)
+                } else {
+                    Text("Lets the 1st-half goals picks be settled when your matches file has no HTHG / HTAG columns.", style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                }
+
                 if (bothScored) {
                     Text("Scored first", style = MaterialTheme.typography.labelLarge, color = TextPrimary)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -173,7 +190,7 @@ fun ScoreDialog(
             TextButton(
                 enabled = canSave,
                 onClick = {
-                    if (h != null && a != null) onSave(h, a, buildExtras(initialExtras, hc, ac, hk, ak, first, h, a))
+                    if (h != null && a != null) onSave(h, a, buildExtras(initialExtras, hc, ac, hk, ak, first, h, a, hth, hta))
                 }
             ) {
                 Text("Save", color = if (canSave) IndigoPrimary else TextMuted)

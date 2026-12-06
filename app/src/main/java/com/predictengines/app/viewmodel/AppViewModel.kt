@@ -52,6 +52,7 @@ import com.predictengines.app.data.StatRow
 import com.predictengines.app.data.TeamMatcher
 import com.predictengines.app.engine.BrymoEngine
 import com.predictengines.app.engine.ConsensusEngine
+import com.predictengines.app.engine.FirstHalfEngine
 import com.predictengines.app.engine.PoissonEngine
 import com.predictengines.app.engine.StatsEngine
 import com.predictengines.app.engine.TeamStatsEngine
@@ -89,6 +90,8 @@ data class AppUiState(
     val teams: List<String> = emptyList(),
     val matchCount: Int = 0,
     val matchesImport: ImportInfo? = null,
+    /** How many of the league's played games have a half-time score (the 1st-half goals picks need at least 60). */
+    val halfTimeCount: Int = 0,
     val fixturesImport: ImportInfo? = null,
     /** True when this league ships with its own fixtures file. */
     val builtInFixtures: Boolean = false,
@@ -329,6 +332,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     teams = data.teams,
                     matchCount = data.matches.size,
                     matchesImport = data.matchesImport,
+                    halfTimeCount = data.matches.count { m -> FirstHalfEngine.hasHalfTime(m) },
                     fixturesImport = data.fixturesImport,
                     builtInFixtures = data.builtInFixtures,
                     statsImport = data.statsImport,
@@ -728,7 +732,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 val brymo = BrymoEngine.predict(home, away, before)
                 val poisson = PoissonEngine.predict(home, away, before)
                 val stats = StatsEngine.predict(home, away, st)
-                val consensus = ConsensusEngine.compute(home, away, brymo, poisson, stats)
+                val base = ConsensusEngine.compute(home, away, brymo, poisson, stats)
+                // first-half goals picks (from the matches file's HTHG/HTAG); none when the league has no half-time data
+                val h1 = FirstHalfEngine.picks(home, away, before)
+                val consensus = if (h1.isEmpty()) base else base.copy(picks = base.picks + h1)
                 FixtureSummary(
                     consensus,
                     ConsensusEngine.handicapPick(home, away, brymo),

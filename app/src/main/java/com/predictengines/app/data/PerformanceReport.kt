@@ -173,6 +173,8 @@ object PerformanceReport {
         key == "12" -> "Home or away (no draw)"
         key == "BTTS_Y" -> "Both teams score"
         key == "BTTS_N" -> "Not both teams score"
+        key == "H1_U1.5" -> "1st half under 1.5"
+        key == "H1_U2.5" -> "1st half under 2.5"
         key.startsWith("C_") -> "Corners " + key.drop(2).replace("_", " ")
         key.startsWith("TC_H_") -> "Home team corners " + (if (key.getOrNull(5) == 'O') "over " else "under ") + key.drop(6)
         key.startsWith("TC_A_") -> "Away team corners " + (if (key.getOrNull(5) == 'O') "over " else "under ") + key.drop(6)

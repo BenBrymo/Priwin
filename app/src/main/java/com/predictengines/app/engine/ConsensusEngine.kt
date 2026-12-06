@@ -39,7 +39,7 @@ object ConsensusEngine {
     private const val CORNER_THRESHOLD = 58.0
     const val DEFAULT_MAX_PICKS = 3
 
-    private val ALL_KEYS = listOf(
+    val ALL_KEYS = listOf(
         "1", "X", "2", "1X", "X2", "12",
         "O1.5", "O2.5", "O3.5", "U1.5", "U2.5", "U3.5", "BTTS_Y", "BTTS_N"
     ) + listOf("C_O", "C_U", "TC_H_O", "TC_H_U", "TC_A_O", "TC_A_U").flatMap { p ->
@@ -355,6 +355,7 @@ object ConsensusEngine {
         key in OUTCOME_KEYS -> "1X2"
         key == "1X" || key == "X2" || key == "12" -> "Double chance"
         key.startsWith("BTTS") -> "BTTS"
+        key.startsWith("H1_") -> FirstHalfEngine.GROUP
         key.startsWith("C_") -> "Corners"
         key.startsWith("K_") -> "Cards"
         key.startsWith("TC_") -> "Team corners"
@@ -374,6 +375,8 @@ object ConsensusEngine {
         "12" -> "Either team wins (12)"
         "BTTS_Y" -> "BTTS Yes"
         "BTTS_N" -> "BTTS No"
+        FirstHalfEngine.KEY_U15 -> "1st half Under 1.5 goals"
+        FirstHalfEngine.KEY_U25 -> "1st half Under 2.5 goals"
         else -> CORNER_KEY.matchEntire(key)?.let { m ->
             val dir = if (m.groupValues[2] == "O") "over" else "under"
             val line = m.groupValues[3]

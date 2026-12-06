@@ -26,7 +26,7 @@ object StatsUpdater {
 
     /** Pick keys whose result the score alone decides. */
     fun isScoreDecided(key: String): Boolean = when {
-        key.startsWith("C_") || key.startsWith("K_") || key.startsWith("FTS") || key.startsWith("TC_") -> false
+        key.startsWith("C_") || key.startsWith("K_") || key.startsWith("FTS") || key.startsWith("TC_") || key.startsWith("H1_") -> false
         else -> true
     }
 

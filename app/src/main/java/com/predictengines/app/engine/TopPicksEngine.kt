@@ -131,6 +131,11 @@ object TopPicksEngine {
                 backers = cp.votes, against = emptyList(), abstain = emptyList(), modelCount = 3,
                 strength = avg + 100.0 * (cp.votes.size - 1)
             )
+        } + upcoming(league, items, now) { fx ->
+            // the first-half goals pick (best line) shares this list; one backer, so it ranks among the single-backer corner picks
+            val h1 = fx.summary?.consensus?.picks?.filter { it.key.startsWith("H1_") }?.maxByOrNull { it.strength } ?: return@upcoming null
+            val p = h1.backers.firstOrNull()?.confidence ?: return@upcoming null
+            h1.copy(strength = p)
         }
 
     /**

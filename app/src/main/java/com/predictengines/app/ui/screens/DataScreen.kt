@@ -168,6 +168,16 @@ fun DataScreen(
                 op = state.matchesOp?.takeIf { it.leagueId == league.id },
                 liveStep = state.loadStep
             )
+            if (state.matchCount > 0) {
+                Text(
+                    if (state.halfTimeCount >= com.predictengines.app.engine.FirstHalfEngine.MIN_LEAGUE_GAMES)
+                        "Half-time scores: ${state.halfTimeCount} games (HTHG / HTAG), so 1st-half goals picks are on for this league."
+                    else if (state.halfTimeCount > 0)
+                        "Half-time scores: only ${state.halfTimeCount} games; 1st-half goals picks need ${com.predictengines.app.engine.FirstHalfEngine.MIN_LEAGUE_GAMES}."
+                    else "No half-time scores (HTHG / HTAG columns) in this league's matches file, so it has no 1st-half goals picks.",
+                    style = MaterialTheme.typography.labelMedium, color = TextMuted
+                )
+            }
             if (state.addedScoreKeys.isNotEmpty() || state.matchCount > 0) {
                 SecondaryButton(
                     text = "Export ${league.name} matches" + if (state.addedScoreKeys.isNotEmpty()) " (incl. ${state.addedScoreKeys.size} added scores)" else "",
