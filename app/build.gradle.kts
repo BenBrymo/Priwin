@@ -12,8 +12,8 @@ android {
         applicationId = "com.predictengines.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 89
-        versionName = "12.4"
+        versionCode = 90
+        versionName = "12.5"
 
         // Priwin (pro) is the power-user app; the lite flavor is "Priwin Picks" for normal bettors.
         buildConfigField("boolean", "LITE", "false")

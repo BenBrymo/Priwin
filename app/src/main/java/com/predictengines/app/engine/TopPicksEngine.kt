@@ -136,10 +136,16 @@ object TopPicksEngine {
     /** One of the two first-half lists: every upcoming game whose chance of [key] (1H Under 1.5 / 2.5) cleared the cut-off. */
     fun firstHalfCandidates(league: League, items: List<FixtureItem>, key: String, now: LocalDateTime = LocalDateTime.now()): List<TopPick> =
         upcoming(league, items, now) { fx ->
-            val p = (if (key == com.predictengines.app.engine.FirstHalfEngine.KEY_U15) fx.summary?.h1u15 else fx.summary?.h1u25) ?: return@upcoming null
+            val sm = fx.summary
+            val p = when (key) {
+                com.predictengines.app.engine.FirstHalfEngine.KEY_U15 -> sm?.h1u15
+                com.predictengines.app.engine.FirstHalfEngine.KEY_U25 -> sm?.h1u25
+                com.predictengines.app.engine.FirstHalfEngine.KEY_O05 -> sm?.h1o05
+                else -> sm?.h2o05
+            } ?: return@upcoming null
             ConsensusPick(
                 key = key, label = com.predictengines.app.engine.ConsensusEngine.label(key, "", ""),
-                group = com.predictengines.app.engine.FirstHalfEngine.GROUP,
+                group = com.predictengines.app.engine.ConsensusEngine.category(key),
                 backers = listOf(ConsensusVote(com.predictengines.app.engine.FirstHalfEngine.MODEL, p)),
                 against = emptyList(), abstain = emptyList(), modelCount = 3, strength = p
             )

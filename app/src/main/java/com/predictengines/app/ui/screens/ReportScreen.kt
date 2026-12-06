@@ -207,6 +207,8 @@ private fun ListReportCard(source: String, weeks: List<ReportBuilder.ListWeek>) 
         "Corners" -> "Corner picks"
         "1H Under 1.5" -> "1st half Under 1.5 goals"
         "1H Under 2.5" -> "1st half Under 2.5 goals"
+        "1H Over 0.5" -> "1st half Over 0.5 goals"
+        "2H Over 0.5" -> "2nd half Over 0.5 goals"
         "Trends" -> "Trend picks"
         else -> "Over 1.5 goals"
     }

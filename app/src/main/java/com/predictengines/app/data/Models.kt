@@ -152,7 +152,10 @@ data class FixtureSummary(
     val corner: CornerListPick? = null,
     /** Chance (%) of at most 1 / at most 2 first-half goals, only when it clears the 1st-half lists' cut-off; null otherwise. */
     val h1u15: Double? = null,
-    val h1u25: Double? = null
+    val h1u25: Double? = null,
+    /** Chance (%) of a goal in the first half / in the second half, when it clears the 1H / 2H Over 0.5 lists' cut-off. */
+    val h1o05: Double? = null,
+    val h2o05: Double? = null
 )
 
 /** One corner selection on the Corners list: [key] is e.g. "C_U10.5" or "TC_H_O5.5", [votes] who backs it. */

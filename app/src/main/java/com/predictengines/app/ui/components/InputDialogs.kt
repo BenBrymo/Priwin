@@ -163,7 +163,7 @@ fun ScoreDialog(
                 if (hth != null && hta != null && (hth!! > (h ?: 0) || hta!! > (a ?: 0))) {
                     Text("The half-time score can't be higher than the final score, so it will be ignored.", style = MaterialTheme.typography.labelSmall, color = LossRed)
                 } else {
-                    Text("Lets the 1st-half goals picks be settled when your matches file has no HTHG / HTAG columns.", style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                    Text("Lets the 1st- and 2nd-half goals picks be settled when your matches file has no HTHG / HTAG columns.", style = MaterialTheme.typography.labelSmall, color = TextMuted)
                 }
 
                 if (bothScored) {

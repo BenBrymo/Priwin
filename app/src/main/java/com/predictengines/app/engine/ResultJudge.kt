@@ -24,7 +24,7 @@ object ResultJudge {
             key == "WTN_A" -> ag > hg && hg == 0
             key == "FTS_H" -> firstToScore(true, hg, ag, x)
             key == "FTS_A" -> firstToScore(false, hg, ag, x)
-            key.startsWith("H1_") -> FirstHalfEngine.judge(key, x?.htHome, x?.htAway)
+            (key.startsWith("H1_") || key.startsWith("H2_")) -> FirstHalfEngine.judge(key, x?.htHome, x?.htAway, hg, ag)
             key.startsWith("C_") -> line(key.drop(2), x?.corners)
             key.startsWith("K_") -> line(key.drop(2), x?.cards)
             key.startsWith("TC_H_") -> line(key.drop(5), x?.homeCorners)

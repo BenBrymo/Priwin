@@ -356,6 +356,7 @@ object ConsensusEngine {
         key == "1X" || key == "X2" || key == "12" -> "Double chance"
         key.startsWith("BTTS") -> "BTTS"
         key.startsWith("H1_") -> FirstHalfEngine.GROUP
+        key.startsWith("H2_") -> FirstHalfEngine.GROUP_2H
         key.startsWith("C_") -> "Corners"
         key.startsWith("K_") -> "Cards"
         key.startsWith("TC_") -> "Team corners"
@@ -377,6 +378,8 @@ object ConsensusEngine {
         "BTTS_N" -> "BTTS No"
         FirstHalfEngine.KEY_U15 -> "1st half Under 1.5 goals"
         FirstHalfEngine.KEY_U25 -> "1st half Under 2.5 goals"
+        FirstHalfEngine.KEY_O05 -> "1st half Over 0.5 goals"
+        FirstHalfEngine.KEY_2H_O05 -> "2nd half Over 0.5 goals"
         else -> CORNER_KEY.matchEntire(key)?.let { m ->
             val dir = if (m.groupValues[2] == "O") "over" else "under"
             val line = m.groupValues[3]

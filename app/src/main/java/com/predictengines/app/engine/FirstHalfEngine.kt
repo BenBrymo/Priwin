@@ -19,7 +19,10 @@ object FirstHalfEngine {
 
     const val KEY_U15 = "H1_U1.5"
     const val KEY_U25 = "H1_U2.5"
+    const val KEY_O05 = "H1_O0.5"
+    const val KEY_2H_O05 = "H2_O0.5"
     const val GROUP = "First half goals"
+    const val GROUP_2H = "Second half goals"
     const val MODEL = "Poisson"
 
     const val MIN_LEAGUE_GAMES = 60
@@ -28,8 +31,10 @@ object FirstHalfEngine {
     /** Chance (0-100) a line must clear to be offered. */
     const val BAR_U15 = 72.0
     const val BAR_U25 = 90.0
+    const val BAR_O05 = 85.0
+    const val BAR_2H_O05 = 95.0
 
-    data class Result(val u15: Double, val u25: Double, val expected: Double)
+    data class Result(val u15: Double, val u25: Double, val expected: Double, val o05h1: Double? = null, val o05h2: Double? = null)
 
     fun hasHalfTime(m: Match): Boolean = m.extras?.htHome != null && m.extras?.htAway != null
 
@@ -52,7 +57,29 @@ object FirstHalfEngine {
         return (lo + hi) / 2
     }
 
-    /** Chances (in %) of 1H total <= 1 and <= 2 for this game, or null when there isn't enough half-time data. */
+    /**
+     * A calibrated "no goals" chance for one period. [hOf]/[aOf] are the home and away goals of that period for every game.
+     * Returns a function from two teams to the chance (0-100) that the period has no goals, or null with too little data.
+     */
+    private fun noGoal(ms: List<Match>, hOf: (Match) -> Int, aOf: (Match) -> Int): ((String, String) -> Double)? {
+        val muH = ms.map(hOf).average()
+        val muA = ms.map(aOf).average()
+        if (muH <= 0.0 || muA <= 0.0) return null
+        class Acc(var att: Double = 0.0, var def: Double = 0.0, var games: Int = 0)
+        val acc = HashMap<String, Acc>()
+        for (m in ms) {
+            val h = hOf(m); val a = aOf(m)
+            acc.getOrPut(m.homeTeam) { Acc() }.also { it.att += h / muH; it.def += a / muA; it.games++ }
+            acc.getOrPut(m.awayTeam) { Acc() }.also { it.att += a / muA; it.def += h / muH; it.games++ }
+        }
+        fun att(t: String) = acc[t]?.let { (it.att + PRIOR_GAMES) / (it.games + PRIOR_GAMES) } ?: 1.0
+        fun def(t: String) = acc[t]?.let { (it.def + PRIOR_GAMES) / (it.games + PRIOR_GAMES) } ?: 1.0
+        fun expected(h: String, a: String) = (muH * att(h) * def(a) + muA * att(a) * def(h)).coerceIn(0.2, 3.5)
+        val c = calibrate(ms.map { expected(it.homeTeam, it.awayTeam) }, ms.map { hOf(it) + aOf(it) }, 0)
+        return { h, a -> cdf(expected(h, a) * c, 0) * 100.0 }
+    }
+
+    /** Chances (in %) for this game's first half (<=1 goal, <=2 goals, 1+ goals) and second half (1+ goals); null when there isn't enough half-time data. */
     fun predict(home: String, away: String, matches: List<Match>): Result? {
         val ms = matches.filter { hasHalfTime(it) }
         if (ms.size < MIN_LEAGUE_GAMES) return null
@@ -80,7 +107,15 @@ object FirstHalfEngine {
         val lam = expected(home, away)
         val c1 = calibrate(lambdas, goals, 1)
         val c2 = calibrate(lambdas, goals, 2)
-        return Result(cdf(lam * c1, 1) * 100.0, cdf(lam * c2, 2) * 100.0, lam)
+        // a first half with at least one goal, and a second half with at least one goal (full time minus half time)
+        val first = noGoal(ms, { it.extras!!.htHome!! }, { it.extras!!.htAway!! })
+        val second = ms.filter { it.homeGoals >= it.extras!!.htHome!! && it.awayGoals >= it.extras!!.htAway!! }
+            .takeIf { it.size >= MIN_LEAGUE_GAMES }
+            ?.let { sm -> noGoal(sm, { it.homeGoals - it.extras!!.htHome!! }, { it.awayGoals - it.extras!!.htAway!! }) }
+        return Result(
+            cdf(lam * c1, 1) * 100.0, cdf(lam * c2, 2) * 100.0, lam,
+            first?.let { 100.0 - it(home, away) }, second?.let { 100.0 - it(home, away) }
+        )
     }
 
     /** The first-half picks (0-2) this game clears the bar for, as consensus-style picks. Strength sits where two of three models backing would. */
@@ -99,10 +134,16 @@ object FirstHalfEngine {
         return out
     }
 
-    /** Judges a first-half key against the half-time total; null when the half-time score is unknown. */
-    fun judge(key: String, htHome: Int?, htAway: Int?): Boolean? {
+    /** Judges a first- or second-half key from the half-time score (and the final score for the second half); null when unknown. */
+    fun judge(key: String, htHome: Int?, htAway: Int?, hg: Int = 0, ag: Int = 0): Boolean? {
         if (htHome == null || htAway == null) return null
         val total = htHome + htAway
-        return when (key) { KEY_U15 -> total < 2; KEY_U25 -> total < 3; else -> null }
+        return when (key) {
+            KEY_U15 -> total < 2
+            KEY_U25 -> total < 3
+            KEY_O05 -> total > 0
+            KEY_2H_O05 -> if (hg < htHome || ag < htAway) null else (hg + ag - total) > 0
+            else -> null
+        }
     }
 }
