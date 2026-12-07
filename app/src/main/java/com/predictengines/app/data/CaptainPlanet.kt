@@ -25,6 +25,16 @@ object CaptainPlanet {
     /** A ban on a team is "t:Team@@league" and on a whole league "l:leagueId": every pick of their games is dropped. */
     private const val TEAM = "t:"
     private const val LEAGUE = "l:"
+    /** A ban on a whole list (hide its tab on the Fixtures screen) is "x:Top 20". */
+    private const val LISTHIDE = "x:"
+    /** Lists need this many settled picks, and this many weeks with settled slips, before a hide is proposed. */
+    private const val LIST_MIN_PICKS = 20
+    private const val LIST_MIN_WEEKS = 3
+
+    fun listEntry(name: String) = LISTHIDE + name
+
+    /** The lists whose tab Captain Planet hid (approved by you). */
+    fun hiddenLists(banned: Set<String>): Set<String> = banned.filter { it.startsWith(LISTHIDE) }.map { it.removePrefix(LISTHIDE) }.toSet()
 
     data class Config(
         /** Fewest settled picks of one selection before it can be judged bad (a whole market type needs twice as many). */
@@ -36,11 +46,20 @@ object CaptainPlanet {
 
     /** [key] is the ban entry. [lift] false: drop this market. true: it has recovered, lift the ban. [where] is the list or "all lists". */
     data class Proposal(
-        val key: String, val name: String, val tally: Tally, val lift: Boolean, val count: Int = tally.total, val where: String = ""
+        val key: String, val name: String, val tally: Tally, val lift: Boolean, val count: Int = tally.total, val where: String = "",
+        /** Extra reason shown after the figures (the slip losses behind a hide proposal). */
+        val note: String = ""
     ) {
+        /** True for a proposal to hide (or show again) a whole list's tab. */
+        val isList: Boolean get() = key.startsWith(LISTHIDE)
+        /** The list's own name for a list proposal ("Top 20"), else blank. */
+        val listName: String get() = if (isList) key.removePrefix(LISTHIDE) else ""
+
         val id: String get() = (if (lift) "lift:" else "ban:") + key
         val text: String
-            get() = if (lift) "$name has recovered: ${tally.correct} of the last ${tally.total} dropped picks were right (${Math.round(tally.rate)}%). Bring it back?"
+            get() = if (isList && lift) "The $name list has recovered: ${tally.correct} of the last ${tally.total} picks were right (${Math.round(tally.rate)}%). Show its tab again?"
+            else if (isList) (if (tally.total > 0) "The $name list: ${tally.correct} of ${tally.total} settled picks right (${Math.round(tally.rate)}%). " else "The $name list: ") + note + " Hide its tab on the Fixtures screen? Its picks are still written down and judged."
+            else if (lift) "$name has recovered: ${tally.correct} of the last ${tally.total} dropped picks were right (${Math.round(tally.rate)}%). Bring it back?"
             else "$name: ${tally.correct} of ${tally.total} settled picks right (${Math.round(tally.rate)}%, ${where.ifBlank { "all lists" }}). " +
                 if (key.startsWith(TEAM) || key.startsWith(LEAGUE)) "Drop all its games?" else "Drop its picks?"
     }
@@ -84,6 +103,7 @@ object CaptainPlanet {
     fun nameOf(entry: String, leagueName: (String) -> String = { it }): String {
         val at = entry.indexOf(LEAGUE_TAIL)
         val what = if (at >= 0) entry.substring(0, at) else entry
+        if (what.startsWith(LISTHIDE)) return what.substring(LISTHIDE.length) + " list (tab hidden)"
         if (what.startsWith(LEAGUE)) return leagueName(what.substring(LEAGUE.length)) + " (the whole league)"
         if (what.startsWith(TEAM)) {
             val team = what.substring(TEAM.length)
@@ -106,7 +126,8 @@ object CaptainPlanet {
      */
     fun proposals(
         records: Collection<PredictionRecord>, visible: Set<String>, cfg: Config,
-        banned: Set<String>, declined: Map<String, Int>, today: LocalDate = LocalDate.now()
+        banned: Set<String>, declined: Map<String, Int>, today: LocalDate = LocalDate.now(),
+        entries: Collection<ListPicksStore.Entry> = emptyList()
     ): List<Proposal> {
         val from = PerformanceReport.cutoff(cfg.window, today)
         fun inWindow(r: PredictionRecord) = from == null || DateUtils.parse(r.date)?.let { !it.isBefore(from) } == true
@@ -162,11 +183,35 @@ object CaptainPlanet {
             if (t.total < cfg.minPicks || PerformanceReport.verdict(t, PerformanceReport.MIN_TEAM) != PerformanceReport.Verdict.AVOID) continue
             out.add(Proposal(teamEntry(id.second, id.first), id.second + " (" + x.first().leagueName + ")", t, false, where = "all lists"))
         }
+        // a whole list whose picks are Avoid, or whose slips keep losing 3+ legs in the same week (slips get combined)
+        val byId = records.associateBy { it.id }
+        for (src in Trends.BASE_SOURCES.toList().sorted()) {
+            if (LISTHIDE + src in banned) continue
+            val recs = records.filter { it.source == src && it.leagueId in visible && inWindow(it) }
+            val t = tally(recs)
+            val pickBad = t.total >= LIST_MIN_PICKS && PerformanceReport.verdict(t, PerformanceReport.MIN_GROUP) == PerformanceReport.Verdict.AVOID
+            val h = Slips.history(entries.filter { it.leagueId in visible }, byId, src, from)
+            val slipBad = h.weeks >= LIST_MIN_WEEKS && h.badWeeks >= 2 && h.badWeeks * 2 >= h.weeks
+            if (!pickBad && !slipBad) continue
+            val note = (if (h.slips > 0) "${h.bad} of ${h.slips} settled slips lost ${Slips.BAD_LOSSES}+ legs" +
+                (if (h.badWeeks > 0) ", and in ${h.badWeeks} of ${h.weeks} weeks two or more did" else "") + "." else "") +
+                (if (pickBad && !slipBad) " Under 50% right is the Report's Avoid." else "")
+            out.add(Proposal(listEntry(src), "$src list", t, false, count = t.total + h.slips, where = "that list", note = note.trim()))
+        }
         val open = out.filter { p -> p.count >= (declined[p.id]?.plus(RETRY_AFTER) ?: 0) }.toMutableList()
 
         // recovery of dropped markets, judged on the picks that were kept off the lists
         val hidden = records.filter { it.source == HIDDEN_SOURCE && it.leagueId in visible }
         for (entry in banned) {
+            if (entry.startsWith(LISTHIDE)) {
+                // the list keeps recording its picks while its tab is hidden, so its latest picks show whether it has recovered
+                val src = entry.removePrefix(LISTHIDE)
+                val recent = records.filter { it.source == src && it.leagueId in visible }.sortedByDescending { it.date }.take(RECENT)
+                val t = tally(recent)
+                val p = Proposal(entry, "$src list", t, true, recent.size)
+                if (t.total >= RECENT_MIN && t.rate >= RECOVER_RATE && p.count >= (declined[p.id]?.plus(RETRY_AFTER) ?: 0)) open.add(p)
+                continue
+            }
             val x = hidden.filter { covers(entry, it.key, it.group, it.leagueId) || coversGame(entry, it.leagueId, it.home, it.away) }
             val recent = x.sortedByDescending { it.date }.take(RECENT)
             val t = tally(recent)

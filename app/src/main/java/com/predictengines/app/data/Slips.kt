@@ -18,6 +18,43 @@ object Slips {
     }
 
     /**
+     * How a list's slips did in your record: [slips] settled slips (every leg settled, or already 3+ legs lost), [bad] of them lost
+     * 3 or more legs, over [weeks] weeks with a settled slip, of which [badWeeks] had two or more such slips (the weeks that hurt
+     * when slips are combined). Slips are rebuilt from the recorded picks the way they are shown: a week's picks by strength,
+     * one per game, cut into slips of [size].
+     */
+    data class History(val weeks: Int, val slips: Int, val bad: Int, val badWeeks: Int) {
+        val badRate: Double get() = if (slips == 0) 0.0 else bad * 100.0 / slips
+    }
+
+    const val BAD_LOSSES = 3
+
+    fun history(
+        entries: Collection<ListPicksStore.Entry>, marks: Map<String, PredictionRecord>, source: String,
+        from: java.time.LocalDate? = null, size: Int = SIZE
+    ): History {
+        var weeks = 0; var slips = 0; var bad = 0; var badWeeks = 0
+        val mine = entries.filter { e ->
+            e.source == source && (from == null || DateUtils.parse(e.date)?.let { !it.isBefore(from) } == true)
+        }
+        for ((_, wk) in mine.groupBy { ReportBuilder.weekStartOf(it.date) }) {
+            val seen = HashSet<String>()
+            val legs = wk.sortedWith(compareByDescending<ListPicksStore.Entry> { it.strength }.thenBy { it.date })
+                .filter { seen.add("${it.leagueId}|${it.date}|${it.home}|${it.away}") }
+            var weekSlips = 0; var weekBad = 0
+            for (chunk in legs.chunked(size)) {
+                val lost = chunk.count { marks[it.id]?.correct == false }
+                val allSettled = chunk.all { marks[it.id] != null }
+                if (!allSettled && lost < BAD_LOSSES) continue
+                weekSlips++
+                if (lost >= BAD_LOSSES) weekBad++
+            }
+            if (weekSlips > 0) { weeks++; slips += weekSlips; bad += weekBad; if (weekBad >= 2) badWeeks++ }
+        }
+        return History(weeks, slips, bad, badWeeks)
+    }
+
+    /**
      * [ranked] is the week's picks, strongest first, with their rank. Only the strongest pick of each game is kept,
      * so no slip holds the same game twice; then every [size] picks make a slip (the last may be short).
      */

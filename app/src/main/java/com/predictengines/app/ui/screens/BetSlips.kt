@@ -62,7 +62,8 @@ private fun BetSlipCard(slip: Slips.Slip, source: String, state: AppUiState, onO
     val right = slip.legs.count { correct(it.pick) == true }
     val wrong = slip.legs.count { correct(it.pick) == false }
     val subtitle = when {
-        allPlayed && right + wrong > 0 -> "$right of ${right + wrong} settled picks right" + if (wrong == 0 && right == slip.legs.size) " · slip landed" else if (wrong > 0) " · slip lost" else ""
+        wrong >= Slips.BAD_LOSSES && !allPlayed -> "$right right, $wrong lost so far · slip lost (${Slips.BAD_LOSSES}+ legs lost)"
+        allPlayed && right + wrong > 0 -> "$right of ${right + wrong} settled picks right" + if (wrong == 0 && right == slip.legs.size) " · slip landed" else if (wrong > 0) " · slip lost ($wrong ${if (wrong == 1) "leg" else "legs"} lost)" else ""
         slip.chance != null -> "All ${slip.legs.size} land: about ${pct(slip.chance!!)}"
         else -> "No record yet for these picks, so no chance can be worked out"
     }

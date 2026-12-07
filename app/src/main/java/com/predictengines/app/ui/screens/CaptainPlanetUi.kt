@@ -48,18 +48,18 @@ fun CaptainPlanetCard(
         state.cpProposals.forEach { p ->
             Spacer(Modifier.height(6.dp))
             Text(
-                if (p.lift) "Bring back ${p.name}?" else "Drop ${p.name}?",
+                if (p.isList) (if (p.lift) "Show the ${p.listName} tab again?" else "Hide the ${p.listName} tab?") else if (p.lift) "Bring back ${p.name}?" else "Drop ${p.name}?",
                 style = MaterialTheme.typography.titleSmall, color = DrawAmber
             )
             Text(p.text, style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = { onDecide(p, true) }) { Text(if (p.lift) "Approve: bring it back" else "Approve: drop it", color = IndigoPrimary) }
+                TextButton(onClick = { onDecide(p, true) }) { Text(if (p.isList) (if (p.lift) "Approve: show it" else "Approve: hide it") else if (p.lift) "Approve: bring it back" else "Approve: drop it", color = IndigoPrimary) }
                 TextButton(onClick = { onDecide(p, false) }) { Text("Not now", color = TextMuted) }
             }
         }
         if (state.cpBans.isNotEmpty()) {
             Spacer(Modifier.height(8.dp))
-            Text("Dropped markets", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
+            Text("Dropped markets and hidden lists", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
             state.cpBans.sortedBy { CaptainPlanet.nameOf(it, leagueName) }.forEach { k ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(CaptainPlanet.nameOf(k, leagueName), style = MaterialTheme.typography.bodyMedium, color = TextPrimary, modifier = Modifier.weight(1f))
@@ -89,7 +89,8 @@ fun CaptainPlanetCard(
         }
         Text(
             "A market is bad when the Report marks it Avoid: under 50% right over enough settled picks, for a market type (BTTS) or one selection (BTTS Yes). Nothing is dropped until you approve. " +
-                "An approved market is dropped from every list and from the consensus picks on fixture cards, in all leagues; a market that is bad in one league only is proposed for that league alone. Each model's own card is unchanged.",
+                "An approved market is dropped from every list and from the consensus picks on fixture cards, in all leagues; a market that is bad in one league only is proposed for that league alone. Each model's own card is unchanged. " +
+                "A whole list is proposed for hiding when its picks are Avoid (20+ settled), or when in at least half of your weeks two or more of its slips lost 3+ legs (slips get combined, so those weeks hurt most). Hiding only removes its tab; its picks are still tracked, and you are asked to bring it back when it recovers.",
             style = MaterialTheme.typography.bodySmall, color = TextMuted
         )
     }

@@ -368,7 +368,8 @@ fun AppRoot(vm: AppViewModel) {
                         onSaveScores = vm::saveScores,
                         scoreHints = vm::scoreHints,
                         jumpToResults = jumpToResults,
-                        onPostpone = vm::setPostponed
+                        onPostpone = vm::setPostponed,
+                        onDecide = vm::captainDecide
                     )
                     Tab.MATCHUP -> MatchupScreen(
                         state = state,

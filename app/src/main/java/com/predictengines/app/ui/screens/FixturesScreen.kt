@@ -115,7 +115,8 @@ fun FixturesScreen(
     onSaveScores: (List<AppViewModel.ScoreEntry>) -> Unit,
     scoreHints: (home: String, away: String) -> List<ScoreCell> = { _, _ -> emptyList() },
     jumpToResults: Int = 0,
-    onPostpone: (fixtureId: Int, on: Boolean) -> Unit = { _, _ -> }
+    onPostpone: (fixtureId: Int, on: Boolean) -> Unit = { _, _ -> },
+    onDecide: (com.predictengines.app.data.CaptainPlanet.Proposal, Boolean) -> Unit = { _, _ -> }
 ) {
     var section by rememberSaveable { mutableIntStateOf(0) }
     // Worked out here (not inside each sub-tab) and only when their inputs change, so opening a sub-tab is cheap.
@@ -140,6 +141,11 @@ fun FixturesScreen(
             Countdown.anyToday(state.trendPicks.map { it.date to it.time }, now)
         )
     }
+    // lists Captain Planet hid (you approved) lose their tab; their picks are still tracked
+    val hiddenLists = remember(state.cpBans) { com.predictengines.app.data.CaptainPlanet.hiddenLists(state.cpBans) }
+    val listOfSection = remember { mapOf(2 to "Top 20", 3 to "Handicap", 4 to "Over 1.5", 5 to "Loki", 6 to "Corners", 7 to "1H Under 1.5", 8 to "1H Under 2.5", 9 to "1H Over 0.5", 10 to "2H Over 0.5", 11 to "Team 1-3 goals") }
+    val shownSections = remember(hiddenLists) { (0..12).filter { listOfSection[it] !in hiddenLists } }
+    androidx.compose.runtime.LaunchedEffect(shownSections) { if (section !in shownSections) section = 0 }
     val waitingResults = remember(state.fixtures, state.scores, state.postponed, now) { missingResults(state).size }
     // The "games need results" prompt asks for the Results sub-tab.
     androidx.compose.runtime.LaunchedEffect(jumpToResults) { if (jumpToResults > 0) section = 1 }
@@ -150,7 +156,7 @@ fun FixturesScreen(
     val lite = com.predictengines.app.BuildConfig.LITE
     Column(modifier = Modifier.fillMaxSize()) {
         if (!lite) ScrollableTabRow(
-            selectedTabIndex = section, containerColor = Color.Transparent, contentColor = IndigoPrimary,
+            selectedTabIndex = shownSections.indexOf(section).coerceAtLeast(0), containerColor = Color.Transparent, contentColor = IndigoPrimary,
             edgePadding = 8.dp
         ) {
             Tab(selected = section == 0, onClick = { section = 0 }, text = {
@@ -166,34 +172,34 @@ fun FixturesScreen(
                     }
                 }
             })
-            Tab(selected = section == 2, onClick = { section = 2 }, text = {
+            if ("Top 20" !in hiddenLists) Tab(selected = section == 2, onClick = { section = 2 }, text = {
                 TabLabel("Top 20 picks", tabToday[1])
             })
-            Tab(selected = section == 3, onClick = { section = 3 }, text = {
+            if ("Handicap" !in hiddenLists) Tab(selected = section == 3, onClick = { section = 3 }, text = {
                 TabLabel("Handicap", tabToday[2])
             })
-            Tab(selected = section == 4, onClick = { section = 4 }, text = {
+            if ("Over 1.5" !in hiddenLists) Tab(selected = section == 4, onClick = { section = 4 }, text = {
                 TabLabel("Over 1.5", tabToday[3])
             })
-            Tab(selected = section == 5, onClick = { section = 5 }, text = {
+            if ("Loki" !in hiddenLists) Tab(selected = section == 5, onClick = { section = 5 }, text = {
                 TabLabel("Loki", tabToday[4])
             })
-            Tab(selected = section == 6, onClick = { section = 6 }, text = {
+            if ("Corners" !in hiddenLists) Tab(selected = section == 6, onClick = { section = 6 }, text = {
                 TabLabel("Corners", tabToday[5])
             })
-            Tab(selected = section == 7, onClick = { section = 7 }, text = {
+            if ("1H Under 1.5" !in hiddenLists) Tab(selected = section == 7, onClick = { section = 7 }, text = {
                 TabLabel("1H Under 1.5", tabToday[6])
             })
-            Tab(selected = section == 8, onClick = { section = 8 }, text = {
+            if ("1H Under 2.5" !in hiddenLists) Tab(selected = section == 8, onClick = { section = 8 }, text = {
                 TabLabel("1H Under 2.5", tabToday[7])
             })
-            Tab(selected = section == 9, onClick = { section = 9 }, text = {
+            if ("1H Over 0.5" !in hiddenLists) Tab(selected = section == 9, onClick = { section = 9 }, text = {
                 TabLabel("1H Over 0.5", tabToday[8])
             })
-            Tab(selected = section == 10, onClick = { section = 10 }, text = {
+            if ("2H Over 0.5" !in hiddenLists) Tab(selected = section == 10, onClick = { section = 10 }, text = {
                 TabLabel("2H Over 0.5", tabToday[9])
             })
-            Tab(selected = section == 11, onClick = { section = 11 }, text = {
+            if ("Team 1-3 goals" !in hiddenLists) Tab(selected = section == 11, onClick = { section = 11 }, text = {
                 TabLabel("Team 1-3 goals", tabToday[10])
             })
             Tab(selected = section == 12, onClick = { section = 12 }, text = {
@@ -203,63 +209,63 @@ fun FixturesScreen(
         Box(Modifier.weight(1f)) {
             if (section == 0) LeagueFixtures(state, parts, leagueListState, onOpen, onGoToData, onMark, onLink, onSaveScore, onRemoveScore, scoreHints, onPostpone)
             else if (section == 1) ResultsEntry(state, onSaveScore, scoreHints, onPostpone)
-            else if (section == 2) TopPicksList(state, onOpenTopPick)
+            else if (section == 2) TopPicksList(state, onOpenTopPick, onDecide = onDecide)
             else if (section == 3) TopPicksList(
-                state, onOpenTopPick, picks = state.handicapPicks, prefix = "h", source = "Handicap", showBest = false,
+                state, onOpenTopPick, onDecide = onDecide, picks = state.handicapPicks, prefix = "h", source = "Handicap", showBest = false,
                 title = "Brymo handicap picks of each week",
                 subtitle = "best 20 per week across all leagues · Brymo's strongest +2 handicap pick per game · tap a card to open the analysis",
                 emptyText = "No upcoming games have a Brymo handicap pick yet."
             )
             else if (section == 4) TopPicksList(
-                state, onOpenTopPick, picks = state.over15Picks, prefix = "o", source = "Over 1.5", showBest = false,
+                state, onOpenTopPick, onDecide = onDecide, picks = state.over15Picks, prefix = "o", source = "Over 1.5", showBest = false,
                 title = "Over 1.5 goals of each week",
                 subtitle = "best 20 per week across all leagues · backed by Poisson and/or Stats, both backing it first · tap a card to open the analysis",
                 emptyText = "No upcoming games have Poisson or Stats backing Over 1.5 goals yet."
             )
             else if (section == 5) TopPicksList(
-                state, onOpenTopPick, picks = state.lokiPicks, prefix = "l", source = "Loki", showBest = false,
+                state, onOpenTopPick, onDecide = onDecide, picks = state.lokiPicks, prefix = "l", source = "Loki", showBest = false,
                 title = "Loki picks of each week",
                 subtitle = "picks made from Kryptonite flags, e.g. a team that just lost its winning streak: its opponent to win or draw · the Backed-by line names the Loki · tap a card to open the analysis",
                 emptyText = "No upcoming games trigger a Loki yet. Lokis can be switched on and off on the Data tab."
             )
             else if (section == 6) TopPicksList(
-                state, onOpenTopPick, picks = state.cornerPicks, prefix = "c", source = "Corners", showBest = false,
+                state, onOpenTopPick, onDecide = onDecide, picks = state.cornerPicks, prefix = "c", source = "Corners", showBest = false,
                 title = "Corner picks of each week",
                 subtitle = "best 20 per week across all leagues · each game's best corner line, backed by Poisson and/or Stats, both backing it first · tap a card to open the analysis",
                 emptyText = "No upcoming games have Poisson or Stats backing a corner line yet (needs corner counts in the matches file)."
             )
             else if (section == 7) TopPicksList(
-                state, onOpenTopPick, picks = state.h1u15Picks, prefix = "u15", source = "1H Under 1.5", showBest = false,
+                state, onOpenTopPick, onDecide = onDecide, picks = state.h1u15Picks, prefix = "u15", source = "1H Under 1.5", showBest = false,
                 title = "1st half Under 1.5 goals of each week",
                 subtitle = "every game at 72%+ chance of 0 or 1 goals before half-time, from each team's half-time scores (HTHG / HTAG) · strongest first · tap a card to open the analysis",
                 emptyText = "No upcoming games qualify yet. This list needs a league whose matches file has half-time scores (HTHG / HTAG) for 60+ games."
             )
             else if (section == 8) TopPicksList(
-                state, onOpenTopPick, picks = state.h1u25Picks, prefix = "u25", source = "1H Under 2.5", showBest = false,
+                state, onOpenTopPick, onDecide = onDecide, picks = state.h1u25Picks, prefix = "u25", source = "1H Under 2.5", showBest = false,
                 title = "1st half Under 2.5 goals of each week",
                 subtitle = "every game at 90%+ chance of 2 goals or fewer before half-time, from each team's half-time scores (HTHG / HTAG) · strongest first · tap a card to open the analysis",
                 emptyText = "No upcoming games qualify yet. This list needs a league whose matches file has half-time scores (HTHG / HTAG) for 60+ games."
             )
             else if (section == 9) TopPicksList(
-                state, onOpenTopPick, picks = state.h1o05Picks, prefix = "o1", source = "1H Over 0.5", showBest = false,
+                state, onOpenTopPick, onDecide = onDecide, picks = state.h1o05Picks, prefix = "o1", source = "1H Over 0.5", showBest = false,
                 title = "1st half Over 0.5 goals of each week",
                 subtitle = "every game at 85%+ chance of a goal before half-time, from each team's half-time scores (HTHG / HTAG) · strongest first · tap a card to open the analysis",
                 emptyText = "No upcoming games qualify yet. This list needs a league whose matches file has half-time scores (HTHG / HTAG) for 60+ games."
             )
             else if (section == 10) TopPicksList(
-                state, onOpenTopPick, picks = state.h2o05Picks, prefix = "o2", source = "2H Over 0.5", showBest = false,
+                state, onOpenTopPick, onDecide = onDecide, picks = state.h2o05Picks, prefix = "o2", source = "2H Over 0.5", showBest = false,
                 title = "2nd half Over 0.5 goals of each week",
                 subtitle = "every game at 95%+ chance of a goal after half-time (full time minus half time, from HTHG / HTAG) · strongest first · tap a card to open the analysis",
                 emptyText = "No upcoming games qualify yet. This list needs a league whose matches file has half-time scores (HTHG / HTAG) for 60+ games."
             )
             else if (section == 11) TopPicksList(
-                state, onOpenTopPick, picks = state.teamGoalPicks, prefix = "tg", source = "Team 1-3 goals", showBest = false,
+                state, onOpenTopPick, onDecide = onDecide, picks = state.teamGoalPicks, prefix = "tg", source = "Team 1-3 goals", showBest = false,
                 title = "Team to score 1-3 goals, each week",
                 subtitle = "every game where one side has a 70%+ chance of scoring 1, 2 or 3 goals (not none, not 4+), from Poisson's expected goals · the likelier side per game · strongest first · tap a card to open the analysis",
                 emptyText = "No upcoming games have a side at 70%+ yet (needs enough played matches in the league)."
             )
             else if (section == 12) TopPicksList(
-                state, onOpenTopPick, picks = state.trendPicks, prefix = "tr", source = "Trends", showBest = false,
+                state, onOpenTopPick, onDecide = onDecide, picks = state.trendPicks, prefix = "tr", source = "Trends", showBest = false,
                 title = "Trend picks of each week",
                 subtitle = "each week split by list (Top 20, Handicap, Over 1.5, Loki, Corners, the 1st/2nd-half goals lists): the models' own picks in the markets, confidence bands and leagues that list's Report calls Strong · best 20 per list per week · tap a card to open the analysis",
                 emptyText = "Nothing the models picked for upcoming games is in a Strong league or market yet. Strong needs 65%+ right over enough settled picks in the Report.",
@@ -291,7 +297,8 @@ private fun TopPicksList(
     header: (@Composable () -> Unit)? = null,
     /** When set, each week is split into one row per list (name to its picks) instead of one row. */
     bySection: Map<String, List<TopPick>>? = null,
-    sectionNote: (String) -> String? = { null }
+    sectionNote: (String) -> String? = { null },
+    onDecide: (com.predictengines.app.data.CaptainPlanet.Proposal, Boolean) -> Unit = { _, _ -> }
 ) {
     // every week card starts folded; the keys here are the ones the user has opened
     var unfolded by rememberSaveable { mutableStateOf(emptySet<String>()) }
@@ -330,6 +337,7 @@ private fun TopPicksList(
         }
         return
     }
+    val slipHistory = remember(state.listEntries, state.marks, source) { com.predictengines.app.data.Slips.history(state.listEntries, state.marks, source) }
     // each list's picks split by week once, not on every redraw
     val sectionWeeks = remember(bySection) {
         bySection?.mapValues { (_, l) -> l.groupBy { ReportBuilder.weekStartOf(it.date) } }
@@ -355,6 +363,25 @@ private fun TopPicksList(
                 title = title,
                 subtitle = "${picks.size} picks · " + (subtitle ?: "best 20 per week across all leagues, ranked within the week · tap a card to open the analysis"),
                 accentColor = WinGreen
+            ) {}
+        }
+        // Captain Planet's proposal to hide this list, and how its slips have done (3+ legs lost is a slip you can't combine)
+        state.cpProposals.firstOrNull { it.isList && !it.lift && it.listName == source }?.let { p ->
+            item(key = "hide_$prefix") {
+                AppCard(title = "Hide this list?", subtitle = p.text, accentColor = LossRed) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = { onDecide(p, true) }) { Text("Hide the tab", color = IndigoPrimary) }
+                        TextButton(onClick = { onDecide(p, false) }) { Text("Not now", color = TextMuted) }
+                    }
+                }
+            }
+        }
+        if (slipHistory.slips > 0) item(key = "hist_$prefix") {
+            AppCard(
+                title = "Slip record",
+                subtitle = "${slipHistory.bad} of ${slipHistory.slips} settled slips lost ${com.predictengines.app.data.Slips.BAD_LOSSES}+ legs (${Math.round(slipHistory.badRate)}%)" +
+                    (if (slipHistory.badWeeks > 0) " · ${slipHistory.badWeeks} of ${slipHistory.weeks} weeks had two or more such slips" else " · no week had two such slips"),
+                accentColor = if (slipHistory.badWeeks > 0) LossRed else WinGreen
             ) {}
         }
         if (header != null) item { header() }

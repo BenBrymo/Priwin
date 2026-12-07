@@ -1323,7 +1323,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private fun checkCaptain() {
         val cfg = repo.loadCaptainConfig()
         val visible = _state.value.leagues.map { it.id }.toSet()
-        val props = com.predictengines.app.data.CaptainPlanet.proposals(_state.value.marks.values, visible, cfg, repo.captainBans(), repo.captainDeclined())
+        val props = com.predictengines.app.data.CaptainPlanet.proposals(_state.value.marks.values, visible, cfg, repo.captainBans(), repo.captainDeclined(),
+            entries = _state.value.listEntries)
         _state.update { it.copy(cpProposals = props, cpBans = repo.captainBans(), cpConfig = cfg) }
         if (!cfg.notify) return
         val seen = repo.captainSeen()
@@ -1342,7 +1343,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             _state.update { it.copy(cpBans = repo.captainBans(), cpProposals = it.cpProposals.filter { x -> x.key != p.key }) }
             topCache = null
             refreshTopPicks()
-            postMessage(if (p.lift) "${p.name} is back on the lists." else "${p.name} picks are now dropped from every list.")
+            postMessage(if (p.isList) (if (p.lift) "The ${p.listName} tab is back." else "The ${p.listName} tab is hidden. Its picks are still tracked.") else if (p.lift) "${p.name} is back on the lists." else "${p.name} picks are now dropped from every list.")
         } else {
             repo.saveCaptainDeclined(repo.captainDeclined() + (p.id to p.count))
             _state.update { it.copy(cpProposals = it.cpProposals.filter { x -> x.id != p.id }) }
