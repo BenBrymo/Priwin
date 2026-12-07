@@ -68,7 +68,7 @@ private fun StaleBanner(state: AppUiState) {
     if (days < STALE_DAYS) return
     AppCard(
         title = "These picks may be out of date",
-        subtitle = "The data is $days days old (made ${packDate(state.packAt)}). Open the About tab and tap Check for updates.",
+        subtitle = "Tap the cog on Home and choose Check for updates.",
         accentColor = LossRed
     ) {}
 }
@@ -113,7 +113,7 @@ internal fun packStale(state: AppUiState): Int? {
 @Composable
 fun LiteSlipsScreen(state: AppUiState, onOpenPick: (TopPick) -> Unit) {
     val lists = listOf(
-        "Best mix" to Trends.SOURCE, "Top picks" to "Top 20", "Over 1.5" to "Over 1.5", "Handicap" to "Handicap", "Corners" to "Corners"
+        "Best mix" to Trends.SOURCE, "Top picks" to "Top 20", "Over 1.5 goals" to "Over 1.5", "Handicap" to "Handicap", "Corners" to "Corners"
     )
     var sel by rememberSaveable { mutableIntStateOf(0) }
     val source = lists[sel].second
@@ -134,7 +134,7 @@ fun LiteSlipsScreen(state: AppUiState, onOpenPick: (TopPick) -> Unit) {
         item {
             Text("This week's slips", style = MaterialTheme.typography.headlineMedium, color = TextPrimary)
             Text(
-                "Ready-made slips of 8 games, strongest first. Each slip shows the chance that every pick lands. Predictions are not guarantees: only bet what you can afford to lose.",
+                "Ready-made slips of 8 games. Tap a pick for the details.",
                 style = MaterialTheme.typography.bodyMedium, color = TextSecondary
             )
         }
@@ -147,8 +147,8 @@ fun LiteSlipsScreen(state: AppUiState, onOpenPick: (TopPick) -> Unit) {
             item {
                 AppCard(
                     title = if (state.topPicksLoading) "Getting the picks ready..." else "No slip is ready yet",
-                    subtitle = if (state.topPicksLoading) "This takes a moment the first time."
-                    else "There are no picks for the coming games in this list yet. Check for updates on the About tab, or try another list.",
+                    subtitle = if (state.topPicksLoading) "One moment..."
+                    else "Nothing here yet. Try another list.",
                     accentColor = IndigoPrimary
                 ) {}
             }
@@ -172,7 +172,7 @@ fun LiteTodayScreen(state: AppUiState, onOpenPick: (TopPick) -> Unit) {
         item {
             Text("Singles for today and tomorrow", style = MaterialTheme.typography.headlineMedium, color = TextPrimary)
             Text(
-                "Tap a pick to see the game's analysis. Strong means this kind of pick has landed 65% or more in our record; Risky means less than 55%.",
+                "Tap a pick for the details.",
                 style = MaterialTheme.typography.bodyMedium, color = TextSecondary
             )
         }
@@ -180,7 +180,7 @@ fun LiteTodayScreen(state: AppUiState, onOpenPick: (TopPick) -> Unit) {
             item {
                 AppCard(
                     title = if (state.topPicksLoading) "Getting the picks ready..." else "No picks for today or tomorrow",
-                    subtitle = if (state.topPicksLoading) "This takes a moment the first time." else "Look at this week's slips, or check for updates on the About tab.",
+                    subtitle = if (state.topPicksLoading) "One moment..." else "Have a look at this week's slips.",
                     accentColor = IndigoPrimary
                 ) {}
             }
@@ -217,7 +217,7 @@ fun LiteRecordScreen(state: AppUiState) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Our record", style = MaterialTheme.typography.headlineMedium, color = TextPrimary)
         Text(
-            "Every pick that has been settled is counted here, wins and losses, so you can judge the picks for yourself.",
+            "Every finished pick is counted, wins and losses.",
             style = MaterialTheme.typography.bodyMedium, color = TextSecondary
         )
         for ((title, data) in listOf("Last 4 weeks" to reports.first, "All time" to reports.second)) {
@@ -228,7 +228,7 @@ fun LiteRecordScreen(state: AppUiState) {
                     right += t.correct; all += t.total
                     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(name, style = MaterialTheme.typography.bodyMedium, color = TextPrimary, modifier = Modifier.weight(1f))
-                        if (t.total == 0) Text("no settled picks", style = MaterialTheme.typography.labelMedium, color = TextMuted)
+                        if (t.total == 0) Text("no picks yet", style = MaterialTheme.typography.labelMedium, color = TextMuted)
                         else Text(
                             "${t.correct} of ${t.total} right · ${Math.round(t.rate)}%", style = MaterialTheme.typography.titleSmall,
                             color = if (t.rate >= 65) WinGreen else if (t.rate < 50) LossRed else TextPrimary
@@ -245,7 +245,7 @@ fun LiteRecordScreen(state: AppUiState) {
             }
         }
         Text(
-            "A pick that is right most of the time still loses sometimes, and a slip of 8 needs every pick to land. Past results do not promise future ones.",
+            "Even good picks lose sometimes. Past results are no promise.",
             style = MaterialTheme.typography.labelMedium, color = TextMuted
         )
     }
@@ -257,12 +257,12 @@ fun LiteAboutScreen(state: AppUiState, onCheck: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("About Priwin Picks", style = MaterialTheme.typography.headlineMedium, color = TextPrimary)
         AppCard(
-            title = "Picks data",
-            subtitle = if (state.packAt > 0L) "Updated ${packDate(state.packAt)}" else "Using the data that came with the app",
+            title = "Picks",
+            subtitle = if (state.packAt > 0L) "Updated ${packDate(state.packAt)}" else "Using the picks that came with the app",
             accentColor = IndigoPrimary
         ) {
             Text(
-                if (BuildConfig.PACK_URL.isBlank()) "Online updates are not set up in this build." else "The app checks for new picks when it opens. You can also check now.",
+                if (BuildConfig.PACK_URL.isBlank()) "Updates are not available in this version." else "New picks load when you open the app.",
                 style = MaterialTheme.typography.bodyMedium, color = TextSecondary
             )
             if (BuildConfig.PACK_URL.isNotBlank()) {
@@ -272,8 +272,8 @@ fun LiteAboutScreen(state: AppUiState, onCheck: () -> Unit) {
         }
         AppCard(title = "How to read the picks", accentColor = WinGreen) {
             Text(
-                "Strong: this kind of pick has landed 65% or more in our record.\nGood: 55% or more.\nRisky: less than 55%, or too few results to tell.\n\n" +
-                    "A slip is 8 games, one pick per game. The chance shown is every pick landing, worked out from how often each kind of pick has landed. It assumes the games do not affect each other, so treat it as a guide, not a promise.",
+"Strong: our most reliable kind of pick.\nGood: a solid pick.\nRisky: a bit of a gamble.\n\n" +
+                    "A slip is 8 games, one pick each. Safer slip, Balanced and Long shot show how hard it is for every pick to land. It is a guide, not a promise.",
                 style = MaterialTheme.typography.bodyMedium, color = TextSecondary
             )
         }

@@ -130,7 +130,7 @@ private fun SlipTile(slip: Slips.Slip, onClick: () -> Unit) {
             Column {
                 Text("Slip ${slip.number}", style = MaterialTheme.typography.titleLarge, color = TextPrimary)
                 Text(
-                    "${slip.legs.size} picks" + (slip.chance?.let { " · all land about ${if (it < 1.0) "<1" else Math.round(it).toString()}%" } ?: ""),
+                    "${slip.legs.size} picks · ${LiteLabels.slipTag(slip.chance)}",
                     style = MaterialTheme.typography.labelMedium, color = TextSecondary
                 )
                 Spacer(Modifier.height(10.dp))
@@ -152,7 +152,7 @@ private fun RecordStrip(state: AppUiState, onClick: () -> Unit) {
     AppCard(onClick = onClick) {
         if (all == 0) {
             Text("Our record", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-            Text("It builds as games finish. Every settled pick is counted here, wins and losses.", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+            Text("Builds up as games finish.", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
             return@AppCard
         }
         val pct = (100.0 * right / all).toFloat()
@@ -162,7 +162,7 @@ private fun RecordStrip(state: AppUiState, onClick: () -> Unit) {
         Row(verticalAlignment = Alignment.Bottom) {
             Text("${shown.toInt()}%", style = MaterialTheme.typography.headlineLarge, color = if (pct >= 65) WinGreen else if (pct < 50) LossRed else TextPrimary)
             Spacer(Modifier.width(10.dp))
-            Text("right over the last 4 weeks", style = MaterialTheme.typography.bodyMedium, color = TextSecondary, modifier = Modifier.padding(bottom = 6.dp))
+            Text("right in the last 4 weeks", style = MaterialTheme.typography.bodyMedium, color = TextSecondary, modifier = Modifier.padding(bottom = 6.dp))
         }
         Spacer(Modifier.height(10.dp))
         LinearProgressIndicator(
@@ -171,7 +171,7 @@ private fun RecordStrip(state: AppUiState, onClick: () -> Unit) {
             color = IndigoPrimary, trackColor = OutlineSubtle
         )
         Spacer(Modifier.height(6.dp))
-        Text("$right of $all settled picks · tap for every list", style = MaterialTheme.typography.labelMedium, color = TextMuted)
+        Text("$right of $all picks · tap for more", style = MaterialTheme.typography.labelMedium, color = TextMuted)
     }
 }
 
@@ -196,7 +196,7 @@ fun LiteHomeScreen(
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
                 Column(Modifier.weight(1f)) {
                     Text(greeting(), style = MaterialTheme.typography.headlineLarge, color = TextPrimary)
-                    Text("Predictions and slips · 18+ · bet responsibly", style = MaterialTheme.typography.labelMedium, color = TextMuted)
+                    Text("18+ · Bet responsibly", style = MaterialTheme.typography.labelMedium, color = TextMuted)
                 }
                 IconButton(onClick = onAbout) { Icon(Icons.Outlined.Settings, contentDescription = "About and settings", tint = TextSecondary) }
             }
@@ -204,7 +204,7 @@ fun LiteHomeScreen(
         if (stale != null) item {
             AppCard(
                 title = "These picks may be out of date",
-                subtitle = "The data is $stale days old. Open settings (the cog) and tap Check for updates.",
+                subtitle = "Tap the cog at the top and choose Check for updates.",
                 accentColor = LossRed
             ) {}
         }
@@ -214,7 +214,7 @@ fun LiteHomeScreen(
                 if (singles.isEmpty()) {
                     AppCard(
                         title = if (state.topPicksLoading) "Getting today's picks ready..." else "No picks for today or tomorrow",
-                        subtitle = if (state.topPicksLoading) "This takes a moment the first time." else "Have a look at this week's slips below, or check for updates in settings.",
+                        subtitle = if (state.topPicksLoading) "One moment..." else "Check this week's slips below.",
                         accentColor = IndigoPrimary
                     ) {}
                 } else {
@@ -230,7 +230,7 @@ fun LiteHomeScreen(
                 if (slips.isEmpty()) {
                     AppCard(
                         title = "No slip is ready yet",
-                        subtitle = "Slips of 8 games appear here as soon as this week's picks are ready.",
+                        subtitle = "Check back soon.",
                         accentColor = IndigoPrimary
                     ) {}
                 } else {

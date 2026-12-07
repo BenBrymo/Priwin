@@ -20,12 +20,18 @@ object LiteLabels {
     /** The pick's name without the technical reasons. */
     fun pickName(tp: TopPick): String = tp.pick.label.substringBefore(" · ")
 
-    /** One plain line: how many of the models back it and how often this kind of pick has landed. */
-    fun why(tp: TopPick): String {
-        val p = tp.pick
-        val parts = ArrayList<String>()
-        if (p.modelCount > 0 && p.backers.isNotEmpty()) parts += "${p.backers.size} of ${p.modelCount} models back it"
-        if (p.hit > 0) parts += "this kind of pick has landed ${Math.round(p.hit)}% of the time in our record"
-        return parts.joinToString(" · ").replaceFirstChar { it.uppercase() }
+    /** One short plain line under a pick, no numbers. */
+    fun why(tp: TopPick): String = when (grade(tp)) {
+        Grade.STRONG -> "One of our most reliable kinds of pick"
+        Grade.GOOD -> "A solid pick"
+        Grade.RISKY -> "A bit of a gamble"
+    }
+
+    /** A slip's outlook as a tag instead of a percentage ([chance] is every pick landing, 0-100). */
+    fun slipTag(chance: Double?): String = when {
+        chance == null -> "New picks"
+        chance >= 10.0 -> "Safer slip"
+        chance >= 4.0 -> "Balanced"
+        else -> "Long shot"
     }
 }

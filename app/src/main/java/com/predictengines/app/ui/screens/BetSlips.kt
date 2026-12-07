@@ -65,8 +65,9 @@ private fun BetSlipCard(slip: Slips.Slip, source: String, state: AppUiState, onO
     val right = slip.legs.count { correct(it.pick) == true }
     val wrong = slip.legs.count { correct(it.pick) == false }
     val subtitle = when {
-        wrong >= Slips.BAD_LOSSES && !allPlayed -> "$right right, $wrong lost so far · slip lost (${Slips.BAD_LOSSES}+ legs lost)"
+        wrong >= Slips.BAD_LOSSES && !allPlayed -> if (com.predictengines.app.BuildConfig.LITE) "$right right, $wrong lost so far · slip lost" else "$right right, $wrong lost so far · slip lost (${Slips.BAD_LOSSES}+ legs lost)"
         allPlayed && right + wrong > 0 -> "$right of ${right + wrong} settled picks right" + if (wrong == 0 && right == slip.legs.size) " · slip landed" else if (wrong > 0) " · slip lost ($wrong ${if (wrong == 1) "leg" else "legs"} lost)" else ""
+        com.predictengines.app.BuildConfig.LITE -> com.predictengines.app.data.LiteLabels.slipTag(slip.chance)
         slip.chance != null -> "All ${slip.legs.size} land: about ${pct(slip.chance!!)}"
         else -> "No record yet for these picks, so no chance can be worked out"
     }
@@ -92,11 +93,11 @@ private fun BetSlipCard(slip: Slips.Slip, source: String, state: AppUiState, onO
                     c == true -> Text("✓", style = MaterialTheme.typography.titleLarge, color = WinGreen)
                     c == false -> Text("✗", style = MaterialTheme.typography.titleLarge, color = LossRed)
                     DateUtils.isPlayed(tp.date, tp.time) -> Text("awaiting", style = MaterialTheme.typography.labelSmall, color = DrawAmber)
-                    leg.hit != null -> Text("${Math.round(leg.hit)}%", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
+                    leg.hit != null && !com.predictengines.app.BuildConfig.LITE -> Text("${Math.round(leg.hit)}%", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
                 }
             }
         }
-        if (!allPlayed && slip.chance != null) {
+        if (!allPlayed && slip.chance != null && !com.predictengines.app.BuildConfig.LITE) {
             Spacer(Modifier.height(6.dp))
             Text(
                 "All ${slip.legs.size} land: about ${pct(slip.chance!!)} (a cautious ${pct(slip.cautious ?: 0.0)}). Expect about ${"%.1f".format(Locale.US, slip.expected)} of ${slip.legs.size} to land." +
