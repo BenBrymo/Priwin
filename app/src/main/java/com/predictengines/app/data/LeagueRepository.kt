@@ -88,6 +88,11 @@ class LeagueRepository(context: Context) {
 
     fun savePostponed(s: Set<String>) { prefs.edit().putString("post_keys", s.joinToString("\n")).apply() }
 
+    /** Lists set to show only their best picks (20 a week). Kept under a results_ key so Backup & Restore carries it. */
+    fun bestOnlyLists(): Set<String> = prefs.getString("results_best_only", "").orEmpty().split('\n').filter { it.isNotBlank() }.toSet()
+
+    fun saveBestOnlyLists(s: Set<String>) { prefs.edit().putString("results_best_only", s.joinToString("\n")).apply() }
+
     fun captainBans(): Set<String> = prefs.getString("cp_bans", "").orEmpty().split('\n').filter { it.isNotBlank() }.toSet()
 
     fun saveCaptainBans(b: Set<String>) { prefs.edit().putString("cp_bans", b.joinToString("\n")).apply() }

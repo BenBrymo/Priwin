@@ -116,7 +116,8 @@ fun FixturesScreen(
     scoreHints: (home: String, away: String) -> List<ScoreCell> = { _, _ -> emptyList() },
     jumpToResults: Int = 0,
     onPostpone: (fixtureId: Int, on: Boolean) -> Unit = { _, _ -> },
-    onDecide: (com.predictengines.app.data.CaptainPlanet.Proposal, Boolean) -> Unit = { _, _ -> }
+    onDecide: (com.predictengines.app.data.CaptainPlanet.Proposal, Boolean) -> Unit = { _, _ -> },
+    onBestOnly: (String, Boolean) -> Unit = { _, _ -> }
 ) {
     var section by rememberSaveable { mutableIntStateOf(0) }
     // Worked out here (not inside each sub-tab) and only when their inputs change, so opening a sub-tab is cheap.
@@ -209,68 +210,68 @@ fun FixturesScreen(
         Box(Modifier.weight(1f)) {
             if (section == 0) LeagueFixtures(state, parts, leagueListState, onOpen, onGoToData, onMark, onLink, onSaveScore, onRemoveScore, scoreHints, onPostpone)
             else if (section == 1) ResultsEntry(state, onSaveScore, scoreHints, onPostpone)
-            else if (section == 2) TopPicksList(state, onOpenTopPick, onDecide = onDecide)
+            else if (section == 2) TopPicksList(state, onOpenTopPick, onDecide = onDecide, onBestOnly = onBestOnly)
             else if (section == 3) TopPicksList(
-                state, onOpenTopPick, onDecide = onDecide, picks = state.handicapPicks, prefix = "h", source = "Handicap", showBest = false,
+                state, onOpenTopPick, onDecide = onDecide, onBestOnly = onBestOnly, allPicks = state.handicapPicks, prefix = "h", source = "Handicap", showBest = false,
                 title = "Brymo handicap picks of each week",
                 subtitle = "every pick per week across all leagues · Brymo's strongest +2 handicap pick per game · tap a card to open the analysis",
                 emptyText = "No upcoming games have a Brymo handicap pick yet."
             )
             else if (section == 4) TopPicksList(
-                state, onOpenTopPick, onDecide = onDecide, picks = state.over15Picks, prefix = "o", source = "Over 1.5", showBest = false,
+                state, onOpenTopPick, onDecide = onDecide, onBestOnly = onBestOnly, allPicks = state.over15Picks, prefix = "o", source = "Over 1.5", showBest = false,
                 title = "Over 1.5 goals of each week",
                 subtitle = "every pick per week across all leagues · backed by Poisson and/or Stats, both backing it first · tap a card to open the analysis",
                 emptyText = "No upcoming games have Poisson or Stats backing Over 1.5 goals yet."
             )
             else if (section == 5) TopPicksList(
-                state, onOpenTopPick, onDecide = onDecide, picks = state.lokiPicks, prefix = "l", source = "Loki", showBest = false,
+                state, onOpenTopPick, onDecide = onDecide, onBestOnly = onBestOnly, allPicks = state.lokiPicks, prefix = "l", source = "Loki", showBest = false,
                 title = "Loki picks of each week",
                 subtitle = "picks made from Kryptonite flags, e.g. a team that just lost its winning streak: its opponent to win or draw · the Backed-by line names the Loki · tap a card to open the analysis",
                 emptyText = "No upcoming games trigger a Loki yet. Lokis can be switched on and off on the Data tab."
             )
             else if (section == 6) TopPicksList(
-                state, onOpenTopPick, onDecide = onDecide, picks = state.cornerPicks, prefix = "c", source = "Corners", showBest = false,
+                state, onOpenTopPick, onDecide = onDecide, onBestOnly = onBestOnly, allPicks = state.cornerPicks, prefix = "c", source = "Corners", showBest = false,
                 title = "Corner picks of each week",
                 subtitle = "every pick per week across all leagues · each game's best corner line, backed by Poisson and/or Stats, both backing it first · tap a card to open the analysis",
                 emptyText = "No upcoming games have Poisson or Stats backing a corner line yet (needs corner counts in the matches file)."
             )
             else if (section == 7) TopPicksList(
-                state, onOpenTopPick, onDecide = onDecide, picks = state.h1u15Picks, prefix = "u15", source = "1H Under 1.5", showBest = false,
+                state, onOpenTopPick, onDecide = onDecide, onBestOnly = onBestOnly, allPicks = state.h1u15Picks, prefix = "u15", source = "1H Under 1.5", showBest = false,
                 title = "1st half Under 1.5 goals of each week",
                 subtitle = "every game at 72%+ chance of 0 or 1 goals before half-time, from each team's half-time scores (HTHG / HTAG) · strongest first · tap a card to open the analysis",
                 emptyText = "No upcoming games qualify yet. This list needs a league whose matches file has half-time scores (HTHG / HTAG) for 60+ games."
             )
             else if (section == 8) TopPicksList(
-                state, onOpenTopPick, onDecide = onDecide, picks = state.h1u25Picks, prefix = "u25", source = "1H Under 2.5", showBest = false,
+                state, onOpenTopPick, onDecide = onDecide, onBestOnly = onBestOnly, allPicks = state.h1u25Picks, prefix = "u25", source = "1H Under 2.5", showBest = false,
                 title = "1st half Under 2.5 goals of each week",
                 subtitle = "every game at 90%+ chance of 2 goals or fewer before half-time, from each team's half-time scores (HTHG / HTAG) · strongest first · tap a card to open the analysis",
                 emptyText = "No upcoming games qualify yet. This list needs a league whose matches file has half-time scores (HTHG / HTAG) for 60+ games."
             )
             else if (section == 9) TopPicksList(
-                state, onOpenTopPick, onDecide = onDecide, picks = state.h1o05Picks, prefix = "o1", source = "1H Over 0.5", showBest = false,
+                state, onOpenTopPick, onDecide = onDecide, onBestOnly = onBestOnly, allPicks = state.h1o05Picks, prefix = "o1", source = "1H Over 0.5", showBest = false,
                 title = "1st half Over 0.5 goals of each week",
                 subtitle = "every game at 85%+ chance of a goal before half-time, from each team's half-time scores (HTHG / HTAG) · strongest first · tap a card to open the analysis",
                 emptyText = "No upcoming games qualify yet. This list needs a league whose matches file has half-time scores (HTHG / HTAG) for 60+ games."
             )
             else if (section == 10) TopPicksList(
-                state, onOpenTopPick, onDecide = onDecide, picks = state.h2o05Picks, prefix = "o2", source = "2H Over 0.5", showBest = false,
+                state, onOpenTopPick, onDecide = onDecide, onBestOnly = onBestOnly, allPicks = state.h2o05Picks, prefix = "o2", source = "2H Over 0.5", showBest = false,
                 title = "2nd half Over 0.5 goals of each week",
                 subtitle = "every game at 95%+ chance of a goal after half-time (full time minus half time, from HTHG / HTAG) · strongest first · tap a card to open the analysis",
                 emptyText = "No upcoming games qualify yet. This list needs a league whose matches file has half-time scores (HTHG / HTAG) for 60+ games."
             )
             else if (section == 11) TopPicksList(
-                state, onOpenTopPick, onDecide = onDecide, picks = state.teamGoalPicks, prefix = "tg", source = "Team 1-3 goals", showBest = false,
+                state, onOpenTopPick, onDecide = onDecide, onBestOnly = onBestOnly, allPicks = state.teamGoalPicks, prefix = "tg", source = "Team 1-3 goals", showBest = false,
                 title = "Team to score 1-3 goals, each week",
                 subtitle = "every game where one side has a 70%+ chance of scoring 1, 2 or 3 goals (not none, not 4+), from Poisson's expected goals · the likelier side per game · strongest first · tap a card to open the analysis",
                 emptyText = "No upcoming games have a side at 70%+ yet (needs enough played matches in the league)."
             )
             else if (section == 12) TopPicksList(
-                state, onOpenTopPick, onDecide = onDecide, picks = state.trendPicks, prefix = "tr", source = "Trends", showBest = false,
+                state, onOpenTopPick, onDecide = onDecide, onBestOnly = onBestOnly, allPicks = state.trendPicks, prefix = "tr", source = "Trends", showBest = false,
                 title = "Trend picks of each week",
                 subtitle = "each week split by list (Top 20, Handicap, Over 1.5, Loki, Corners, the 1st/2nd-half goals lists): the models' own picks in the markets, confidence bands and leagues that list's Report calls Strong · every pick per list per week · tap a card to open the analysis",
                 emptyText = "Nothing the models picked for upcoming games is in a Strong league or market yet. Strong needs 65%+ right over enough settled picks in the Report.",
                 header = { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { TrendSpots(state); SlipCard(state) } },
-                bySection = state.trendByList,
+                allSections = state.trendByList,
                 sectionNote = { name ->
                     val rows = state.trendStrong.filter { it.isGlobal && it.leagueName.substringBefore(',') == name }
                     val parts = rows.filter { it.scope == "band" }.map { "${it.name} confidence ${it.shortText}" } +
@@ -287,7 +288,7 @@ fun FixturesScreen(
 private fun TopPicksList(
     state: AppUiState,
     onOpenTopPick: (TopPick) -> Unit,
-    picks: List<TopPick> = state.topPicks,
+    allPicks: List<TopPick> = state.topPicks,
     prefix: String = "t",
     source: String = "Top 20",
     showBest: Boolean = true,
@@ -296,10 +297,16 @@ private fun TopPicksList(
     emptyText: String = "No upcoming predictable fixtures in any league yet. Add fixtures files (built in or loaded on the Data tab) and the strongest picks will be ranked here.",
     header: (@Composable () -> Unit)? = null,
     /** When set, each week is split into one row per list (name to its picks) instead of one row. */
-    bySection: Map<String, List<TopPick>>? = null,
+    allSections: Map<String, List<TopPick>>? = null,
     sectionNote: (String) -> String? = { null },
-    onDecide: (com.predictengines.app.data.CaptainPlanet.Proposal, Boolean) -> Unit = { _, _ -> }
+    onDecide: (com.predictengines.app.data.CaptainPlanet.Proposal, Boolean) -> Unit = { _, _ -> },
+    onBestOnly: (String, Boolean) -> Unit = { _, _ -> }
 ) {
+    // "Best picks only" keeps each week's 20 strongest (plus the ones already played); the Top 20 list is that already
+    val canTrim = source != "Top 20"
+    val bestOn = canTrim && source in state.bestOnly
+    val picks = remember(allPicks, bestOn) { if (bestOn) bestOfWeeks(allPicks) else allPicks }
+    val bySection = remember(allSections, bestOn) { if (bestOn) allSections?.mapValues { (_, l) -> bestOfWeeks(l) } else allSections }
     // every week card starts folded; the keys here are the ones the user has opened
     var unfolded by rememberSaveable { mutableStateOf(emptySet<String>()) }
     // Cards on the other lists say when their league and market is a strong or cold spot in your data.
@@ -363,7 +370,12 @@ private fun TopPicksList(
                 title = title,
                 subtitle = "${picks.size} picks · " + (subtitle ?: "best 20 per week across all leagues, ranked within the week · tap a card to open the analysis"),
                 accentColor = WinGreen
-            ) {}
+            ) {
+                if (canTrim) Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    com.predictengines.app.ui.components.PillChip("Every pick", selected = !bestOn, onClick = { onBestOnly(source, false) })
+                    com.predictengines.app.ui.components.PillChip("Best 20 a week", selected = bestOn, onClick = { onBestOnly(source, true) })
+                }
+            }
         }
         // Captain Planet's proposal to hide this list, and how its slips have done (3+ legs lost is a slip you can't combine)
         state.cpProposals.firstOrNull { it.isList && !it.lift && it.listName == source }?.let { p ->
@@ -463,6 +475,13 @@ private fun TopPicksList(
         }
     }
 }
+
+/** Each week's 20 strongest upcoming picks, plus every pick already played; the order stays strongest first. */
+private fun bestOfWeeks(list: List<TopPick>): List<TopPick> =
+    list.groupBy { ReportBuilder.weekStartOf(it.date) }.values.flatMap { week ->
+        var room = (20 - week.count { DateUtils.isPlayed(it.date, it.time) }).coerceAtLeast(0)
+        week.filter { if (DateUtils.isPlayed(it.date, it.time)) true else if (room > 0) { room--; true } else false }
+    }
 
 private class ListResult(val played: Boolean, val correct: Boolean?, val score: Match?)
 
