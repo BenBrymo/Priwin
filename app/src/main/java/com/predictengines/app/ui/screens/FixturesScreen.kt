@@ -302,7 +302,7 @@ private fun TopPicksList(
     onDecide: (com.predictengines.app.data.CaptainPlanet.Proposal, Boolean) -> Unit = { _, _ -> },
     onBestOnly: (String, Boolean) -> Unit = { _, _ -> }
 ) {
-    // "Best picks only" keeps each week's 20 strongest (plus the ones already played); the Top 20 list is that already
+    // "Best picks only" keeps each week's 30 strongest (plus the ones already played); the Top 20 list is that already
     val canTrim = source != "Top 20"
     val bestOn = canTrim && source in state.bestOnly
     val picks = remember(allPicks, bestOn) { if (bestOn) bestOfWeeks(allPicks) else allPicks }
@@ -373,7 +373,7 @@ private fun TopPicksList(
             ) {
                 if (canTrim) Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     com.predictengines.app.ui.components.PillChip("Every pick", selected = !bestOn, onClick = { onBestOnly(source, false) })
-                    com.predictengines.app.ui.components.PillChip("Best 20 a week", selected = bestOn, onClick = { onBestOnly(source, true) })
+                    com.predictengines.app.ui.components.PillChip("Best 30 a week", selected = bestOn, onClick = { onBestOnly(source, true) })
                 }
             }
         }
@@ -476,10 +476,12 @@ private fun TopPicksList(
     }
 }
 
-/** Each week's 20 strongest upcoming picks, plus every pick already played; the order stays strongest first. */
+/** Each week's 30 strongest upcoming picks, plus every pick already played; the order stays strongest first. */
+private const val BEST_PER_WEEK = 30
+
 private fun bestOfWeeks(list: List<TopPick>): List<TopPick> =
     list.groupBy { ReportBuilder.weekStartOf(it.date) }.values.flatMap { week ->
-        var room = (20 - week.count { DateUtils.isPlayed(it.date, it.time) }).coerceAtLeast(0)
+        var room = (BEST_PER_WEEK - week.count { DateUtils.isPlayed(it.date, it.time) }).coerceAtLeast(0)
         week.filter { if (DateUtils.isPlayed(it.date, it.time)) true else if (room > 0) { room--; true } else false }
     }
 
