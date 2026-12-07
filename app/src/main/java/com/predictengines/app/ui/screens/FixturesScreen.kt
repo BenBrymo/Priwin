@@ -454,11 +454,11 @@ private fun TopPicksList(
                     }
                     slipItems(
                         "${key}_$name", sub.mapIndexed { i, p -> (i + 1) to p },
-                        if (name == "Played") PerformanceReport.ALL_LISTS else name, source, state, onOpenTopPick
+                        if (name == "Played") PerformanceReport.ALL_LISTS else name, source, state, onOpenTopPick, weekTitle = title
                     )
                 }
             } else if (open) {
-                slipItems("row_$key", list, source, source, state, onOpenTopPick)
+                slipItems("row_$key", list, source, source, state, onOpenTopPick, weekTitle = title)
             }
         }
     }
