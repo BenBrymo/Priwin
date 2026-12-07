@@ -147,9 +147,9 @@ private fun SlipTile(slip: Slips.Slip, onClick: () -> Unit) {
 
 /** The last four weeks as one big number that counts up and a bar that fills. */
 @Composable
-private fun RecordStrip(state: AppUiState, onClick: () -> Unit) {
+private fun RecordStrip(state: AppUiState) {
     val (right, all) = remember(state.marks, state.leagues) { overallRecord(state, PerformanceReport.Window.WEEKS4) }
-    AppCard(onClick = onClick) {
+    AppCard {
         if (all == 0) {
             Text("Our record", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
             Text("Builds up as games finish.", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
@@ -171,7 +171,7 @@ private fun RecordStrip(state: AppUiState, onClick: () -> Unit) {
             color = IndigoPrimary, trackColor = OutlineSubtle
         )
         Spacer(Modifier.height(6.dp))
-        Text("$right of $all picks · tap for more", style = MaterialTheme.typography.labelMedium, color = TextMuted)
+        Text("$right of $all picks", style = MaterialTheme.typography.labelMedium, color = TextMuted)
     }
 }
 
@@ -179,7 +179,7 @@ private fun RecordStrip(state: AppUiState, onClick: () -> Unit) {
 @Composable
 fun LiteHomeScreen(
     state: AppUiState, onOpenPick: (TopPick) -> Unit,
-    onSlips: () -> Unit, onSingles: () -> Unit, onRecord: () -> Unit, onAbout: () -> Unit
+    onSlips: () -> Unit, onSingles: () -> Unit, onAbout: () -> Unit
 ) {
     val today = LocalDate.now()
     val singles = remember(state.trendPicks, state.topPicks, today) { singlesFor(state.trendPicks, state.topPicks, today) }
@@ -241,7 +241,7 @@ fun LiteHomeScreen(
             }
         }
         item { Appear(4) { SectionHeader("Track record") } }
-        item { Appear(5) { RecordStrip(state, onRecord) } }
+        item { Appear(5) { RecordStrip(state) } }
         item {
             Text(
                 "No pick is guaranteed to win. Only bet what you can afford to lose.",

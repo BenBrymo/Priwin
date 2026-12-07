@@ -79,7 +79,6 @@ private enum class LiteTab(val label: String, val icon: ImageVector, val iconOff
     SLIPS("Slips", Icons.Filled.ConfirmationNumber, Icons.Outlined.ConfirmationNumber),
     TODAY("Singles", Icons.Filled.Bolt, Icons.Outlined.Bolt),
     LEAGUES("Leagues", Icons.Filled.SportsSoccer, Icons.Outlined.SportsSoccer),
-    RECORD("Record", Icons.Filled.Assessment, Icons.Outlined.Assessment),
     ABOUT("About", Icons.Filled.Info, Icons.Outlined.Info)
 }
 
@@ -115,6 +114,10 @@ fun LiteRoot(vm: AppViewModel) {
 
     val state by vm.state.collectAsState()
     var tabIndex by rememberSaveable { mutableIntStateOf(LiteTab.HOME.ordinal) }
+    // Leagues is no longer a tab: it only hosts a game's analysis, and Back returns to where the pick was opened
+    var backTab by rememberSaveable { mutableIntStateOf(LiteTab.HOME.ordinal) }
+    fun openAnalysis(p: com.predictengines.app.data.TopPick) { backTab = tabIndex; vm.openTopPick(p); tabIndex = LiteTab.LEAGUES.ordinal }
+    fun closeAnalysis() { vm.closeFixture(); tabIndex = backTab }
     val tab = LiteTab.entries[tabIndex]
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(state.message) {
@@ -128,8 +131,8 @@ fun LiteRoot(vm: AppViewModel) {
     LaunchedEffect(Unit) { vm.updatePack() }
 
     val detailOpen = tab == LiteTab.LEAGUES && state.openFixtureId != null
-    BackHandler(enabled = detailOpen) { vm.closeFixture() }
-    BackHandler(enabled = !detailOpen && tabIndex != LiteTab.HOME.ordinal) { tabIndex = LiteTab.HOME.ordinal }
+    BackHandler(enabled = tab == LiteTab.LEAGUES) { closeAnalysis() }
+    BackHandler(enabled = tab != LiteTab.LEAGUES && tabIndex != LiteTab.HOME.ordinal) { tabIndex = LiteTab.HOME.ordinal }
 
     com.predictengines.app.ui.components.ProvideClock {
         CompositionLocalProvider(
@@ -142,8 +145,9 @@ fun LiteRoot(vm: AppViewModel) {
                 snackbarHost = { SnackbarHost(snackbar) },
                 bottomBar = {
                     NavigationBar(containerColor = Color(0xFF0A0A0A), tonalElevation = 0.dp) {
-                        LiteTab.entries.filter { it != LiteTab.ABOUT }.forEach { t ->
-                            val on = t == tab || (t == LiteTab.HOME && tab == LiteTab.ABOUT)
+                        LiteTab.entries.filter { it != LiteTab.ABOUT && it != LiteTab.LEAGUES }.forEach { t ->
+                            val shownTab = if (tab == LiteTab.LEAGUES) LiteTab.entries[backTab] else tab
+                            val on = t == shownTab || (t == LiteTab.HOME && shownTab == LiteTab.ABOUT)
                             NavigationBarItem(
                                 selected = on,
                                 onClick = { tabIndex = t.ordinal },
@@ -160,17 +164,7 @@ fun LiteRoot(vm: AppViewModel) {
                 }
             ) { inner: PaddingValues ->
                 Column(Modifier.fillMaxSize().background(DeepSpace).padding(inner)) {
-                    if (tab == LiteTab.LEAGUES && !detailOpen) {
-                        Text("Leagues", style = MaterialTheme.typography.headlineMedium, color = TextPrimary, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp))
-                        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(state.leagues, key = { it.id }) { league ->
-                                PillChip(text = league.name, selected = league.id == state.selected?.id, onClick = { vm.selectLeague(league.id) })
-                            }
-                        }
-                        Spacer(Modifier.height(8.dp))
-                    } else if (tab != LiteTab.HOME && !detailOpen) {
-                        Spacer(Modifier.height(8.dp))
-                    }
+                    if (tab != LiteTab.HOME && tab != LiteTab.LEAGUES) Spacer(Modifier.height(8.dp))
                     AnimatedContent(
                         targetState = tab,
                         transitionSpec = { (fadeIn(tween(220, delayMillis = 60)) + slideInVertically(tween(260)) { it / 24 }) togetherWith fadeOut(tween(120)) },
@@ -181,18 +175,17 @@ fun LiteRoot(vm: AppViewModel) {
                             when (t) {
                                 LiteTab.HOME -> LiteHomeScreen(
                                     state,
-                                    onOpenPick = { vm.openTopPick(it); tabIndex = LiteTab.LEAGUES.ordinal },
+                                    onOpenPick = { openAnalysis(it) },
                                     onSlips = { tabIndex = LiteTab.SLIPS.ordinal },
                                     onSingles = { tabIndex = LiteTab.TODAY.ordinal },
-                                    onRecord = { tabIndex = LiteTab.RECORD.ordinal },
                                     onAbout = { tabIndex = LiteTab.ABOUT.ordinal }
                                 )
-                                LiteTab.SLIPS -> LiteSlipsScreen(state, onOpenPick = { vm.openTopPick(it); tabIndex = LiteTab.LEAGUES.ordinal })
-                                LiteTab.TODAY -> LiteTodayScreen(state, onOpenPick = { vm.openTopPick(it); tabIndex = LiteTab.LEAGUES.ordinal })
+                                LiteTab.SLIPS -> LiteSlipsScreen(state, onOpenPick = { openAnalysis(it) })
+                                LiteTab.TODAY -> LiteTodayScreen(state, onOpenPick = { openAnalysis(it) })
                                 LiteTab.LEAGUES -> FixturesScreen(
                                     state = state,
                                     onOpen = vm::openFixture,
-                                    onClose = vm::closeFixture,
+                                    onClose = { closeAnalysis() },
                                     onGoToData = { tabIndex = LiteTab.ABOUT.ordinal },
                                     onMark = vm::setMark,
                                     onLink = vm::linkNames,
@@ -202,7 +195,6 @@ fun LiteRoot(vm: AppViewModel) {
                                     onSaveScores = vm::saveScores,
                                     scoreHints = vm::scoreHints
                                 )
-                                LiteTab.RECORD -> LiteRecordScreen(state)
                                 LiteTab.ABOUT -> LiteAboutScreen(state, onCheck = { vm.updatePack(force = true) })
                             }
                         }

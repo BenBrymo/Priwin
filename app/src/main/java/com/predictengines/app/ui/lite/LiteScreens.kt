@@ -113,10 +113,10 @@ internal fun packStale(state: AppUiState): Int? {
 @Composable
 fun LiteSlipsScreen(state: AppUiState, onOpenPick: (TopPick) -> Unit) {
     val lists = listOf(
-        "Best mix" to Trends.SOURCE, "Top picks" to "Top 20", "Over 1.5 goals" to "Over 1.5", "Handicap" to "Handicap", "Corners" to "Corners"
+        "Best mix" to Trends.SOURCE, "Handicap" to "Handicap", "Corners" to "Corners"
     )
     var sel by rememberSaveable { mutableIntStateOf(0) }
-    val source = lists[sel].second
+    val source = lists[sel.coerceIn(0, lists.lastIndex)].second
     val picks = when (source) {
         Trends.SOURCE -> state.trendPicks
         "Top 20" -> state.topPicks
@@ -140,7 +140,7 @@ fun LiteSlipsScreen(state: AppUiState, onOpenPick: (TopPick) -> Unit) {
         }
         item {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                itemsIndexed(lists) { i, l -> PillChip(text = l.first, selected = i == sel, onClick = { sel = i }) }
+                itemsIndexed(lists) { i, l -> PillChip(text = l.first, selected = i == sel.coerceIn(0, lists.lastIndex), onClick = { sel = i }) }
             }
         }
         if (ranked.isEmpty()) {
