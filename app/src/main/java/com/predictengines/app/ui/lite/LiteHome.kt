@@ -1,0 +1,252 @@
+package com.predictengines.app.ui.lite
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.predictengines.app.data.DateUtils
+import com.predictengines.app.data.LiteLabels
+import com.predictengines.app.data.PerformanceReport
+import com.predictengines.app.data.Slips
+import com.predictengines.app.data.TopPick
+import com.predictengines.app.data.Trends
+import com.predictengines.app.ui.components.AppCard
+import com.predictengines.app.ui.screens.legChance
+import com.predictengines.app.ui.theme.CardSurface
+import com.predictengines.app.ui.theme.IndigoPrimary
+import com.predictengines.app.ui.theme.LossRed
+import com.predictengines.app.ui.theme.OnAccent
+import com.predictengines.app.ui.theme.OutlineSubtle
+import com.predictengines.app.ui.theme.TextMuted
+import com.predictengines.app.ui.theme.TextPrimary
+import com.predictengines.app.ui.theme.TextSecondary
+import com.predictengines.app.ui.theme.WinGreen
+import com.predictengines.app.viewmodel.AppUiState
+import kotlinx.coroutines.delay
+import java.time.LocalDate
+import java.time.LocalTime
+
+/** Fades and lifts its content in, a beat after the one before it. Remembered, so scrolling back does not replay it. */
+@Composable
+internal fun Appear(index: Int, content: @Composable () -> Unit) {
+    var shown by rememberSaveable("appear$index") { mutableStateOf(false) }
+    LaunchedEffect(Unit) { if (!shown) { delay(index * 70L); shown = true } }
+    AnimatedVisibility(
+        visible = shown,
+        enter = fadeIn(tween(380)) + slideInVertically(tween(380, easing = FastOutSlowInEasing)) { it / 12 }
+    ) { content() }
+}
+
+@Composable
+private fun SectionHeader(title: String, action: String? = null, onAction: () -> Unit = {}) {
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, style = MaterialTheme.typography.titleLarge, color = TextPrimary, modifier = Modifier.weight(1f))
+        if (action != null) TextButton(onClick = onAction) { Text(action, color = TextSecondary, style = MaterialTheme.typography.labelLarge) }
+    }
+}
+
+private fun greeting(): String = when (LocalTime.now().hour) {
+    in 5..11 -> "Good morning"
+    in 12..17 -> "Good afternoon"
+    else -> "Good evening"
+}
+
+/** A single pick as a big tile, tinted by how well that kind of pick has done. */
+@Composable
+private fun PickTile(p: TopPick, onClick: () -> Unit) {
+    val g = LiteLabels.grade(p)
+    val tint = gradeTint(g)
+    AppCard(modifier = Modifier.width(260.dp), onClick = onClick) {
+        Box(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                .background(Brush.linearGradient(listOf(tint.copy(alpha = 0.30f), Color.Transparent)))
+                .padding(12.dp)
+        ) {
+            Column {
+                Text(p.leagueName + " · " + DateUtils.kickoffLabelWithYear(p.date, p.time), style = MaterialTheme.typography.labelSmall, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(6.dp))
+                Text("${p.homeDisplay} v ${p.awayDisplay}", style = MaterialTheme.typography.titleMedium, color = TextPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(10.dp))
+                Text(LiteLabels.pickName(p), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = WinGreen, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(8.dp))
+                Box(Modifier.clip(RoundedCornerShape(50)).background(tint.copy(alpha = 0.22f)).padding(horizontal = 10.dp, vertical = 3.dp)) {
+                    Text(g.label, style = MaterialTheme.typography.labelLarge, color = tint)
+                }
+            }
+        }
+    }
+}
+
+/** A ready-made slip as a tile: its number, the chance every pick lands, and its first games. */
+@Composable
+private fun SlipTile(slip: Slips.Slip, onClick: () -> Unit) {
+    AppCard(modifier = Modifier.width(240.dp), onClick = onClick) {
+        Box(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                .background(Brush.linearGradient(listOf(IndigoPrimary.copy(alpha = 0.28f), Color.Transparent)))
+                .padding(12.dp)
+        ) {
+            Column {
+                Text("Slip ${slip.number}", style = MaterialTheme.typography.titleLarge, color = TextPrimary)
+                Text(
+                    "${slip.legs.size} picks" + (slip.chance?.let { " · all land about ${if (it < 1.0) "<1" else Math.round(it).toString()}%" } ?: ""),
+                    style = MaterialTheme.typography.labelMedium, color = TextSecondary
+                )
+                Spacer(Modifier.height(10.dp))
+                slip.legs.take(3).forEach { l ->
+                    Text("${l.pick.homeDisplay} v ${l.pick.awayDisplay}", style = MaterialTheme.typography.labelLarge, color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(LiteLabels.pickName(l.pick), style = MaterialTheme.typography.labelMedium, color = WinGreen, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Spacer(Modifier.height(4.dp))
+                }
+                if (slip.legs.size > 3) Text("+ ${slip.legs.size - 3} more", style = MaterialTheme.typography.labelMedium, color = TextMuted)
+            }
+        }
+    }
+}
+
+/** The last four weeks as one big number that counts up and a bar that fills. */
+@Composable
+private fun RecordStrip(state: AppUiState, onClick: () -> Unit) {
+    val (right, all) = remember(state.marks, state.leagues) { overallRecord(state, PerformanceReport.Window.WEEKS4) }
+    AppCard(onClick = onClick) {
+        if (all == 0) {
+            Text("Our record", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+            Text("It builds as games finish. Every settled pick is counted here, wins and losses.", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+            return@AppCard
+        }
+        val pct = (100.0 * right / all).toFloat()
+        var go by remember { mutableStateOf(false) }
+        LaunchedEffect(pct) { go = true }
+        val shown by animateFloatAsState(if (go) pct else 0f, tween(1000, easing = FastOutSlowInEasing), label = "recordPct")
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text("${shown.toInt()}%", style = MaterialTheme.typography.headlineLarge, color = if (pct >= 65) WinGreen else if (pct < 50) LossRed else TextPrimary)
+            Spacer(Modifier.width(10.dp))
+            Text("right over the last 4 weeks", style = MaterialTheme.typography.bodyMedium, color = TextSecondary, modifier = Modifier.padding(bottom = 6.dp))
+        }
+        Spacer(Modifier.height(10.dp))
+        LinearProgressIndicator(
+            progress = { shown / 100f },
+            modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)),
+            color = IndigoPrimary, trackColor = OutlineSubtle
+        )
+        Spacer(Modifier.height(6.dp))
+        Text("$right of $all settled picks · tap for every list", style = MaterialTheme.typography.labelMedium, color = TextMuted)
+    }
+}
+
+/** Priwin Picks home: today's singles, this week's slips, and the track record, in that order. */
+@Composable
+fun LiteHomeScreen(
+    state: AppUiState, onOpenPick: (TopPick) -> Unit,
+    onSlips: () -> Unit, onSingles: () -> Unit, onRecord: () -> Unit, onAbout: () -> Unit
+) {
+    val today = LocalDate.now()
+    val singles = remember(state.trendPicks, state.topPicks, today) { singlesFor(state.trendPicks, state.topPicks, today) }
+    val slips = remember(state.trendPicks, state.listRates) {
+        Slips.build(weekRanked(state.trendPicks, Trends.SOURCE)) { legChance(state, Trends.SOURCE, it) }.take(4)
+    }
+    val stale = packStale(state)
+    LazyColumn(
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+        modifier = Modifier.fillMaxSize()
+    ) {
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text(greeting(), style = MaterialTheme.typography.headlineLarge, color = TextPrimary)
+                    Text("Predictions and slips · 18+ · bet responsibly", style = MaterialTheme.typography.labelMedium, color = TextMuted)
+                }
+                IconButton(onClick = onAbout) { Icon(Icons.Outlined.Settings, contentDescription = "About and settings", tint = TextSecondary) }
+            }
+        }
+        if (stale != null) item {
+            AppCard(
+                title = "These picks may be out of date",
+                subtitle = "The data is $stale days old. Open settings (the cog) and tap Check for updates.",
+                accentColor = LossRed
+            ) {}
+        }
+        item { Appear(0) { SectionHeader("Today's best", "See all", onSingles) } }
+        item {
+            Appear(1) {
+                if (singles.isEmpty()) {
+                    AppCard(
+                        title = if (state.topPicksLoading) "Getting today's picks ready..." else "No picks for today or tomorrow",
+                        subtitle = if (state.topPicksLoading) "This takes a moment the first time." else "Have a look at this week's slips below, or check for updates in settings.",
+                        accentColor = IndigoPrimary
+                    ) {}
+                } else {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(end = 16.dp)) {
+                        items(singles.take(8), key = { "${it.leagueId}|${it.date}|${it.home}|${it.away}|${it.pick.key}" }) { p -> PickTile(p) { onOpenPick(p) } }
+                    }
+                }
+            }
+        }
+        item { Appear(2) { SectionHeader("This week's slips", "See all", onSlips) } }
+        item {
+            Appear(3) {
+                if (slips.isEmpty()) {
+                    AppCard(
+                        title = "No slip is ready yet",
+                        subtitle = "Slips of 8 games appear here as soon as this week's picks are ready.",
+                        accentColor = IndigoPrimary
+                    ) {}
+                } else {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(end = 16.dp)) {
+                        items(slips, key = { it.number }) { s -> SlipTile(s, onSlips) }
+                    }
+                }
+            }
+        }
+        item { Appear(4) { SectionHeader("Track record") } }
+        item { Appear(5) { RecordStrip(state, onRecord) } }
+        item {
+            Text(
+                "No pick is guaranteed to win. Only bet what you can afford to lose.",
+                style = MaterialTheme.typography.labelMedium, color = TextMuted, modifier = Modifier.padding(top = 4.dp)
+            )
+        }
+    }
+}

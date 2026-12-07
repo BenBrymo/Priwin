@@ -6,9 +6,9 @@ import androidx.compose.runtime.Composable
 
 private val PredictEnginesColorScheme = darkColorScheme(
     primary = IndigoPrimary,
-    onPrimary = TextPrimary,
+    onPrimary = OnAccent,
     secondary = VioletAccent,
-    onSecondary = TextPrimary,
+    onSecondary = OnAccent,
     background = DeepSpace,
     onBackground = TextPrimary,
     surface = MidnightSurface,

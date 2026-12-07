@@ -1,5 +1,7 @@
 package com.predictengines.app.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -21,6 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,6 +34,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.predictengines.app.ui.theme.CardSurface
 import com.predictengines.app.ui.theme.IndigoPrimary
+import com.predictengines.app.ui.theme.OnAccent
 import com.predictengines.app.ui.theme.OutlineSubtle
 import com.predictengines.app.ui.theme.TextMuted
 import com.predictengines.app.ui.theme.TextPrimary
@@ -45,8 +49,8 @@ fun PillChip(
     modifier: Modifier = Modifier,
     accent: Color = IndigoPrimary
 ) {
-    val background = if (selected) accent else CardSurface
-    val foreground = if (selected) TextPrimary else TextSecondary
+    val background by animateColorAsState(if (selected) accent else CardSurface, tween(180), label = "chipBg")
+    val foreground by animateColorAsState(if (selected) OnAccent else TextSecondary, tween(180), label = "chipFg")
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(50))
@@ -71,8 +75,8 @@ fun PrimaryButton(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier.height(50.dp),
-        shape = RoundedCornerShape(16.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = TextPrimary)
+        shape = RoundedCornerShape(if (com.predictengines.app.BuildConfig.LITE) 50 else 16),
+        colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = OnAccent)
     ) {
         if (icon != null) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -94,7 +98,7 @@ fun SecondaryButton(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier.height(50.dp),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(if (com.predictengines.app.BuildConfig.LITE) 50 else 16),
         border = BorderStroke(1.dp, OutlineSubtle),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = TextPrimary)
     ) {

@@ -1,6 +1,12 @@
 package com.predictengines.app.ui.components
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +24,9 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,14 +50,18 @@ fun AppCard(
     trailing: @Composable (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(if (com.predictengines.app.BuildConfig.LITE) 14.dp else 20.dp)
+    // a card you can tap sinks a little while pressed
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed && onClick != null) 0.975f else 1f, spring(stiffness = Spring.StiffnessMedium), label = "press")
     Card(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().graphicsLayer { scaleX = scale; scaleY = scale },
         shape = shape,
         colors = CardDefaults.cardColors(containerColor = CardSurface),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
-        val clickable = if (onClick != null) Modifier.clip(shape).clickable(onClick = onClick) else Modifier
+        val clickable = if (onClick != null) Modifier.clip(shape).clickable(interactionSource = source, indication = LocalIndication.current, onClick = onClick) else Modifier
         Column(modifier = clickable.fillMaxWidth().padding(18.dp)) {
             if (title != null) {
                 Row(

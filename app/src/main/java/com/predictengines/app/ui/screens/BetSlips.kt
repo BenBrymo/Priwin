@@ -33,7 +33,7 @@ import java.util.Locale
 private fun pct(v: Double): String = if (v < 1.0) "under 1%" else "${Math.round(v)}%"
 
 /** How often a pick of this kind has landed: the pick's own Trend record, else its list's Report row for the market, else all lists'. */
-private fun legChance(state: AppUiState, list: String, tp: TopPick): Pair<Double, Double>? {
+internal fun legChance(state: AppUiState, list: String, tp: TopPick): Pair<Double, Double>? {
     if (tp.pick.hit > 0) return tp.pick.hit to tp.pick.hitSafe
     val name = PerformanceReport.keyName(tp.pick.key)
     for (l in listOf(list, PerformanceReport.ALL_LISTS)) {

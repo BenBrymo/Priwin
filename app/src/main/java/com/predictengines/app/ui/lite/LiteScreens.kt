@@ -73,6 +73,42 @@ private fun StaleBanner(state: AppUiState) {
     ) {}
 }
 
+/** This week's picks of a list, strongest first for the Best mix, each with its place in the list. */
+internal fun weekRanked(picks: List<TopPick>, source: String): List<Pair<Int, TopPick>> {
+    val coming = picks.filter { !DateUtils.isPlayed(it.date, it.time) }
+    val week = coming.mapNotNull { ReportBuilder.weekStartOf(it.date) }.minOrNull()
+    val inWeek = coming.filter { ReportBuilder.weekStartOf(it.date) == week }
+    return (if (source == Trends.SOURCE) inWeek.sortedByDescending { it.pick.strength } else inWeek).mapIndexed { i, p -> (i + 1) to p }
+}
+
+/** The strongest single picks for today and tomorrow (Trend picks first, topped up from the Top 20 list). */
+internal fun singlesFor(trend: List<TopPick>, top: List<TopPick>, today: LocalDate): List<TopPick> {
+    val days = setOf(today, today.plusDays(1))
+    fun comingSoon(list: List<TopPick>) = list.filter { !DateUtils.isPlayed(it.date, it.time) && DateUtils.parse(it.date)?.let { d -> d in days } == true }
+    val first = comingSoon(trend).sortedByDescending { it.pick.strength }
+    val seen = HashSet(first.map { "${it.leagueId}|${it.date}|${it.home}|${it.away}" })
+    val more = if (first.size >= 6) emptyList() else comingSoon(top).filter { seen.add("${it.leagueId}|${it.date}|${it.home}|${it.away}") }
+    return (first + more).take(12)
+}
+
+/** Settled picks right and total over a window, across every list but Trends (what the Record screen adds up). */
+internal fun overallRecord(state: AppUiState, window: PerformanceReport.Window): Pair<Int, Int> {
+    val visible = state.leagues.map { it.id }.toSet()
+    val lists = PerformanceReport.LISTS.filter { it != Trends.SOURCE }
+    val records = state.marks.values.filter { !it.source.endsWith(PerformanceReport.HIDDEN_SUFFIX) }
+    val rows = PerformanceReport.build(records, emptyMap(), visible, window, LocalDate.now(), lists)
+    val mine = rows.filter { it.source in lists }
+    return mine.sumOf { it.total.correct } to mine.sumOf { it.total.total }
+}
+
+internal fun gradeTint(g: LiteLabels.Grade) = gradeColor(g)
+
+internal fun packStale(state: AppUiState): Int? {
+    if (state.packAt <= 0L) return null
+    val days = ((System.currentTimeMillis() - state.packAt) / (24L * 60 * 60 * 1000)).toInt()
+    return if (days >= STALE_DAYS) days else null
+}
+
 /** This week's ready-made slips of 8, by list. */
 @Composable
 fun LiteSlipsScreen(state: AppUiState, onOpenPick: (TopPick) -> Unit) {
@@ -88,12 +124,7 @@ fun LiteSlipsScreen(state: AppUiState, onOpenPick: (TopPick) -> Unit) {
         "Handicap" -> state.handicapPicks
         else -> state.cornerPicks
     }
-    val ranked = remember(picks, source) {
-        val coming = picks.filter { !DateUtils.isPlayed(it.date, it.time) }
-        val week = coming.mapNotNull { ReportBuilder.weekStartOf(it.date) }.minOrNull()
-        val inWeek = coming.filter { ReportBuilder.weekStartOf(it.date) == week }
-        (if (source == Trends.SOURCE) inWeek.sortedByDescending { it.pick.strength } else inWeek).mapIndexed { i, p -> (i + 1) to p }
-    }
+    val ranked = remember(picks, source) { weekRanked(picks, source) }
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -101,7 +132,7 @@ fun LiteSlipsScreen(state: AppUiState, onOpenPick: (TopPick) -> Unit) {
     ) {
         item { StaleBanner(state) }
         item {
-            Text("This week's slips", style = MaterialTheme.typography.titleLarge, color = TextPrimary)
+            Text("This week's slips", style = MaterialTheme.typography.headlineMedium, color = TextPrimary)
             Text(
                 "Ready-made slips of 8 games, strongest first. Each slip shows the chance that every pick lands. Predictions are not guarantees: only bet what you can afford to lose.",
                 style = MaterialTheme.typography.bodyMedium, color = TextSecondary
@@ -131,15 +162,7 @@ fun LiteSlipsScreen(state: AppUiState, onOpenPick: (TopPick) -> Unit) {
 @Composable
 fun LiteTodayScreen(state: AppUiState, onOpenPick: (TopPick) -> Unit) {
     val today = LocalDate.now()
-    val picks = remember(state.trendPicks, state.topPicks, today) {
-        val days = setOf(today, today.plusDays(1))
-        fun comingSoon(list: List<TopPick>) = list.filter { !DateUtils.isPlayed(it.date, it.time) && DateUtils.parse(it.date)?.let { d -> d in days } == true }
-        val first = comingSoon(state.trendPicks).sortedByDescending { it.pick.strength }
-        val seen = HashSet(first.map { "${it.leagueId}|${it.date}|${it.home}|${it.away}" })
-        // top up with the Top 20 list when few Trend picks are on
-        val more = if (first.size >= 6) emptyList() else comingSoon(state.topPicks).filter { seen.add("${it.leagueId}|${it.date}|${it.home}|${it.away}") }
-        (first + more).take(12)
-    }
+    val picks = remember(state.trendPicks, state.topPicks, today) { singlesFor(state.trendPicks, state.topPicks, today) }
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -147,7 +170,7 @@ fun LiteTodayScreen(state: AppUiState, onOpenPick: (TopPick) -> Unit) {
     ) {
         item { StaleBanner(state) }
         item {
-            Text("Best picks for today and tomorrow", style = MaterialTheme.typography.titleLarge, color = TextPrimary)
+            Text("Singles for today and tomorrow", style = MaterialTheme.typography.headlineMedium, color = TextPrimary)
             Text(
                 "Tap a pick to see the game's analysis. Strong means this kind of pick has landed 65% or more in our record; Risky means less than 55%.",
                 style = MaterialTheme.typography.bodyMedium, color = TextSecondary
@@ -192,7 +215,7 @@ fun LiteRecordScreen(state: AppUiState) {
         at(PerformanceReport.Window.WEEKS4) to at(PerformanceReport.Window.ALL)
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Our record", style = MaterialTheme.typography.titleLarge, color = TextPrimary)
+        Text("Our record", style = MaterialTheme.typography.headlineMedium, color = TextPrimary)
         Text(
             "Every pick that has been settled is counted here, wins and losses, so you can judge the picks for yourself.",
             style = MaterialTheme.typography.bodyMedium, color = TextSecondary
@@ -232,7 +255,7 @@ fun LiteRecordScreen(state: AppUiState) {
 @Composable
 fun LiteAboutScreen(state: AppUiState, onCheck: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("About Priwin Picks", style = MaterialTheme.typography.titleLarge, color = TextPrimary)
+        Text("About Priwin Picks", style = MaterialTheme.typography.headlineMedium, color = TextPrimary)
         AppCard(
             title = "Picks data",
             subtitle = if (state.packAt > 0L) "Updated ${packDate(state.packAt)}" else "Using the data that came with the app",
