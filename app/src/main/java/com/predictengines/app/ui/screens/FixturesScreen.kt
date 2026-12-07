@@ -126,7 +126,7 @@ fun FixturesScreen(
     val leagueListState = androidx.compose.runtime.saveable.rememberSaveable(state.selected?.id, saver = androidx.compose.foundation.lazy.LazyListState.Saver) {
         androidx.compose.foundation.lazy.LazyListState()
     }
-    val tabToday = remember(state.fixtures, state.topPicks, state.handicapPicks, state.over15Picks, state.lokiPicks, state.cornerPicks, state.h1u15Picks, state.h1u25Picks, state.h1o05Picks, state.h2o05Picks, state.teamGoalPicks, state.trendPicks, now) {
+    val tabToday = remember(state.fixtures, state.topPicks, state.handicapPicks, state.over15Picks, state.lokiPicks, state.cornerPicks, state.h1u15Picks, state.h1u25Picks, state.h1o05Picks, state.h2o05Picks, state.teamGoalPicks, state.teamCornerPicks, state.totalCornerPicks, state.trendPicks, now) {
         listOf(
             Countdown.anyToday(state.fixtures.map { it.fixture.date to it.fixture.time }, now),
             Countdown.anyToday(state.topPicks.map { it.date to it.time }, now),
@@ -139,13 +139,15 @@ fun FixturesScreen(
             Countdown.anyToday(state.h1o05Picks.map { it.date to it.time }, now),
             Countdown.anyToday(state.h2o05Picks.map { it.date to it.time }, now),
             Countdown.anyToday(state.teamGoalPicks.map { it.date to it.time }, now),
+            Countdown.anyToday(state.teamCornerPicks.map { it.date to it.time }, now),
+            Countdown.anyToday(state.totalCornerPicks.map { it.date to it.time }, now),
             Countdown.anyToday(state.trendPicks.map { it.date to it.time }, now)
         )
     }
     // lists Captain Planet hid (you approved) lose their tab; their picks are still tracked
     val hiddenLists = remember(state.cpBans) { com.predictengines.app.data.CaptainPlanet.hiddenLists(state.cpBans) }
-    val listOfSection = remember { mapOf(2 to "Top 20", 3 to "Handicap", 4 to "Over 1.5", 5 to "Loki", 6 to "Corners", 7 to "1H Under 1.5", 8 to "1H Under 2.5", 9 to "1H Over 0.5", 10 to "2H Over 0.5", 11 to "Team 1-3 goals") }
-    val shownSections = remember(hiddenLists) { (0..12).filter { listOfSection[it] !in hiddenLists } }
+    val listOfSection = remember { mapOf(2 to "Top 20", 3 to "Handicap", 4 to "Over 1.5", 5 to "Loki", 6 to "Corners", 7 to "1H Under 1.5", 8 to "1H Under 2.5", 9 to "1H Over 0.5", 10 to "2H Over 0.5", 11 to "Team 1-3 goals", 12 to "Team corners U6.5", 13 to "Total corners U11.5") }
+    val shownSections = remember(hiddenLists) { (0..14).filter { listOfSection[it] !in hiddenLists } }
     androidx.compose.runtime.LaunchedEffect(shownSections) { if (section !in shownSections) section = 0 }
     val waitingResults = remember(state.fixtures, state.scores, state.postponed, now) { missingResults(state).size }
     // The "games need results" prompt asks for the Results sub-tab.
@@ -203,8 +205,14 @@ fun FixturesScreen(
             if ("Team 1-3 goals" !in hiddenLists) Tab(selected = section == 11, onClick = { section = 11 }, text = {
                 TabLabel("Team 1-3 goals", tabToday[10])
             })
-            Tab(selected = section == 12, onClick = { section = 12 }, text = {
-                TabLabel("Trends", tabToday[11])
+            if ("Team corners U6.5" !in hiddenLists) Tab(selected = section == 12, onClick = { section = 12 }, text = {
+                TabLabel("Team corners U6.5", tabToday[11])
+            })
+            if ("Total corners U11.5" !in hiddenLists) Tab(selected = section == 13, onClick = { section = 13 }, text = {
+                TabLabel("Total corners U11.5", tabToday[12])
+            })
+            Tab(selected = section == 14, onClick = { section = 14 }, text = {
+                TabLabel("Trends", tabToday[13])
             })
         }
         Box(Modifier.weight(1f)) {
@@ -266,9 +274,21 @@ fun FixturesScreen(
                 emptyText = "No upcoming games have a side at 70%+ yet (needs enough played matches in the league)."
             )
             else if (section == 12) TopPicksList(
+                state, onOpenTopPick, onDecide = onDecide, onBestOnly = onBestOnly, allPicks = state.teamCornerPicks, prefix = "tcu", source = "Team corners U6.5", showBest = false,
+                title = "Team corners under 6.5, each week",
+                subtitle = "every game where Poisson and/or Stats back a team's own corners under 6.5 · the likelier side per game, both models backing it first · tap a card to open the analysis",
+                emptyText = "No upcoming games have a team corners under 6.5 pick yet (needs corner counts in the matches file)."
+            )
+            else if (section == 13) TopPicksList(
+                state, onOpenTopPick, onDecide = onDecide, onBestOnly = onBestOnly, allPicks = state.totalCornerPicks, prefix = "ccu", source = "Total corners U11.5", showBest = false,
+                title = "Total corners under 11.5, each week",
+                subtitle = "every game where Poisson and/or Stats back both teams' corners together under 11.5, both models backing it first · tap a card to open the analysis",
+                emptyText = "No upcoming games have a total corners under 11.5 pick yet (needs corner counts in the matches file)."
+            )
+            else if (section == 14) TopPicksList(
                 state, onOpenTopPick, onDecide = onDecide, onBestOnly = onBestOnly, allPicks = state.trendPicks, prefix = "tr", source = "Trends", showBest = false,
                 title = "Trend picks of each week",
-                subtitle = "each week split by list (Top 20, Handicap, Over 1.5, Loki, Corners, the 1st/2nd-half goals lists): the models' own picks in the markets, confidence bands and leagues that list's Report calls Strong · every pick per list per week · tap a card to open the analysis",
+                subtitle = "each week split by list (Top 20, Handicap, Over 1.5, Loki, Corners, the corner-line, 1st/2nd-half goals lists): the models' own picks in the markets, confidence bands and leagues that list's Report calls Strong · every pick per list per week · tap a card to open the analysis",
                 emptyText = "Nothing the models picked for upcoming games is in a Strong league or market yet. Strong needs 65%+ right over enough settled picks in the Report.",
                 header = { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { TrendSpots(state); SlipCard(state) } },
                 allSections = state.trendByList,

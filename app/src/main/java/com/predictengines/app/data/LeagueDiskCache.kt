@@ -88,6 +88,9 @@ class LeagueDiskCache(context: Context) {
         if (sm != null && (sm.h1u15 != null || sm.h1u25 != null || sm.h1o05 != null || sm.h2o05 != null)) {
             o.put("h1", JSONArray().put(sm.h1u15 ?: JSONObject.NULL).put(sm.h1u25 ?: JSONObject.NULL).put(sm.h1o05 ?: JSONObject.NULL).put(sm.h2o05 ?: JSONObject.NULL))
         }
+        for ((name, cp) in listOf("ct" to sm?.cornerTeam, "cu" to sm?.cornerTotal)) {
+            if (cp != null) o.put(name, JSONObject().put("k", cp.key).put("l", cp.label).put("v", arr(cp.votes) { x -> JSONArray().put(x.model).put(x.confidence) }))
+        }
         if (sm != null && sm.tgKey != null && sm.tgPct != null) o.put("tg", JSONArray().put(sm.tgKey).put(sm.tgPct))
         if (c != null) {
             o.put("models", JSONArray(c.models))
@@ -172,7 +175,9 @@ class LeagueDiskCache(context: Context) {
                     f.optJSONArray("h1")?.let { a -> if (a.isNull(2)) null else a.getDouble(2) },
                     f.optJSONArray("h1")?.let { a -> if (a.isNull(3)) null else a.getDouble(3) },
                     f.optJSONArray("tg")?.getString(0),
-                    f.optJSONArray("tg")?.getDouble(1)
+                    f.optJSONArray("tg")?.getDouble(1),
+                    f.optJSONObject("ct")?.let { c -> CornerListPick(c.getString("k"), c.getString("l"), list(c.getJSONArray("v")) { x -> (x as JSONArray).let { ConsensusVote(it.getString(0), it.getDouble(1)) } }) },
+                    f.optJSONObject("cu")?.let { c -> CornerListPick(c.getString("k"), c.getString("l"), list(c.getJSONArray("v")) { x -> (x as JSONArray).let { ConsensusVote(it.getString(0), it.getDouble(1)) } }) }
                 )
             } else null
             FixtureItem(

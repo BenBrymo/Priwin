@@ -18,7 +18,7 @@ object Trends {
     const val SOURCE = "Trends"
 
     /** The weekly lists whose settled picks feed the trends (Trend picks themselves never feed back in). */
-    val BASE_SOURCES = setOf("Top 20", "Handicap", "Over 1.5", "Loki", "Corners", "1H Under 1.5", "1H Under 2.5", "1H Over 0.5", "2H Over 0.5", "Team 1-3 goals")
+    val BASE_SOURCES = setOf("Top 20", "Handicap", "Over 1.5", "Loki", "Corners", "1H Under 1.5", "1H Under 2.5", "1H Over 0.5", "2H Over 0.5", "Team 1-3 goals", "Team corners U6.5", "Total corners U11.5")
 
     /** How far (in standard errors) strong picks must sit above the rest before the backtest calls the filter helpful. */
     private const val BEAT_Z = 1.28

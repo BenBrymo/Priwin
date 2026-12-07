@@ -162,7 +162,13 @@ object ConsensusEngine {
      * the most backers first, then the highest average confidence. Lines of one market and direction (Under 9.5 / 10.5)
      * are one idea, so only the strongest of them can win. Null when neither model backs any corner line.
      */
-    fun cornerBest(home: String, away: String, poisson: PoissonResult?, stats: StatsResult?): CornerListPick? {
+    /** Corner lines with their own lists: a team's corners under 6.5 and the game's total corners under 11.5. */
+    const val KEY_TOTAL_U115 = "C_U11.5"
+    val TEAM_U65_KEYS = listOf("TC_H_U6.5", "TC_A_U6.5")
+    private val LIFTED_CORNER_KEYS = TEAM_U65_KEYS.toSet() + KEY_TOTAL_U115
+
+    /** Every corner line (key to who backs it, and its label) Poisson and/or Stats back for the game. */
+    private fun cornerVotes(home: String, away: String, poisson: PoissonResult?, stats: StatsResult?): Pair<Map<String, List<ConsensusVote>>, Map<String, String>> {
         val votes = LinkedHashMap<String, MutableList<ConsensusVote>>()
         val labels = HashMap<String, String>()
         fun add(model: String, ops: Map<String, Opinion>) {
@@ -174,9 +180,26 @@ object ConsensusEngine {
         }
         poisson?.let { add("Poisson", poissonOpinions(home, away, it)) }
         stats?.takeIf { it.hasPrediction }?.let { add("Stats", statsOpinions(home, away, it)) }
-        if (votes.isEmpty()) return null
-        fun score(v: List<ConsensusVote>) = 100.0 * (v.size - 1) + v.map { it.confidence }.average()
-        val best = votes.entries.maxByOrNull { score(it.value) } ?: return null
+        return votes to labels
+    }
+
+    private fun cornerScore(v: List<ConsensusVote>) = 100.0 * (v.size - 1) + v.map { it.confidence }.average()
+
+    /**
+     * The best corner line for the Corners list: the most backers first, then the highest average confidence. The lines that
+     * have their own lists (a team under 6.5, total under 11.5) are not offered here, so the next-best line stands in.
+     * Null when neither model backs any other corner line.
+     */
+    fun cornerBest(home: String, away: String, poisson: PoissonResult?, stats: StatsResult?): CornerListPick? {
+        val (votes, labels) = cornerVotes(home, away, poisson, stats)
+        val best = votes.entries.filter { it.key !in LIFTED_CORNER_KEYS }.maxByOrNull { cornerScore(it.value) } ?: return null
+        return CornerListPick(best.key, labels.getValue(best.key), best.value)
+    }
+
+    /** The pick for one of the lifted lists: the best backed line among [keys] (the likelier team side for the team list). */
+    fun cornerLine(home: String, away: String, poisson: PoissonResult?, stats: StatsResult?, keys: List<String>): CornerListPick? {
+        val (votes, labels) = cornerVotes(home, away, poisson, stats)
+        val best = votes.entries.filter { it.key in keys }.maxByOrNull { cornerScore(it.value) } ?: return null
         return CornerListPick(best.key, labels.getValue(best.key), best.value)
     }
 

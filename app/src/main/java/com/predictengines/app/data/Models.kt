@@ -158,7 +158,10 @@ data class FixtureSummary(
     val h2o05: Double? = null,
     /** The likelier side to score 1-3 goals (key TG_H / TG_A) and its chance (%), when it clears the cut-off. */
     val tgKey: String? = null,
-    val tgPct: Double? = null
+    val tgPct: Double? = null,
+    /** The lifted corner lists: a team's corners under 6.5 (the likelier side) and total corners under 11.5. */
+    val cornerTeam: CornerListPick? = null,
+    val cornerTotal: CornerListPick? = null
 )
 
 /** One corner selection on the Corners list: [key] is e.g. "C_U10.5" or "TC_H_O5.5", [votes] who backs it. */
