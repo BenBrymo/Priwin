@@ -496,13 +496,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 missingCache = missing
                 if (!_state.value.importBusy) step("Top picks · ranking and checking Kryptonites")
                 val modes = repo.kryptoModes()
-                val shown = Triple(TopPicksEngine.rank(all, modes = modes), TopPicksEngine.rank(hcp, modes = modes), TopPicksEngine.rank(o15, modes = modes))
+                val shown = Triple(TopPicksEngine.rank(all, modes = modes), TopPicksEngine.rank(hcp, limit = FIRST_HALF_LIMIT, modes = modes), TopPicksEngine.rank(o15, limit = FIRST_HALF_LIMIT, modes = modes))
                 held = Triple(
-                    TopPicksEngine.heldBack(all, shown.first), TopPicksEngine.heldBack(hcp, shown.second), TopPicksEngine.heldBack(o15, shown.third)
+                    TopPicksEngine.heldBack(all, shown.first), TopPicksEngine.heldBack(hcp, shown.second, FIRST_HALF_LIMIT), TopPicksEngine.heldBack(o15, shown.third, FIRST_HALF_LIMIT)
                 )
                 // Loki ignores the Kryptonite Hide / Push-down switches: it needs the flagged fixtures
-                loki = TopPicksEngine.rank(lk)
-                corners = TopPicksEngine.rank(cr, modes = modes)
+                loki = TopPicksEngine.rank(lk, limit = FIRST_HALF_LIMIT)
+                corners = TopPicksEngine.rank(cr, limit = FIRST_HALF_LIMIT, modes = modes)
                 h15 = TopPicksEngine.rank(u15, limit = FIRST_HALF_LIMIT, modes = modes)
                 h25 = TopPicksEngine.rank(u25, limit = FIRST_HALF_LIMIT, modes = modes)
                 o1 = TopPicksEngine.rank(po1, limit = FIRST_HALF_LIMIT, modes = modes)
@@ -549,12 +549,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private fun composeLists(top: List<TopPick>, hcp: List<TopPick>, o15: List<TopPick>): Triple<List<TopPick>, List<TopPick>, List<TopPick>> {
         fun merge(source: String, upcoming: List<TopPick>) = mergePlayed(source, upcoming, perGame = true)
         return Triple(
-            merge(ListPicksStore.TOP, top), merge(ListPicksStore.HANDICAP, hcp), merge(ListPicksStore.OVER15, o15)
+            merge(ListPicksStore.TOP, top), mergePlayed(ListPicksStore.HANDICAP, hcp, perGame = true, limit = FIRST_HALF_LIMIT), mergePlayed(ListPicksStore.OVER15, o15, perGame = true, limit = FIRST_HALF_LIMIT)
         )
     }
 
     /** The Loki list as shown: a game can have several Loki picks, so played ones are kept per pick, not per game. */
-    private fun composeLoki(loki: List<TopPick>): List<TopPick> = mergePlayed(ListPicksStore.LOKI, loki, perGame = false)
+    private fun composeLoki(loki: List<TopPick>): List<TopPick> = mergePlayed(ListPicksStore.LOKI, loki, perGame = false, limit = FIRST_HALF_LIMIT)
 
     /**
      * Trend picks: the strong league-and-market spots in your settled picks (from the weekly lists), and the upcoming picks
@@ -597,7 +597,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         // the list shows played Trend picks too (kept in their week); they follow the same confidence gate as the new picks
         val bandNames = found.strong.filter { it.scope == "band" }.map { it.name }.toSet()
         val gated = cfg.bandGate && bandNames.isNotEmpty()
-        val shown = mergePlayed(ListPicksStore.TRENDS, core.ranked, perGame = false).filter { tp ->
+        val shown = mergePlayed(ListPicksStore.TRENDS, core.ranked, perGame = false, limit = FIRST_HALF_LIMIT).filter { tp ->
             !gated || tp.pick.averageConfidence.let { c -> !c.isNaN() && com.predictengines.app.data.PerformanceReport.confidenceBand(c) in bandNames }
         }
         return TrendBundle(found, core.ranked, shown, core.backtest, core.byList, core.rates)
@@ -624,20 +624,20 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             com.predictengines.app.data.PerformanceReport.LISTS.filter { it != com.predictengines.app.data.Trends.SOURCE } + com.predictengines.app.data.PerformanceReport.ALL_LISTS
         )
         val found = com.predictengines.app.data.Trends.spots(marks, visible, cfg, java.time.LocalDate.now(), reports)
-        val ranked = TopPicksEngine.rank(com.predictengines.app.data.Trends.pick(cands, found, cfg), modes = modes)
+        val ranked = TopPicksEngine.rank(com.predictengines.app.data.Trends.pick(cands, found, cfg), limit = FIRST_HALF_LIMIT, modes = modes)
         // one group per list: each judged only against that list's own Report rows (the consensus pool counts as Top 20)
         val byList = ListPicksStore.GROUPS.associateWith { name ->
             val own = cands.filter { it.first == name || (name == "Top 20" && it.first == null) }
-            TopPicksEngine.rank(com.predictengines.app.data.Trends.pick(own, found, cfg), modes = modes)
+            TopPicksEngine.rank(com.predictengines.app.data.Trends.pick(own, found, cfg), limit = FIRST_HALF_LIMIT, modes = modes)
         }.filterValues { it.isNotEmpty() }
         val rates = reports.associate { r -> r.source to r.markets.flatMap { it.keys }.associate { row -> row.name to row.tally } }
         return TrendCore(found, ranked, com.predictengines.app.data.Trends.backtest(marks, visible, cfg), byList, rates)
     }
 
     /** The Corners list as shown: one pick per game, played ones kept in their week. */
-    private fun composeCorners(corners: List<TopPick>): List<TopPick> = mergePlayed(ListPicksStore.CORNERS, corners, perGame = true)
+    private fun composeCorners(corners: List<TopPick>): List<TopPick> = mergePlayed(ListPicksStore.CORNERS, corners, perGame = true, limit = FIRST_HALF_LIMIT)
 
-    /** The two 1st-half lists show every game over the cut-off (up to this many a week), not just the best 20. */
+    /** Every list except Top 20 shows all its picks (up to this many a week), not just the best 20. */
     private val FIRST_HALF_LIMIT = 200
 
     private fun composeFirstHalf(source: String, picks: List<TopPick>): List<TopPick> = mergePlayed(source, picks, perGame = true, limit = FIRST_HALF_LIMIT)

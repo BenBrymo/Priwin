@@ -213,13 +213,13 @@ fun FixturesScreen(
             else if (section == 3) TopPicksList(
                 state, onOpenTopPick, onDecide = onDecide, picks = state.handicapPicks, prefix = "h", source = "Handicap", showBest = false,
                 title = "Brymo handicap picks of each week",
-                subtitle = "best 20 per week across all leagues · Brymo's strongest +2 handicap pick per game · tap a card to open the analysis",
+                subtitle = "every pick per week across all leagues · Brymo's strongest +2 handicap pick per game · tap a card to open the analysis",
                 emptyText = "No upcoming games have a Brymo handicap pick yet."
             )
             else if (section == 4) TopPicksList(
                 state, onOpenTopPick, onDecide = onDecide, picks = state.over15Picks, prefix = "o", source = "Over 1.5", showBest = false,
                 title = "Over 1.5 goals of each week",
-                subtitle = "best 20 per week across all leagues · backed by Poisson and/or Stats, both backing it first · tap a card to open the analysis",
+                subtitle = "every pick per week across all leagues · backed by Poisson and/or Stats, both backing it first · tap a card to open the analysis",
                 emptyText = "No upcoming games have Poisson or Stats backing Over 1.5 goals yet."
             )
             else if (section == 5) TopPicksList(
@@ -231,7 +231,7 @@ fun FixturesScreen(
             else if (section == 6) TopPicksList(
                 state, onOpenTopPick, onDecide = onDecide, picks = state.cornerPicks, prefix = "c", source = "Corners", showBest = false,
                 title = "Corner picks of each week",
-                subtitle = "best 20 per week across all leagues · each game's best corner line, backed by Poisson and/or Stats, both backing it first · tap a card to open the analysis",
+                subtitle = "every pick per week across all leagues · each game's best corner line, backed by Poisson and/or Stats, both backing it first · tap a card to open the analysis",
                 emptyText = "No upcoming games have Poisson or Stats backing a corner line yet (needs corner counts in the matches file)."
             )
             else if (section == 7) TopPicksList(
@@ -267,7 +267,7 @@ fun FixturesScreen(
             else if (section == 12) TopPicksList(
                 state, onOpenTopPick, onDecide = onDecide, picks = state.trendPicks, prefix = "tr", source = "Trends", showBest = false,
                 title = "Trend picks of each week",
-                subtitle = "each week split by list (Top 20, Handicap, Over 1.5, Loki, Corners, the 1st/2nd-half goals lists): the models' own picks in the markets, confidence bands and leagues that list's Report calls Strong · best 20 per list per week · tap a card to open the analysis",
+                subtitle = "each week split by list (Top 20, Handicap, Over 1.5, Loki, Corners, the 1st/2nd-half goals lists): the models' own picks in the markets, confidence bands and leagues that list's Report calls Strong · every pick per list per week · tap a card to open the analysis",
                 emptyText = "Nothing the models picked for upcoming games is in a Strong league or market yet. Strong needs 65%+ right over enough settled picks in the Report.",
                 header = { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { TrendSpots(state); SlipCard(state) } },
                 bySection = state.trendByList,
