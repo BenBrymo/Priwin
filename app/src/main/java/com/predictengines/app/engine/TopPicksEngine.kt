@@ -133,6 +133,19 @@ object TopPicksEngine {
             )
         }
 
+    /** The "team scores 1-3 goals" list: each upcoming game's likelier side, when it cleared the cut-off. */
+    fun teamGoalsCandidates(league: League, items: List<FixtureItem>, now: LocalDateTime = LocalDateTime.now()): List<TopPick> =
+        upcoming(league, items, now) { fx ->
+            val sm = fx.summary
+            val key = sm?.tgKey ?: return@upcoming null
+            val p = sm.tgPct ?: return@upcoming null
+            val side = if (key == TeamGoalsEngine.KEY_HOME) fx.fixture.homeTeam else fx.fixture.awayTeam
+            ConsensusPick(
+                key = key, label = "$side to score 1-3 goals", group = TeamGoalsEngine.GROUP,
+                backers = listOf(ConsensusVote("Poisson", p)), against = emptyList(), abstain = emptyList(), modelCount = 3, strength = p
+            )
+        }
+
     /** One of the two first-half lists: every upcoming game whose chance of [key] (1H Under 1.5 / 2.5) cleared the cut-off. */
     fun firstHalfCandidates(league: League, items: List<FixtureItem>, key: String, now: LocalDateTime = LocalDateTime.now()): List<TopPick> =
         upcoming(league, items, now) { fx ->

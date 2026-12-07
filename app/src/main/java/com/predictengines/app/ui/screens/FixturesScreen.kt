@@ -124,7 +124,7 @@ fun FixturesScreen(
     val leagueListState = androidx.compose.runtime.saveable.rememberSaveable(state.selected?.id, saver = androidx.compose.foundation.lazy.LazyListState.Saver) {
         androidx.compose.foundation.lazy.LazyListState()
     }
-    val tabToday = remember(state.fixtures, state.topPicks, state.handicapPicks, state.over15Picks, state.lokiPicks, state.cornerPicks, state.h1u15Picks, state.h1u25Picks, state.h1o05Picks, state.h2o05Picks, state.trendPicks, now) {
+    val tabToday = remember(state.fixtures, state.topPicks, state.handicapPicks, state.over15Picks, state.lokiPicks, state.cornerPicks, state.h1u15Picks, state.h1u25Picks, state.h1o05Picks, state.h2o05Picks, state.teamGoalPicks, state.trendPicks, now) {
         listOf(
             Countdown.anyToday(state.fixtures.map { it.fixture.date to it.fixture.time }, now),
             Countdown.anyToday(state.topPicks.map { it.date to it.time }, now),
@@ -136,6 +136,7 @@ fun FixturesScreen(
             Countdown.anyToday(state.h1u25Picks.map { it.date to it.time }, now),
             Countdown.anyToday(state.h1o05Picks.map { it.date to it.time }, now),
             Countdown.anyToday(state.h2o05Picks.map { it.date to it.time }, now),
+            Countdown.anyToday(state.teamGoalPicks.map { it.date to it.time }, now),
             Countdown.anyToday(state.trendPicks.map { it.date to it.time }, now)
         )
     }
@@ -193,7 +194,10 @@ fun FixturesScreen(
                 TabLabel("2H Over 0.5", tabToday[9])
             })
             Tab(selected = section == 11, onClick = { section = 11 }, text = {
-                TabLabel("Trends", tabToday[10])
+                TabLabel("Team 1-3 goals", tabToday[10])
+            })
+            Tab(selected = section == 12, onClick = { section = 12 }, text = {
+                TabLabel("Trends", tabToday[11])
             })
         }
         Box(Modifier.weight(1f)) {
@@ -249,6 +253,12 @@ fun FixturesScreen(
                 emptyText = "No upcoming games qualify yet. This list needs a league whose matches file has half-time scores (HTHG / HTAG) for 60+ games."
             )
             else if (section == 11) TopPicksList(
+                state, onOpenTopPick, picks = state.teamGoalPicks, prefix = "tg", source = "Team 1-3 goals", showBest = false,
+                title = "Team to score 1-3 goals, each week",
+                subtitle = "every game where one side has a 70%+ chance of scoring 1, 2 or 3 goals (not none, not 4+), from Poisson's expected goals · the likelier side per game · strongest first · tap a card to open the analysis",
+                emptyText = "No upcoming games have a side at 70%+ yet (needs enough played matches in the league)."
+            )
+            else if (section == 12) TopPicksList(
                 state, onOpenTopPick, picks = state.trendPicks, prefix = "tr", source = "Trends", showBest = false,
                 title = "Trend picks of each week",
                 subtitle = "each week split by list (Top 20, Handicap, Over 1.5, Loki, Corners, the 1st/2nd-half goals lists): the models' own picks in the markets, confidence bands and leagues that list's Report calls Strong · best 20 per list per week · tap a card to open the analysis",

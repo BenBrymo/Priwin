@@ -357,6 +357,7 @@ object ConsensusEngine {
         key.startsWith("BTTS") -> "BTTS"
         key.startsWith("H1_") -> FirstHalfEngine.GROUP
         key.startsWith("H2_") -> FirstHalfEngine.GROUP_2H
+        key.startsWith("TG_") -> TeamGoalsEngine.GROUP
         key.startsWith("C_") -> "Corners"
         key.startsWith("K_") -> "Cards"
         key.startsWith("TC_") -> "Team corners"
