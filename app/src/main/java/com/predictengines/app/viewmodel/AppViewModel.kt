@@ -154,6 +154,7 @@ data class AppUiState(
     val postponed: Set<String> = emptySet(),
     /** Lists showing only their best 20 picks a week (the rest show every pick). */
     val bestOnly: Set<String> = emptySet(),
+    val bets: List<com.predictengines.app.data.Bet> = emptyList(),
     /** Priwin Picks: a data pack check is running, and when the installed pack was made (0 = built-in data only). */
     val packChecking: Boolean = false,
     val packAt: Long = 0L,
@@ -213,6 +214,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val settling = java.util.concurrent.atomic.AtomicBoolean(false)
     @Volatile private var lastSettledCount = 0
     private val results = ResultsStore(application)
+    private val betStore = com.predictengines.app.data.BetStore(application)
     private val linksStore = NameLinksStore(application)
     private val _state = MutableStateFlow(AppUiState())
     val state: StateFlow<AppUiState> = _state.asStateFlow()
@@ -302,7 +304,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         // The user's name links must be in place before any file is read, so every file sees the same names.
         val links = linksStore.load()
         TeamMatcher.setUserLinks(links.map { it.a to it.b })
-        _state.update { it.copy(players = savedPlayers.players, answeredReds = savedPlayers.answered, news = savedPlayers.news, leagues = leagues, kryptoModes = repo.kryptoModes(), kryptoConfig = repo.loadKryptoConfig(), lokiConfig = repo.loadLokiConfig(), hiddenLeagues = repo.hiddenLeagues(), duplicateLeagues = repo.duplicateLeagues(), marks = results.load(), nameLinks = links, extras = extrasStore.loadExtras(), autoSettleFrom = repo.autoSettleFrom(), listEntries = listPicks.load().values.toList(), cpBans = repo.captainBans(), cpConfig = repo.loadCaptainConfig(), postponed = repo.postponed(), bestOnly = repo.bestOnlyLists(), packAt = backup.packTime()) }
+        _state.update { it.copy(players = savedPlayers.players, answeredReds = savedPlayers.answered, news = savedPlayers.news, leagues = leagues, kryptoModes = repo.kryptoModes(), kryptoConfig = repo.loadKryptoConfig(), lokiConfig = repo.loadLokiConfig(), hiddenLeagues = repo.hiddenLeagues(), duplicateLeagues = repo.duplicateLeagues(), marks = results.load(), nameLinks = links, extras = extrasStore.loadExtras(), autoSettleFrom = repo.autoSettleFrom(), listEntries = listPicks.load().values.toList(), cpBans = repo.captainBans(), cpConfig = repo.loadCaptainConfig(), postponed = repo.postponed(), bestOnly = repo.bestOnlyLists(), packAt = backup.packTime(), bets = betStore.load()) }
         // the last known counts show at once; they are refreshed straight away, without scoring anything
         _state.update { it.copy(missingByLeague = repo.loadMissingCounts().filterKeys { id -> leagues.any { l -> l.id == id } }) }
         val start = leagues.firstOrNull { it.id == repo.lastLeagueId() } ?: leagues.first()
@@ -1480,6 +1482,27 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
      */
     /** Marks a game of the open league postponed (or takes the mark back). Postponed games leave every list and stop waiting for a result. */
     /** Shows a list's every pick, or only its best 20 a week. */
+    /** Adds a slip to My Bets, or removes it when it is already there. */
+    fun toggleBet(bet: com.predictengines.app.data.Bet) {
+        val cur = _state.value.bets
+        val has = cur.any { it.id == bet.id }
+        val next = if (has) cur.filter { it.id != bet.id } else listOf(bet) + cur
+        betStore.save(next)
+        _state.update { it.copy(bets = next, message = if (has) "Removed from My Bets" else "Added to My Bets") }
+    }
+
+    fun removeBet(id: String) {
+        val next = _state.value.bets.filter { it.id != id }
+        betStore.save(next)
+        _state.update { it.copy(bets = next) }
+    }
+
+    fun setBetMoney(id: String, stake: Double?, odds: Double?) {
+        val next = _state.value.bets.map { if (it.id == id) it.copy(stake = stake, odds = odds) else it }
+        betStore.save(next)
+        _state.update { it.copy(bets = next) }
+    }
+
     fun setBestOnly(list: String, on: Boolean) {
         val next = if (on) repo.bestOnlyLists() + list else repo.bestOnlyLists() - list
         repo.saveBestOnlyLists(next)

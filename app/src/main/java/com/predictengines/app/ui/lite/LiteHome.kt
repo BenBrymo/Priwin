@@ -21,6 +21,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Settings
@@ -145,6 +152,37 @@ private fun SlipTile(slip: Slips.Slip, onClick: () -> Unit) {
     }
 }
 
+/** A slip that landed, popping in with a soft green shine moving across it. */
+@Composable
+private fun WonTile(w: Slips.WonSlip, index: Int) {
+    var pop by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { delay(150L + index * 110L); pop = true }
+    val scale by animateFloatAsState(if (pop) 1f else 0.85f, spring(dampingRatio = 0.6f, stiffness = 260f), label = "wonScale")
+    val alpha by animateFloatAsState(if (pop) 1f else 0f, tween(300), label = "wonAlpha")
+    val sweep by rememberInfiniteTransition(label = "shine").animateFloat(
+        initialValue = -0.4f, targetValue = 1.4f,
+        animationSpec = infiniteRepeatable(tween(2600, easing = LinearEasing, delayMillis = 800 + index * 300), RepeatMode.Restart), label = "sweep"
+    )
+    val label = if (w.right == w.size) "All ${w.size} landed" else "${w.right} of ${w.size} landed"
+    AppCard(modifier = Modifier.width(200.dp).graphicsLayer { scaleX = scale; scaleY = scale; this.alpha = alpha }) {
+        Box(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                .background(Brush.linearGradient(listOf(WinGreen.copy(alpha = 0.10f), WinGreen.copy(alpha = 0.32f + 0.18f * (1f - Math.abs(sweep - 0.5f).coerceAtMost(1f))), WinGreen.copy(alpha = 0.10f))))
+                .padding(12.dp)
+        ) {
+            Column {
+                Text("✓", style = MaterialTheme.typography.headlineLarge, color = WinGreen)
+                Text(label, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                Text(
+                    (if (w.source == Trends.SOURCE) "Best mix" else w.source) + " · Slip ${w.number}",
+                    style = MaterialTheme.typography.labelLarge, color = WinGreen
+                )
+                Text("Week of ${w.week.dayOfMonth} ${w.week.month.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault())}", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+            }
+        }
+    }
+}
+
 /** The last four weeks as one big number that counts up and a bar that fills. */
 @Composable
 private fun RecordStrip(state: AppUiState) {
@@ -185,6 +223,9 @@ fun LiteHomeScreen(
     val singles = remember(state.trendPicks, state.topPicks, today) { singlesFor(state.trendPicks, state.topPicks, today) }
     val slips = remember(state.trendPicks, state.listRates) {
         Slips.build(weekRanked(state.trendPicks, Trends.SOURCE)) { legChance(state, Trends.SOURCE, it) }.take(4)
+    }
+    val won = remember(state.listEntries, state.marks) {
+        Slips.won(state.listEntries, state.marks, listOf(Trends.SOURCE, "Handicap", "Corners")).take(12)
     }
     LazyColumn(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
@@ -232,8 +273,18 @@ fun LiteHomeScreen(
                 }
             }
         }
-        item { Appear(4) { SectionHeader("Track record") } }
-        item { Appear(5) { RecordStrip(state) } }
+        if (won.isNotEmpty()) {
+            item { Appear(4) { SectionHeader("Slips that landed") } }
+            item {
+                Appear(5) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(end = 16.dp)) {
+                        itemsIndexed(won, key = { _, w -> "${w.source}|${w.week}|${w.number}" }) { i, w -> WonTile(w, i) }
+                    }
+                }
+            }
+        }
+        item { Appear(6) { SectionHeader("Track record") } }
+        item { Appear(7) { RecordStrip(state) } }
         item {
             Text(
                 "No pick is guaranteed to win. Only bet what you can afford to lose.",

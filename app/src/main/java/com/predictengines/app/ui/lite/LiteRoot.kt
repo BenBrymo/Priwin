@@ -20,6 +20,8 @@ import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.ConfirmationNumber
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Bookmarks
+import androidx.compose.material.icons.outlined.Bookmarks
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.outlined.Assessment
 import androidx.compose.material.icons.outlined.Bolt
@@ -78,6 +80,7 @@ private enum class LiteTab(val label: String, val icon: ImageVector, val iconOff
     HOME("Home", Icons.Filled.Home, Icons.Outlined.Home),
     SLIPS("Slips", Icons.Filled.ConfirmationNumber, Icons.Outlined.ConfirmationNumber),
     TODAY("Singles", Icons.Filled.Bolt, Icons.Outlined.Bolt),
+    BETS("Bets", Icons.Filled.Bookmarks, Icons.Outlined.Bookmarks),
     LEAGUES("Leagues", Icons.Filled.SportsSoccer, Icons.Outlined.SportsSoccer),
     ABOUT("About", Icons.Filled.Info, Icons.Outlined.Info)
 }
@@ -140,6 +143,9 @@ fun LiteRoot(vm: AppViewModel) {
             com.predictengines.app.ui.screens.LocalCaptainBans provides state.cpBans,
             com.predictengines.app.ui.screens.LocalCaptainLeague provides state.selected?.id.orEmpty()
         ) {
+            CompositionLocalProvider(
+                com.predictengines.app.ui.screens.LocalBetActions provides com.predictengines.app.ui.screens.BetActions(state.bets.map { it.id }.toSet(), vm::toggleBet)
+            ) {
             Scaffold(
                 containerColor = DeepSpace,
                 snackbarHost = { SnackbarHost(snackbar) },
@@ -182,6 +188,7 @@ fun LiteRoot(vm: AppViewModel) {
                                 )
                                 LiteTab.SLIPS -> LiteSlipsScreen(state, onOpenPick = { openAnalysis(it) })
                                 LiteTab.TODAY -> LiteTodayScreen(state, onOpenPick = { openAnalysis(it) })
+                                LiteTab.BETS -> LiteBetsScreen(state, onMoney = vm::setBetMoney, onRemove = vm::removeBet, onOpenSlips = { tabIndex = LiteTab.SLIPS.ordinal })
                                 LiteTab.LEAGUES -> FixturesScreen(
                                     state = state,
                                     onOpen = vm::openFixture,
@@ -200,6 +207,7 @@ fun LiteRoot(vm: AppViewModel) {
                         }
                     }
                 }
+            }
             }
         }
     }

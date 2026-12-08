@@ -54,6 +54,31 @@ object Slips {
         return History(weeks, slips, bad, badWeeks)
     }
 
+    /** A finished slip that landed: every pick right, or at least [WON_MIN] right. */
+    data class WonSlip(val week: java.time.LocalDate, val source: String, val number: Int, val right: Int, val size: Int)
+
+    const val WON_MIN = 6
+
+    /** Settled slips (rebuilt the way they are shown) of the given lists that were fully won or had 6+ picks right, newest week first. */
+    fun won(entries: Collection<ListPicksStore.Entry>, marks: Map<String, PredictionRecord>, sources: Collection<String>, size: Int = SIZE): List<WonSlip> {
+        val out = ArrayList<WonSlip>()
+        for (source in sources) {
+            val mine = entries.filter { it.source == source }
+            for ((week, wk) in mine.groupBy { ReportBuilder.weekStartOf(it.date) }) {
+                if (week == null) continue
+                val seen = HashSet<String>()
+                val legs = wk.sortedWith(compareByDescending<ListPicksStore.Entry> { it.strength }.thenBy { it.date })
+                    .filter { seen.add("${it.leagueId}|${it.date}|${it.home}|${it.away}") }
+                legs.chunked(size).forEachIndexed { i, chunk ->
+                    if (!chunk.all { marks[it.id] != null }) return@forEachIndexed
+                    val right = chunk.count { marks[it.id]?.correct == true }
+                    if (chunk.size >= WON_MIN && (right == chunk.size || right >= WON_MIN)) out += WonSlip(week, source, i + 1, right, chunk.size)
+                }
+            }
+        }
+        return out.sortedWith(compareByDescending<WonSlip> { it.week }.thenByDescending { it.right })
+    }
+
     /**
      * [ranked] is the week's picks, strongest first, with their rank. Only the strongest pick of each game is kept,
      * so no slip holds the same game twice; then every [size] picks make a slip (the last may be short).

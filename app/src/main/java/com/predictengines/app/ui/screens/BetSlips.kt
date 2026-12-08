@@ -1,6 +1,15 @@
 package com.predictengines.app.ui.screens
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
+import com.predictengines.app.data.Bet
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,6 +21,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -29,6 +39,29 @@ import com.predictengines.app.ui.theme.TextPrimary
 import com.predictengines.app.ui.theme.WinGreen
 import com.predictengines.app.viewmodel.AppUiState
 import java.util.Locale
+
+/** Lets a slip card add itself to My Bets (Priwin Picks only; null elsewhere). [added] holds the ids already in My Bets. */
+class BetActions(val added: Set<String>, val toggle: (Bet) -> Unit)
+
+val LocalBetActions = compositionLocalOf<BetActions?> { null }
+
+private fun sourceName(source: String) = if (source == com.predictengines.app.data.Trends.SOURCE) "Best mix" else source
+
+/** The slip as a trackable bet, with an id that stays the same for the same games and picks. */
+private fun slipBet(slip: Slips.Slip, source: String): Bet {
+    val ids = slip.legs.map { it.pick.let { tp -> PredictionRecord.idOf(tp.leagueId, tp.date, tp.home, tp.away, source, tp.pick.key) } }
+    val week = com.predictengines.app.data.ReportBuilder.weekStartOf(slip.legs.first().pick.date)
+    val weekText = week?.let { " · week of ${it.dayOfMonth} ${it.month.getDisplayName(java.time.format.TextStyle.SHORT, Locale.getDefault())}" } ?: ""
+    return Bet(
+        id = "$source#${ids.joinToString(",").hashCode()}",
+        title = "${sourceName(source)} · Slip ${slip.number}$weekText",
+        source = source, addedAt = System.currentTimeMillis(),
+        legs = slip.legs.map { l ->
+            val tp = l.pick
+            Bet.Leg(tp.leagueId, tp.leagueName, tp.date, tp.time, tp.home, tp.away, tp.homeDisplay, tp.awayDisplay, tp.pick.key, tp.pick.label.substringBefore(" · "))
+        }
+    )
+}
 
 private fun pct(v: Double): String = if (v < 1.0) "under 1%" else "${Math.round(v)}%"
 
@@ -71,6 +104,15 @@ private fun BetSlipCard(slip: Slips.Slip, source: String, state: AppUiState, onO
         slip.chance != null -> "All ${slip.legs.size} land: about ${pct(slip.chance!!)}"
         else -> "No record yet for these picks, so no chance can be worked out"
     }
+    val bets = LocalBetActions.current
+    val haptic = LocalHapticFeedback.current
+    val bet = remember(slip, source) { slipBet(slip, source) }
+    val added = bets?.added?.contains(bet.id) == true
+    Box(
+        if (bets == null) Modifier else Modifier.pointerInput(bet.id) {
+            detectTapGestures(onLongPress = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); bets.toggle(bet) })
+        }
+    ) {
     AppCard(
         title = "Slip ${slip.number} · ${slip.legs.size} ${if (slip.legs.size == 1) "pick" else "picks"}" + if (slip.isShort) " (short slip)" else "",
         subtitle = subtitle,
@@ -110,5 +152,11 @@ private fun BetSlipCard(slip: Slips.Slip, source: String, state: AppUiState, onO
                 style = MaterialTheme.typography.labelSmall, color = TextMuted
             )
         }
+        if (bets != null) {
+            Spacer(Modifier.height(6.dp))
+            if (added) OutlinedButton(onClick = { bets.toggle(bet) }) { Text("Added ✓", color = WinGreen) }
+            else com.predictengines.app.ui.components.PrimaryButton(text = "Add to bet", onClick = { bets.toggle(bet) })
+        }
+    }
     }
 }
