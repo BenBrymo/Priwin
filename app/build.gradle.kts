@@ -4,8 +4,8 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-// The one place the version is set: it feeds versionName, the name under the app icon and the APK file names.
-val appVersion = "14.4"
+// The one place the version is set: it feeds versionName and the APK file names.
+val appVersion = "14.5"
 
 android {
     namespace = "com.predictengines.app"
@@ -15,7 +15,7 @@ android {
         applicationId = "com.predictengines.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 109
+        versionCode = 110
         versionName = appVersion
 
         // Priwin (pro) is the power-user app; the lite flavor is "Priwin Picks" for normal bettors.
@@ -71,13 +71,11 @@ android {
     productFlavors {
         create("pro") {
             dimension = "edition"
-            resValue("string", "app_name", "Priwin $appVersion")
         }
         create("lite") {
             dimension = "edition"
             applicationIdSuffix = ".lite"
             versionNameSuffix = "-picks"
-            resValue("string", "app_name", "Priwin Picks $appVersion")
             buildConfigField("boolean", "LITE", "true")
             // The https link of the data pack (the zip made by "Publish data pack" in Priwin). Put it between the quotes.
             // Hosts that send an ETag (GitHub Pages, raw.githubusercontent.com) let the app skip downloads when nothing changed.
