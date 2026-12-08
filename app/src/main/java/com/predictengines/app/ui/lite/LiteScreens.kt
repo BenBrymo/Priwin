@@ -60,19 +60,6 @@ private fun gradeColor(g: LiteLabels.Grade) = when (g) {
 
 private fun packDate(ms: Long): String = SimpleDateFormat("d MMM yyyy, HH:mm", Locale.getDefault()).format(Date(ms))
 
-/** A warning when the installed data pack is old, so nobody bets on stale picks without knowing. */
-@Composable
-private fun StaleBanner(state: AppUiState) {
-    if (state.packAt <= 0L) return
-    val days = (System.currentTimeMillis() - state.packAt) / (24L * 60 * 60 * 1000)
-    if (days < STALE_DAYS) return
-    AppCard(
-        title = "These picks may be out of date",
-        subtitle = "Tap the cog on Home and choose Check for updates.",
-        accentColor = LossRed
-    ) {}
-}
-
 /** This week's picks of a list, strongest first for the Best mix, each with its place in the list. */
 internal fun weekRanked(picks: List<TopPick>, source: String): List<Pair<Int, TopPick>> {
     val coming = picks.filter { !DateUtils.isPlayed(it.date, it.time) }
@@ -130,13 +117,8 @@ fun LiteSlipsScreen(state: AppUiState, onOpenPick: (TopPick) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(10.dp),
         modifier = Modifier.fillMaxSize()
     ) {
-        item { StaleBanner(state) }
         item {
             Text("This week's slips", style = MaterialTheme.typography.headlineMedium, color = TextPrimary)
-            Text(
-                "Ready-made slips of 8 games. Tap a pick for the details.",
-                style = MaterialTheme.typography.bodyMedium, color = TextSecondary
-            )
         }
         item {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -168,13 +150,8 @@ fun LiteTodayScreen(state: AppUiState, onOpenPick: (TopPick) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(10.dp),
         modifier = Modifier.fillMaxSize()
     ) {
-        item { StaleBanner(state) }
         item {
             Text("Singles for today and tomorrow", style = MaterialTheme.typography.headlineMedium, color = TextPrimary)
-            Text(
-                "Tap a pick for the details.",
-                style = MaterialTheme.typography.bodyMedium, color = TextSecondary
-            )
         }
         if (picks.isEmpty()) {
             item {
@@ -196,8 +173,6 @@ fun LiteTodayScreen(state: AppUiState, onOpenPick: (TopPick) -> Unit) {
                     }
                     Text(g.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = gradeColor(g))
                 }
-                val why = LiteLabels.why(p)
-                if (why.isNotBlank()) Text(why, style = MaterialTheme.typography.labelMedium, color = TextSecondary, modifier = Modifier.padding(top = 4.dp))
             }
         }
     }
@@ -269,20 +244,6 @@ fun LiteAboutScreen(state: AppUiState, onCheck: () -> Unit) {
                 Spacer(Modifier.height(8.dp))
                 PrimaryButton(text = if (state.packChecking) "Checking..." else "Check for updates", onClick = onCheck, enabled = !state.packChecking)
             }
-        }
-        AppCard(title = "How to read the picks", accentColor = WinGreen) {
-            Text(
-"Strong: our most reliable kind of pick.\nGood: a solid pick.\nRisky: a bit of a gamble.\n\n" +
-                    "A slip is 8 games, one pick each. Safer slip, Balanced and Long shot show how hard it is for every pick to land. It is a guide, not a promise.",
-                style = MaterialTheme.typography.bodyMedium, color = TextSecondary
-            )
-        }
-        AppCard(title = "Bet responsibly", accentColor = DrawAmber) {
-            Text(
-                "Priwin Picks gives predictions only. It does not take bets, and no pick is guaranteed to win. You must be 18 or older. Only bet what you can afford to lose, and stop if it stops being fun.\n\n" +
-                    "If gambling is a problem for you or someone you know, free help is available. In the UK: BeGambleAware (begambleaware.org) and GamCare (gamcare.org.uk). In the US: ncpgambling.org or 1-800-GAMBLER. Elsewhere, search for your country's gambling helpline.",
-                style = MaterialTheme.typography.bodyMedium, color = TextSecondary
-            )
         }
         Text("Version ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.labelSmall, color = TextMuted)
     }

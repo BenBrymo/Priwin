@@ -203,6 +203,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repo = LeagueRepository(application)
     private val disk = LeagueDiskCache(application)
+    private val snapshot = com.predictengines.app.data.PicksSnapshot(application)
     private val backup = BackupManager(application)
     private val packUpdater = com.predictengines.app.data.PackUpdater(application, backup)
     private val extrasStore = ResultExtrasStore(application)
@@ -307,6 +308,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val start = leagues.firstOrNull { it.id == repo.lastLeagueId() } ?: leagues.first()
         selectLeague(start.id)
         refreshMissing()
+        // Priwin Picks: show the last finished lists straight away; the fresh ones replace them when ready
+        if (com.predictengines.app.BuildConfig.LITE) viewModelScope.launch {
+            val saved = withContext(Dispatchers.IO) { snapshot.load() } ?: return@launch
+            _state.update {
+                if (!it.topPicksLoading) it else it.copy(
+                    topPicks = saved.top, handicapPicks = saved.handicap, cornerPicks = saved.corners, trendPicks = saved.trend, listRates = saved.rates,
+                    topPicksLoading = false
+                )
+            }
+        }
     }
 
     // ---- league selection & loading --------------------------------------------------------
@@ -555,6 +566,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     missingByLeague = missingCache, topPicksLoading = false
                 )
             }
+            if (com.predictengines.app.BuildConfig.LITE) withContext(Dispatchers.IO) { snapshot.save(lists.first, lists.second, cornersShown, trends.shown, trends.rates) }
             withContext(Dispatchers.Default) { checkCaptain() }
         }
     }

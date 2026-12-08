@@ -186,7 +186,6 @@ fun LiteHomeScreen(
     val slips = remember(state.trendPicks, state.listRates) {
         Slips.build(weekRanked(state.trendPicks, Trends.SOURCE)) { legChance(state, Trends.SOURCE, it) }.take(4)
     }
-    val stale = packStale(state)
     LazyColumn(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -200,13 +199,6 @@ fun LiteHomeScreen(
                 }
                 IconButton(onClick = onAbout) { Icon(Icons.Outlined.Settings, contentDescription = "About and settings", tint = TextSecondary) }
             }
-        }
-        if (stale != null) item {
-            AppCard(
-                title = "These picks may be out of date",
-                subtitle = "Tap the cog at the top and choose Check for updates.",
-                accentColor = LossRed
-            ) {}
         }
         item { Appear(0) { SectionHeader("Today's best", "See all", onSingles) } }
         item {
