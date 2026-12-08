@@ -335,7 +335,7 @@ private fun SlipCheckCard(state: AppUiState, visible: Set<String>) {
     }
     AppCard(
         title = "Slip check for Priwin Picks",
-        subtitle = "A slip number qualifies with 8+ settled slips over 6+ weeks, 30%+ clean (no game lost), 15% or fewer bad (3+ lost), and no bad slip in the last 4 weeks. A list with a week of two bad slips lately shows nothing."
+        subtitle = "A slip number qualifies with 4+ settled slips over 4+ weeks (marked early until 8), 30%+ clean (no game lost), 15% or fewer bad (3+ lost), and no bad slip in the last 4 weeks. A list with a week of two bad slips lately shows nothing."
     ) {
         if (quality.isEmpty()) Text("No settled slips yet.", style = MaterialTheme.typography.bodyMedium, color = TextMuted)
         quality.values.forEach { q ->
@@ -348,7 +348,7 @@ private fun SlipCheckCard(state: AppUiState, visible: Set<String>) {
             if (q.badWeekRecent) Text("A recent week had two or more bad slips.", style = MaterialTheme.typography.labelSmall, color = DrawAmber)
             q.positions.take(8).forEach { p ->
                 Text(
-                    "Slip ${p.number}: ${p.slips} settled \u00b7 ${Math.round(p.cleanRate)}% clean \u00b7 ${Math.round(p.oneLostRate)}% one lost \u00b7 ${Math.round(p.badRate)}% bad" + if (p.badRecent) " \u00b7 bad lately" else "",
+                    "Slip ${p.number}: ${p.slips} settled \u00b7 ${Math.round(p.cleanRate)}% clean \u00b7 ${Math.round(p.oneLostRate)}% one lost \u00b7 ${Math.round(p.badRate)}% bad" + (if (p.badRecent) " \u00b7 bad lately" else "") + (if (p.number in ok && p.early) " \u00b7 early record" else ""),
                     style = MaterialTheme.typography.labelSmall, color = if (p.number in ok) TextPrimary else TextMuted
                 )
             }

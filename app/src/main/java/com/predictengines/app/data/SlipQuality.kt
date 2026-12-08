@@ -8,13 +8,15 @@ import java.time.LocalDate
  * because slip 1 holds the strongest picks and later slips hold weaker ones. A slip counts as clean when none of its 8
  * picks lost, which is what a bettor who combines slips needs.
  *
- * A slip number qualifies when it has at least [MIN_SLIPS] settled slips over [MIN_WEEKS] weeks, at least [MIN_CLEAN]% of them
+ * A slip number qualifies when it has at least [MIN_SLIPS] settled slips over [MIN_WEEKS] weeks (an early record until [FIRM_SLIPS]), at least [MIN_CLEAN]% of them
  * clean, at most [MAX_BAD]% bad (3 or more lost), no bad slip among its last [RECENT] weeks, and its list has had no week
  * with two or more bad slips in those last weeks (the weeks that hurt when slips are combined).
  */
 object SlipQuality {
-    const val MIN_SLIPS = 8
-    const val MIN_WEEKS = 6
+    const val MIN_SLIPS = 4
+    const val MIN_WEEKS = 4
+    /** Below this many settled slips a slip number counts, but is marked as an early record. */
+    const val FIRM_SLIPS = 8
     const val MIN_CLEAN = 30.0
     const val MAX_BAD = 15.0
     const val RECENT = 4
@@ -23,6 +25,7 @@ object SlipQuality {
         val cleanRate: Double get() = if (slips == 0) 0.0 else clean * 100.0 / slips
         val oneLostRate: Double get() = if (slips == 0) 0.0 else oneLost * 100.0 / slips
         val badRate: Double get() = if (slips == 0) 0.0 else bad * 100.0 / slips
+        val early: Boolean get() = slips < FIRM_SLIPS
         val qualifiesAlone: Boolean get() = slips >= MIN_SLIPS && weeks >= MIN_WEEKS && cleanRate >= MIN_CLEAN && badRate <= MAX_BAD && !badRecent
     }
 
