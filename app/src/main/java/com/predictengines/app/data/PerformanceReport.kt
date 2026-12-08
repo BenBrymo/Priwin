@@ -146,6 +146,25 @@ object PerformanceReport {
     private fun ordered(rows: List<Row>): List<Row> =
         rows.sortedWith(compareBy<Row> { it.verdict == Verdict.FEW }.thenByDescending { it.tally.adjusted }.thenBy { it.name })
 
+    /** A league counts as strong in a list at this plain hit rate (all-time, as the Report's league rows show it). */
+    const val STRONG_LEAGUE_RATE = 80.0
+
+    /**
+     * For each list, the leagues whose settled picks in that list hit [STRONG_LEAGUE_RATE] or more over all time, ignoring
+     * leagues with too few picks (the Report's "Not enough picks"). Hidden (Captain-dropped) picks are not counted, as in the Report.
+     */
+    fun strongLeagues(records: Collection<PredictionRecord>, visible: Set<String>): Map<String, Set<String>> {
+        val out = HashMap<String, Set<String>>()
+        records.filter { it.leagueId in visible && !it.source.endsWith(HIDDEN_SUFFIX) && it.source in LISTS }.groupBy { it.source }.forEach { (src, rs) ->
+            val strong = rs.groupBy { it.leagueId }.filter { (_, x) ->
+                val t = tally(x)
+                t.total >= MIN_LEAGUE && t.rate >= STRONG_LEAGUE_RATE
+            }.keys
+            if (strong.isNotEmpty()) out[src] = strong
+        }
+        return out
+    }
+
     private fun tally(rs: List<PredictionRecord>) = Tally(rs.count { it.correct }, rs.count { !it.correct })
 
     private fun inWindow(r: PredictionRecord, from: LocalDate?) =

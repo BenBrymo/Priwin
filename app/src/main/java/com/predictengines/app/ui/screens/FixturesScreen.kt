@@ -325,8 +325,10 @@ private fun TopPicksList(
     // "Best picks only" keeps each week's 30 strongest (plus the ones already played); the Top 20 list is that already
     val canTrim = source != "Top 20"
     val bestOn = canTrim && source in state.bestOnly
-    val picks = remember(allPicks, bestOn) { if (bestOn) bestOfWeeks(allPicks) else allPicks }
-    val bySection = remember(allSections, bestOn) { if (bestOn) allSections?.mapValues { (_, l) -> bestOfWeeks(l) } else allSections }
+    val picks = remember(allPicks, bestOn, state.strongLeagues) { if (bestOn) bestOfWeeks(allPicks) { tp -> tp.leagueId in state.strongLeagues[source].orEmpty() } else allPicks }
+    val bySection = remember(allSections, bestOn, state.strongLeagues) {
+        if (bestOn) allSections?.mapValues { (name, l) -> bestOfWeeks(l) { tp -> tp.leagueId in state.strongLeagues[name].orEmpty() } } else allSections
+    }
     // every week card starts folded; the keys here are the ones the user has opened
     var unfolded by rememberSaveable { mutableStateOf(emptySet<String>()) }
     // Cards on the other lists say when their league and market is a strong or cold spot in your data.
@@ -499,10 +501,10 @@ private fun TopPicksList(
 /** Each week's 30 strongest upcoming picks, plus every pick already played; the order stays strongest first. */
 private const val BEST_PER_WEEK = 30
 
-private fun bestOfWeeks(list: List<TopPick>): List<TopPick> =
+private fun bestOfWeeks(list: List<TopPick>, keep: (TopPick) -> Boolean = { false }): List<TopPick> =
     list.groupBy { ReportBuilder.weekStartOf(it.date) }.values.flatMap { week ->
         var room = (BEST_PER_WEEK - week.count { DateUtils.isPlayed(it.date, it.time) }).coerceAtLeast(0)
-        week.filter { if (DateUtils.isPlayed(it.date, it.time)) true else if (room > 0) { room--; true } else false }
+        week.filter { if (DateUtils.isPlayed(it.date, it.time)) true else if (room > 0) { room--; true } else keep(it) }
     }
 
 private class ListResult(val played: Boolean, val correct: Boolean?, val score: Match?)

@@ -156,6 +156,8 @@ data class AppUiState(
     val bestOnly: Set<String> = emptySet(),
     val bets: List<com.predictengines.app.data.Bet> = emptyList(),
     val canUndoBets: Boolean = false,
+    /** Per list: the leagues at 80% or more in that list (Report, all time, enough picks). Their picks are always included. */
+    val strongLeagues: Map<String, Set<String>> = emptyMap(),
     /** Priwin Picks: a data pack check is running, and when the installed pack was made (0 = built-in data only). */
     val packChecking: Boolean = false,
     val packAt: Long = 0L,
@@ -408,7 +410,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** Re-scores every league's fixtures in the background and keeps the 20 strongest picks. */
+    @Volatile private var strongMap: Map<String, Set<String>> = emptyMap()
+
+    /** Picks of a league that is at 80% or more in [list] stay in that list even past its limit. */
+    private fun keepFor(list: String): (TopPick) -> Boolean {
+        val s = strongMap[list].orEmpty()
+        return { it.leagueId in s }
+    }
+
     private fun refreshTopPicks() {
+        strongMap = com.predictengines.app.data.PerformanceReport.strongLeagues(_state.value.marks.values, _state.value.leagues.map { it.id }.toSet())
         topCache?.let { cached ->
             // Games that kicked off since the list was built drop out. The work runs off the main thread (the newest request wins),
             // so the screen never waits for it; the Trends part is reused unless the results, picks or settings changed.
@@ -431,7 +442,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 ensureActive()
                 _state.update {
                     it.copy(
-                        topPicks = lists.first, topPicksLoading = false,
+                        topPicks = lists.first, topPicksLoading = false, strongLeagues = strongMap,
                         handicapPicks = lists.second, over15Picks = lists.third,
                         lokiPicks = loki,
                         cornerPicks = corners,
@@ -524,20 +535,20 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 missingCache = missing
                 if (!_state.value.importBusy) step("Top picks · ranking and checking Kryptonites")
                 val modes = repo.kryptoModes()
-                val shown = Triple(TopPicksEngine.rank(all, modes = modes), TopPicksEngine.rank(hcp, limit = FIRST_HALF_LIMIT, modes = modes), TopPicksEngine.rank(o15, limit = FIRST_HALF_LIMIT, modes = modes))
+                val shown = Triple(TopPicksEngine.rank(all, modes = modes, keep = keepFor(ListPicksStore.TOP)), TopPicksEngine.rank(hcp, limit = FIRST_HALF_LIMIT, modes = modes, keep = keepFor(ListPicksStore.HANDICAP)), TopPicksEngine.rank(o15, limit = FIRST_HALF_LIMIT, modes = modes, keep = keepFor(ListPicksStore.OVER15)))
                 held = Triple(
                     TopPicksEngine.heldBack(all, shown.first), TopPicksEngine.heldBack(hcp, shown.second, FIRST_HALF_LIMIT), TopPicksEngine.heldBack(o15, shown.third, FIRST_HALF_LIMIT)
                 )
                 // Loki ignores the Kryptonite Hide / Push-down switches: it needs the flagged fixtures
-                loki = TopPicksEngine.rank(lk, limit = FIRST_HALF_LIMIT)
-                corners = TopPicksEngine.rank(cr, limit = FIRST_HALF_LIMIT, modes = modes)
-                h15 = TopPicksEngine.rank(u15, limit = FIRST_HALF_LIMIT, modes = modes)
-                h25 = TopPicksEngine.rank(u25, limit = FIRST_HALF_LIMIT, modes = modes)
-                o1 = TopPicksEngine.rank(po1, limit = FIRST_HALF_LIMIT, modes = modes)
-                o2 = TopPicksEngine.rank(po2, limit = FIRST_HALF_LIMIT, modes = modes)
-                tgl = TopPicksEngine.rank(ptg, limit = FIRST_HALF_LIMIT, modes = modes)
-                tcl = TopPicksEngine.rank(ptc, limit = FIRST_HALF_LIMIT, modes = modes)
-                ccl = TopPicksEngine.rank(pcc, limit = FIRST_HALF_LIMIT, modes = modes)
+                loki = TopPicksEngine.rank(lk, limit = FIRST_HALF_LIMIT, keep = keepFor(ListPicksStore.LOKI))
+                corners = TopPicksEngine.rank(cr, limit = FIRST_HALF_LIMIT, modes = modes, keep = keepFor(ListPicksStore.CORNERS))
+                h15 = TopPicksEngine.rank(u15, limit = FIRST_HALF_LIMIT, modes = modes, keep = keepFor(ListPicksStore.H1U15))
+                h25 = TopPicksEngine.rank(u25, limit = FIRST_HALF_LIMIT, modes = modes, keep = keepFor(ListPicksStore.H1U25))
+                o1 = TopPicksEngine.rank(po1, limit = FIRST_HALF_LIMIT, modes = modes, keep = keepFor(ListPicksStore.H1O05))
+                o2 = TopPicksEngine.rank(po2, limit = FIRST_HALF_LIMIT, modes = modes, keep = keepFor(ListPicksStore.H2O05))
+                tgl = TopPicksEngine.rank(ptg, limit = FIRST_HALF_LIMIT, modes = modes, keep = keepFor(ListPicksStore.TEAM13))
+                tcl = TopPicksEngine.rank(ptc, limit = FIRST_HALF_LIMIT, modes = modes, keep = keepFor(ListPicksStore.TEAMC65))
+                ccl = TopPicksEngine.rank(pcc, limit = FIRST_HALF_LIMIT, modes = modes, keep = keepFor(ListPicksStore.TOTC115))
                 capHeld = dropped.distinctBy { "${it.leagueId}|${it.date}|${it.home}|${it.away}|${it.pick.key}" }
                 trendAll = listOf("Top 20" to all, "Handicap" to hcp, "Over 1.5" to o15, "Loki" to lk, "Corners" to cr, ListPicksStore.H1U15 to u15, ListPicksStore.H1U25 to u25, ListPicksStore.H1O05 to po1, ListPicksStore.H2O05 to po2, ListPicksStore.TEAM13 to ptg, ListPicksStore.TEAMC65 to ptc, ListPicksStore.TOTC115 to pcc, null to tr)
                 shown
@@ -563,6 +574,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             val ccShown = withContext(Dispatchers.IO) { composeFirstHalf(ListPicksStore.TOTC115, ccl) }
             _state.update {
                 it.copy(
+                    strongLeagues = strongMap,
                     topPicks = lists.first, handicapPicks = lists.second, over15Picks = lists.third, lokiPicks = lokiShown, cornerPicks = cornersShown, h1u15Picks = h15Shown, h1u25Picks = h25Shown, h1o05Picks = o1Shown, h2o05Picks = o2Shown, teamGoalPicks = tgShown, teamCornerPicks = tcShown, totalCornerPicks = ccShown,
                     trendPicks = trends.shown, trendByList = trends.byList, listRates = trends.rates, trendStrong = trends.found.strong, trendCold = trends.found.cold,
                     trendConfig = repo.loadTrendConfig(), trendBacktest = trends.backtest, cpBans = repo.captainBans(), cpConfig = repo.loadCaptainConfig(),
@@ -657,11 +669,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             com.predictengines.app.data.PerformanceReport.LISTS.filter { it != com.predictengines.app.data.Trends.SOURCE } + com.predictengines.app.data.PerformanceReport.ALL_LISTS
         )
         val found = com.predictengines.app.data.Trends.spots(marks, visible, cfg, java.time.LocalDate.now(), reports)
-        val ranked = TopPicksEngine.rank(com.predictengines.app.data.Trends.pick(cands, found, cfg), limit = FIRST_HALF_LIMIT, modes = modes)
+        val ranked = TopPicksEngine.rank(com.predictengines.app.data.Trends.pick(cands, found, cfg), limit = FIRST_HALF_LIMIT, modes = modes, keep = keepFor(ListPicksStore.TRENDS))
         // one group per list: each judged only against that list's own Report rows (the consensus pool counts as Top 20)
         val byList = ListPicksStore.GROUPS.associateWith { name ->
             val own = cands.filter { it.first == name || (name == "Top 20" && it.first == null) }
-            TopPicksEngine.rank(com.predictengines.app.data.Trends.pick(own, found, cfg), limit = FIRST_HALF_LIMIT, modes = modes)
+            TopPicksEngine.rank(com.predictengines.app.data.Trends.pick(own, found, cfg), limit = FIRST_HALF_LIMIT, modes = modes, keep = keepFor(name))
         }.filterValues { it.isNotEmpty() }
         val rates = reports.associate { r -> r.source to r.markets.flatMap { it.keys }.associate { row -> row.name to row.tally } }
         return TrendCore(found, ranked, com.predictengines.app.data.Trends.backtest(marks, visible, cfg), byList, rates)
@@ -696,7 +708,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 )
             }
         val live = upcoming.filter { !DateUtils.isPlayed(it.date, it.time) }
-        return TopPicksEngine.withPlayed(live, past, limit = limit, modes = if (source == ListPicksStore.LOKI) emptyMap() else _state.value.kryptoModes)
+        return TopPicksEngine.withPlayed(live, past, limit = limit, modes = if (source == ListPicksStore.LOKI) emptyMap() else _state.value.kryptoModes, keep = keepFor(source))
     }
 
     /**

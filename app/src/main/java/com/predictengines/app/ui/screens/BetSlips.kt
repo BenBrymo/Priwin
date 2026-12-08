@@ -86,12 +86,13 @@ internal fun LazyListScope.slipItems(
         SlipShareRow(if (source == listName || listName == PerformanceReport.ALL_LISTS) source else listName, weekTitle, slips, source, state)
     }
     slips.forEach { s ->
-        item(key = "slip_${keyBase}_${s.number}") { BetSlipCard(s, source, state, onOpen) }
+        item(key = "slip_${keyBase}_${s.number}") { BetSlipCard(s, source, state, onOpen, listName) }
     }
 }
 
 @Composable
-private fun BetSlipCard(slip: Slips.Slip, source: String, state: AppUiState, onOpen: (TopPick) -> Unit) {
+private fun BetSlipCard(slip: Slips.Slip, source: String, state: AppUiState, onOpen: (TopPick) -> Unit, listName: String = source) {
+    val strongHere = state.strongLeagues[listName].orEmpty()
     fun correct(tp: TopPick) = state.marks[PredictionRecord.idOf(tp.leagueId, tp.date, tp.home, tp.away, source, tp.pick.key)]?.correct
     val played = slip.legs.map { DateUtils.isPlayed(it.pick.date, it.pick.time) }
     val allPlayed = played.all { it }
@@ -130,6 +131,7 @@ private fun BetSlipCard(slip: Slips.Slip, source: String, state: AppUiState, onO
                     Text("${tp.homeDisplay} v ${tp.awayDisplay}", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
                     Text(tp.pick.label.substringBefore(" · "), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = WinGreen)
                     Text(tp.leagueName + " · " + DateUtils.kickoffLabelWithYear(tp.date, tp.time), style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                    if (!com.predictengines.app.BuildConfig.LITE && tp.leagueId in strongHere) Text("80%+ league", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = WinGreen)
                 }
                 when {
                     c == true -> Text("✓", style = MaterialTheme.typography.titleLarge, color = WinGreen)
