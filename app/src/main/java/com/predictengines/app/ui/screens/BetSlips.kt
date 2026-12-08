@@ -79,9 +79,9 @@ internal fun legChance(state: AppUiState, list: String, tp: TopPick): Pair<Doubl
 /** One slip card per 8 picks of a week's list (one pick per game). */
 internal fun LazyListScope.slipItems(
     keyBase: String, ranked: List<Pair<Int, TopPick>>, listName: String, source: String,
-    state: AppUiState, onOpen: (TopPick) -> Unit, weekTitle: String = ""
+    state: AppUiState, onOpen: (TopPick) -> Unit, weekTitle: String = "", only: Set<Int>? = null
 ) {
-    val slips = Slips.build(ranked) { legChance(state, listName, it) }
+    val slips = Slips.build(ranked) { legChance(state, listName, it) }.filter { only == null || it.number in only }
     if (slips.isNotEmpty() && !com.predictengines.app.BuildConfig.LITE) item(key = "share_${keyBase}") {
         SlipShareRow(if (source == listName || listName == PerformanceReport.ALL_LISTS) source else listName, weekTitle, slips, source, state)
     }

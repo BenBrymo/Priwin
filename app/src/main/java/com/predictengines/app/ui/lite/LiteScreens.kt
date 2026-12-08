@@ -60,6 +60,14 @@ private fun gradeColor(g: LiteLabels.Grade) = when (g) {
 
 private fun packDate(ms: Long): String = SimpleDateFormat("d MMM yyyy, HH:mm", Locale.getDefault()).format(Date(ms))
 
+/** The slip numbers each list may show: only those whose record has earned a place (see SlipQuality). */
+internal fun qualifiedSlips(state: AppUiState): Map<String, Set<Int>> {
+    val visible = state.leagues.map { it.id }.toSet()
+    return com.predictengines.app.data.SlipQuality.analyse(
+        state.listEntries.filter { it.leagueId in visible }, state.marks.filterValues { it.leagueId in visible }, listOf(Trends.SOURCE, "Handicap", "Corners")
+    ).mapValues { it.value.qualified }.filterValues { it.isNotEmpty() }
+}
+
 /** This week's picks of a list, strongest first for the Best mix, each with its place in the list. */
 internal fun weekRanked(picks: List<TopPick>, source: String): List<Pair<Int, TopPick>> {
     val coming = picks.filter { !DateUtils.isPlayed(it.date, it.time) }
@@ -99,15 +107,13 @@ internal fun packStale(state: AppUiState): Int? {
 /** This week's ready-made slips of 8, by list. */
 @Composable
 fun LiteSlipsScreen(state: AppUiState, onOpenPick: (TopPick) -> Unit) {
-    val lists = listOf(
-        "Best mix" to Trends.SOURCE, "Handicap" to "Handicap", "Corners" to "Corners"
-    )
+    val qualified = remember(state.listEntries, state.marks, state.leagues) { qualifiedSlips(state) }
+    val all = listOf("Best mix" to Trends.SOURCE, "Handicap" to "Handicap", "Corners" to "Corners")
+    val lists = all.filter { it.second in qualified }
     var sel by rememberSaveable { mutableIntStateOf(0) }
-    val source = lists[sel.coerceIn(0, lists.lastIndex)].second
+    val source = lists.getOrNull(sel.coerceIn(0, (lists.size - 1).coerceAtLeast(0)))?.second ?: Trends.SOURCE
     val picks = when (source) {
         Trends.SOURCE -> state.trendPicks
-        "Top 20" -> state.topPicks
-        "Over 1.5" -> state.over15Picks
         "Handicap" -> state.handicapPicks
         else -> state.cornerPicks
     }
@@ -120,12 +126,20 @@ fun LiteSlipsScreen(state: AppUiState, onOpenPick: (TopPick) -> Unit) {
         item {
             Text("This week's slips", style = MaterialTheme.typography.headlineMedium, color = TextPrimary)
         }
-        item {
+        if (lists.size > 1) item {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 itemsIndexed(lists) { i, l -> PillChip(text = l.first, selected = i == sel.coerceIn(0, lists.lastIndex), onClick = { sel = i }) }
             }
         }
-        if (ranked.isEmpty()) {
+        if (lists.isEmpty()) {
+            item {
+                AppCard(
+                    title = if (state.topPicksLoading) "Getting the picks ready..." else "No slips right now",
+                    subtitle = if (state.topPicksLoading) "One moment..." else "No slip meets our standard this week. Check back after the next update.",
+                    accentColor = IndigoPrimary
+                ) {}
+            }
+        } else if (ranked.isEmpty()) {
             item {
                 AppCard(
                     title = if (state.topPicksLoading) "Getting the picks ready..." else "No slip is ready yet",
@@ -135,7 +149,7 @@ fun LiteSlipsScreen(state: AppUiState, onOpenPick: (TopPick) -> Unit) {
                 ) {}
             }
         } else {
-            slipItems("lite_$source", ranked, source, source, state, onOpenPick)
+            slipItems("lite_$source", ranked, source, source, state, onOpenPick, only = qualified[source])
         }
     }
 }

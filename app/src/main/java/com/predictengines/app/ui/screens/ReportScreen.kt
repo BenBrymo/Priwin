@@ -90,6 +90,7 @@ fun ReportScreen(state: AppUiState, onSetWindow: (com.predictengines.app.data.Pe
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item(key = "performance") { PerformanceCards(state, shownMarks, visible, onSetWindow) }
+        item(key = "slip_check") { SlipCheckCard(state, visible) }
         items(lists, key = { "list_${it.first}" }) { (src, listWeeks) -> ListReportCard(src, listWeeks) }
         items(weeks, key = { it.weekStart?.toString() ?: "no_date" }) { week -> WeekCard(week) }
     }
@@ -321,5 +322,41 @@ private fun BreakdownRow(b: Breakdown) {
             style = MaterialTheme.typography.bodyMedium,
             color = TextSecondary
         )
+    }
+}
+
+/** Which slip numbers of each list have earned a place in Priwin Picks, and the record behind it. */
+@Composable
+private fun SlipCheckCard(state: AppUiState, visible: Set<String>) {
+    val quality = remember(state.listEntries, state.marks, visible) {
+        com.predictengines.app.data.SlipQuality.analyse(
+            state.listEntries.filter { it.leagueId in visible }, state.marks.filterValues { it.leagueId in visible }, ListPicksStore.SOURCES
+        )
+    }
+    AppCard(
+        title = "Slip check for Priwin Picks",
+        subtitle = "A slip number qualifies with 8+ settled slips over 6+ weeks, 30%+ clean (no game lost), 15% or fewer bad (3+ lost), and no bad slip in the last 4 weeks. A list with a week of two bad slips lately shows nothing."
+    ) {
+        if (quality.isEmpty()) Text("No settled slips yet.", style = MaterialTheme.typography.bodyMedium, color = TextMuted)
+        quality.values.forEach { q ->
+            Spacer(Modifier.height(8.dp))
+            val ok = q.qualified
+            Text(
+                q.list + " \u00b7 " + if (ok.isEmpty()) "no slip qualifies" else "slips " + ok.sorted().joinToString(", ") + " qualify",
+                style = MaterialTheme.typography.titleSmall, color = if (ok.isEmpty()) LossRed else WinGreen
+            )
+            if (q.badWeekRecent) Text("A recent week had two or more bad slips.", style = MaterialTheme.typography.labelSmall, color = DrawAmber)
+            q.positions.take(8).forEach { p ->
+                Text(
+                    "Slip ${p.number}: ${p.slips} settled \u00b7 ${Math.round(p.cleanRate)}% clean \u00b7 ${Math.round(p.oneLostRate)}% one lost \u00b7 ${Math.round(p.badRate)}% bad" + if (p.badRecent) " \u00b7 bad lately" else "",
+                    style = MaterialTheme.typography.labelSmall, color = if (p.number in ok) TextPrimary else TextMuted
+                )
+            }
+            if (q.pairClean != null) Text(
+                "Combined: slips ${ok.sorted().take(2).joinToString(" + ")} both clean in ${Math.round(q.pairClean)}% of ${q.pairWeeks} weeks" +
+                    (if (q.tripleClean != null) " \u00b7 first three clean in ${Math.round(q.tripleClean)}% of ${q.tripleWeeks} weeks" else ""),
+                style = MaterialTheme.typography.labelMedium, color = TextSecondary
+            )
+        }
     }
 }

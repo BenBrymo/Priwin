@@ -244,8 +244,10 @@ fun LiteHomeScreen(
 ) {
     val today = LocalDate.now()
     val singles = remember(state.trendPicks, state.topPicks, today) { singlesFor(state.trendPicks, state.topPicks, today) }
-    val slips = remember(state.trendPicks, state.listRates) {
-        Slips.build(weekRanked(state.trendPicks, Trends.SOURCE)) { legChance(state, Trends.SOURCE, it) }.take(4)
+    val qualified = remember(state.listEntries, state.marks, state.leagues) { qualifiedSlips(state) }
+    val slips = remember(state.trendPicks, state.listRates, qualified) {
+        val only = qualified[Trends.SOURCE].orEmpty()
+        Slips.build(weekRanked(state.trendPicks, Trends.SOURCE)) { legChance(state, Trends.SOURCE, it) }.filter { it.number in only }.take(4)
     }
     val won = remember(state.listEntries, state.marks) {
         Slips.won(state.listEntries, state.marks, listOf(Trends.SOURCE, "Handicap", "Corners")).take(12)
@@ -310,8 +312,8 @@ fun LiteHomeScreen(
             Appear(5) {
                 if (slips.isEmpty()) {
                     AppCard(
-                        title = "No slip is ready yet",
-                        subtitle = "Check back soon.",
+                        title = "No slips right now",
+                        subtitle = "No slip meets our standard this week.",
                         accentColor = IndigoPrimary
                     ) {}
                 } else {
