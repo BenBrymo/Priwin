@@ -146,6 +146,7 @@ fun LiteRoot(vm: AppViewModel) {
             CompositionLocalProvider(
                 com.predictengines.app.ui.screens.LocalBetActions provides com.predictengines.app.ui.screens.BetActions(state.bets.map { it.id }.toSet(), vm::toggleBet)
             ) {
+            Box(Modifier.fillMaxSize()) {
             Scaffold(
                 containerColor = DeepSpace,
                 snackbarHost = { SnackbarHost(snackbar) },
@@ -207,6 +208,8 @@ fun LiteRoot(vm: AppViewModel) {
                         }
                     }
                 }
+            }
+            LiteLoader(ready = !state.topPicksLoading)
             }
             }
         }
