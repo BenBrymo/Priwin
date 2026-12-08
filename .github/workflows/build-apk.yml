@@ -19,19 +19,23 @@ jobs:
         with:
           gradle-version: 8.7
 
+      # the version comes from app/build.gradle.kts, so file and artifact names always match the build
+      - name: Read version
+        run: echo "VER=$(grep -oP 'val appVersion = "\K[^"]+' app/build.gradle.kts | head -1)" >> "$GITHUB_ENV"
+
       # Two apps from one project: Priwin (pro) and Priwin Picks (lite, for normal bettors).
       - name: Build debug APKs
         run: gradle assembleProDebug assembleLiteDebug --stacktrace
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Priwin-debug-apk
-          path: app/build/outputs/apk/pro/debug/app-pro-debug.apk
+          name: Priwin-${{ env.VER }}-debug-apk
+          path: app/build/outputs/apk/pro/debug/*.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: PriwinPicks-debug-apk
-          path: app/build/outputs/apk/lite/debug/app-lite-debug.apk
+          name: PriwinPicks-${{ env.VER }}-debug-apk
+          path: app/build/outputs/apk/lite/debug/*.apk
 
       # Release builds: optimised and much smoother than debug. Signed with the same key, so they install over the debug apps.
       - name: Build release APKs
@@ -39,10 +43,10 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Priwin-release-apk
-          path: app/build/outputs/apk/pro/release/app-pro-release.apk
+          name: Priwin-${{ env.VER }}-release-apk
+          path: app/build/outputs/apk/pro/release/*.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: PriwinPicks-release-apk
-          path: app/build/outputs/apk/lite/release/app-lite-release.apk
+          name: PriwinPicks-${{ env.VER }}-release-apk
+          path: app/build/outputs/apk/lite/release/*.apk
