@@ -117,7 +117,8 @@ fun FixturesScreen(
     jumpToResults: Int = 0,
     onPostpone: (fixtureId: Int, on: Boolean) -> Unit = { _, _ -> },
     onDecide: (com.predictengines.app.data.CaptainPlanet.Proposal, Boolean) -> Unit = { _, _ -> },
-    onBestOnly: (String, Boolean) -> Unit = { _, _ -> }
+    onBestOnly: (String, Boolean) -> Unit = { _, _ -> },
+    onHideList: (String, Boolean) -> Unit = { _, _ -> }
 ) {
     var section by rememberSaveable { mutableIntStateOf(0) }
     // Worked out here (not inside each sub-tab) and only when their inputs change, so opening a sub-tab is cheap.
@@ -214,6 +215,20 @@ fun FixturesScreen(
             Tab(selected = section == 14, onClick = { section = 14 }, text = {
                 TabLabel("Trends", tabToday[13])
             })
+        }
+        if (!lite) {
+            // hide the list you are on, or bring a hidden one back
+            val current = listOfSection[section]
+            if (current != null || hiddenLists.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.foundation.lazy.LazyRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    hiddenLists.toList().sorted().forEach { n ->
+                        item(key = n) { com.predictengines.app.ui.components.PillChip(text = "$n · Show", selected = false, onClick = { onHideList(n, false) }) }
+                    }
+                }
+                if (current != null) androidx.compose.material3.TextButton(onClick = { onHideList(current, true) }) {
+                    Text("Hide this list", color = TextSecondary)
+                }
+            }
         }
         Box(Modifier.weight(1f)) {
             if (section == 0) LeagueFixtures(state, parts, leagueListState, onOpen, onGoToData, onMark, onLink, onSaveScore, onRemoveScore, scoreHints, onPostpone)

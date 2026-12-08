@@ -370,7 +370,8 @@ fun AppRoot(vm: AppViewModel) {
                         jumpToResults = jumpToResults,
                         onPostpone = vm::setPostponed,
                         onDecide = vm::captainDecide,
-                        onBestOnly = vm::setBestOnly
+                        onBestOnly = vm::setBestOnly,
+                        onHideList = vm::setListHidden
                     )
                     Tab.MATCHUP -> MatchupScreen(
                         state = state,

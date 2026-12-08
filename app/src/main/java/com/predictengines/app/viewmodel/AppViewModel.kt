@@ -418,6 +418,15 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         return { it.leagueId in s }
     }
 
+    /**
+     * A list shows only picks of its 80%+ leagues. While no league of that list is at 80% yet, it keeps all its normal picks.
+     */
+    private fun gate(list: String, picks: List<TopPick>): List<TopPick> {
+        val s = strongMap[list].orEmpty()
+        // the Best mix is built from trend spots, not leagues, so it is left as it is
+        return if (s.isEmpty() || list == ListPicksStore.TRENDS) picks else picks.filter { it.leagueId in s }
+    }
+
     private fun refreshTopPicks() {
         strongMap = com.predictengines.app.data.PerformanceReport.strongLeagues(_state.value.marks.values, _state.value.leagues.map { it.id }.toSet())
         topCache?.let { cached ->
@@ -535,20 +544,20 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 missingCache = missing
                 if (!_state.value.importBusy) step("Top picks · ranking and checking Kryptonites")
                 val modes = repo.kryptoModes()
-                val shown = Triple(TopPicksEngine.rank(all, modes = modes, keep = keepFor(ListPicksStore.TOP)), TopPicksEngine.rank(hcp, limit = FIRST_HALF_LIMIT, modes = modes, keep = keepFor(ListPicksStore.HANDICAP)), TopPicksEngine.rank(o15, limit = FIRST_HALF_LIMIT, modes = modes, keep = keepFor(ListPicksStore.OVER15)))
+                val shown = Triple(TopPicksEngine.rank(gate(ListPicksStore.TOP, all), modes = modes, keep = keepFor(ListPicksStore.TOP)), TopPicksEngine.rank(gate(ListPicksStore.HANDICAP, hcp), limit = FIRST_HALF_LIMIT, modes = modes, keep = keepFor(ListPicksStore.HANDICAP)), TopPicksEngine.rank(gate(ListPicksStore.OVER15, o15), limit = FIRST_HALF_LIMIT, modes = modes, keep = keepFor(ListPicksStore.OVER15)))
                 held = Triple(
                     TopPicksEngine.heldBack(all, shown.first), TopPicksEngine.heldBack(hcp, shown.second, FIRST_HALF_LIMIT), TopPicksEngine.heldBack(o15, shown.third, FIRST_HALF_LIMIT)
                 )
                 // Loki ignores the Kryptonite Hide / Push-down switches: it needs the flagged fixtures
-                loki = TopPicksEngine.rank(lk, limit = FIRST_HALF_LIMIT, keep = keepFor(ListPicksStore.LOKI))
-                corners = TopPicksEngine.rank(cr, limit = FIRST_HALF_LIMIT, modes = modes, keep = keepFor(ListPicksStore.CORNERS))
-                h15 = TopPicksEngine.rank(u15, limit = FIRST_HALF_LIMIT, modes = modes, keep = keepFor(ListPicksStore.H1U15))
-                h25 = TopPicksEngine.rank(u25, limit = FIRST_HALF_LIMIT, modes = modes, keep = keepFor(ListPicksStore.H1U25))
-                o1 = TopPicksEngine.rank(po1, limit = FIRST_HALF_LIMIT, modes = modes, keep = keepFor(ListPicksStore.H1O05))
-                o2 = TopPicksEngine.rank(po2, limit = FIRST_HALF_LIMIT, modes = modes, keep = keepFor(ListPicksStore.H2O05))
-                tgl = TopPicksEngine.rank(ptg, limit = FIRST_HALF_LIMIT, modes = modes, keep = keepFor(ListPicksStore.TEAM13))
-                tcl = TopPicksEngine.rank(ptc, limit = FIRST_HALF_LIMIT, modes = modes, keep = keepFor(ListPicksStore.TEAMC65))
-                ccl = TopPicksEngine.rank(pcc, limit = FIRST_HALF_LIMIT, modes = modes, keep = keepFor(ListPicksStore.TOTC115))
+                loki = TopPicksEngine.rank(gate(ListPicksStore.LOKI, lk), limit = FIRST_HALF_LIMIT, keep = keepFor(ListPicksStore.LOKI))
+                corners = TopPicksEngine.rank(gate(ListPicksStore.CORNERS, cr), limit = FIRST_HALF_LIMIT, modes = modes, keep = keepFor(ListPicksStore.CORNERS))
+                h15 = TopPicksEngine.rank(gate(ListPicksStore.H1U15, u15), limit = FIRST_HALF_LIMIT, modes = modes, keep = keepFor(ListPicksStore.H1U15))
+                h25 = TopPicksEngine.rank(gate(ListPicksStore.H1U25, u25), limit = FIRST_HALF_LIMIT, modes = modes, keep = keepFor(ListPicksStore.H1U25))
+                o1 = TopPicksEngine.rank(gate(ListPicksStore.H1O05, po1), limit = FIRST_HALF_LIMIT, modes = modes, keep = keepFor(ListPicksStore.H1O05))
+                o2 = TopPicksEngine.rank(gate(ListPicksStore.H2O05, po2), limit = FIRST_HALF_LIMIT, modes = modes, keep = keepFor(ListPicksStore.H2O05))
+                tgl = TopPicksEngine.rank(gate(ListPicksStore.TEAM13, ptg), limit = FIRST_HALF_LIMIT, modes = modes, keep = keepFor(ListPicksStore.TEAM13))
+                tcl = TopPicksEngine.rank(gate(ListPicksStore.TEAMC65, ptc), limit = FIRST_HALF_LIMIT, modes = modes, keep = keepFor(ListPicksStore.TEAMC65))
+                ccl = TopPicksEngine.rank(gate(ListPicksStore.TOTC115, pcc), limit = FIRST_HALF_LIMIT, modes = modes, keep = keepFor(ListPicksStore.TOTC115))
                 capHeld = dropped.distinctBy { "${it.leagueId}|${it.date}|${it.home}|${it.away}|${it.pick.key}" }
                 trendAll = listOf("Top 20" to all, "Handicap" to hcp, "Over 1.5" to o15, "Loki" to lk, "Corners" to cr, ListPicksStore.H1U15 to u15, ListPicksStore.H1U25 to u25, ListPicksStore.H1O05 to po1, ListPicksStore.H2O05 to po2, ListPicksStore.TEAM13 to ptg, ListPicksStore.TEAMC65 to ptc, ListPicksStore.TOTC115 to pcc, null to tr)
                 shown
@@ -707,7 +716,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 )
             }
-        val live = upcoming.filter { !DateUtils.isPlayed(it.date, it.time) }
+        val live = gate(source, upcoming.filter { !DateUtils.isPlayed(it.date, it.time) })
         return TopPicksEngine.withPlayed(live, past, limit = limit, modes = if (source == ListPicksStore.LOKI) emptyMap() else _state.value.kryptoModes, keep = keepFor(source))
     }
 
@@ -1397,6 +1406,17 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             repo.saveCaptainDeclined(repo.captainDeclined() + (p.id to p.count))
             _state.update { it.copy(cpProposals = it.cpProposals.filter { x -> x.id != p.id }) }
         }
+    }
+
+    /** Hides a list's tab (or brings it back) by hand; its picks are still tracked, as when Captain Planet hides one. */
+    fun setListHidden(name: String, hidden: Boolean) {
+        val entry = com.predictengines.app.data.CaptainPlanet.listEntry(name)
+        val bans = repo.captainBans()
+        repo.saveCaptainBans(if (hidden) bans + entry else bans - entry)
+        _state.update { it.copy(cpBans = repo.captainBans()) }
+        topCache = null
+        refreshTopPicks()
+        postMessage(if (hidden) "The $name tab is hidden. Its picks are still tracked." else "The $name tab is back.")
     }
 
     /** Lifts a ban you approved earlier, without waiting for a recovery proposal. */
