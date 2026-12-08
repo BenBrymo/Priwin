@@ -22,6 +22,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.RepeatMode
@@ -153,9 +155,9 @@ private fun SlipTile(slip: Slips.Slip, onClick: () -> Unit) {
     }
 }
 
-/** A slip that landed, popping in with a soft green shine moving across it. */
+/** A slip that landed: its games with a tick or cross each, popping in with a soft green shine moving across it. */
 @Composable
-private fun WonTile(w: Slips.WonSlip, index: Int) {
+private fun WonTile(w: Slips.WonSlip, marks: Map<String, com.predictengines.app.data.PredictionRecord>, index: Int) {
     var pop by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { delay(150L + index * 110L); pop = true }
     val scale by animateFloatAsState(if (pop) 1f else 0.85f, spring(dampingRatio = 0.6f, stiffness = 260f), label = "wonScale")
@@ -165,20 +167,39 @@ private fun WonTile(w: Slips.WonSlip, index: Int) {
         animationSpec = infiniteRepeatable(tween(2600, easing = LinearEasing, delayMillis = 800 + index * 300), RepeatMode.Restart), label = "sweep"
     )
     val label = if (w.right == w.size) "All ${w.size} landed" else "${w.right} of ${w.size} landed"
-    AppCard(modifier = Modifier.width(200.dp).graphicsLayer { scaleX = scale; scaleY = scale; this.alpha = alpha }) {
+    AppCard(modifier = Modifier.width(280.dp).graphicsLayer { scaleX = scale; scaleY = scale; this.alpha = alpha }) {
         Box(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
                 .background(Brush.linearGradient(listOf(WinGreen.copy(alpha = 0.10f), WinGreen.copy(alpha = 0.32f + 0.18f * (1f - Math.abs(sweep - 0.5f).coerceAtMost(1f))), WinGreen.copy(alpha = 0.10f))))
                 .padding(12.dp)
         ) {
             Column {
-                Text("✓", style = MaterialTheme.typography.headlineLarge, color = WinGreen)
-                Text(label, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-                Text(
-                    (if (w.source == Trends.SOURCE) "Best mix" else w.source) + " · Slip ${w.number}",
-                    style = MaterialTheme.typography.labelLarge, color = WinGreen
-                )
-                Text("Week of ${w.week.dayOfMonth} ${w.week.month.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault())}", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("✓", style = MaterialTheme.typography.headlineMedium, color = WinGreen)
+                    Spacer(Modifier.width(8.dp))
+                    Column {
+                        Text(label, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                        Text(
+                            (if (w.source == Trends.SOURCE) "Best mix" else w.source) + " · Slip ${w.number} · week of ${w.week.dayOfMonth} " +
+                                w.week.month.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault()),
+                            style = MaterialTheme.typography.labelMedium, color = TextSecondary
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                w.legs.forEach { e ->
+                    val home = e.homeDisplay.ifBlank { e.home }
+                    val away = e.awayDisplay.ifBlank { e.away }
+                    if (home.isBlank() && away.isBlank()) return@forEach
+                    val ok = marks[e.id]?.correct
+                    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("$home v $away", style = MaterialTheme.typography.labelLarge, color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(e.label.substringBefore(" · "), style = MaterialTheme.typography.labelSmall, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        Text(if (ok == true) "✓" else if (ok == false) "✗" else "–", style = MaterialTheme.typography.titleMedium, color = if (ok == true) WinGreen else if (ok == false) LossRed else TextMuted)
+                    }
+                }
             }
         }
     }
@@ -242,9 +263,29 @@ fun LiteHomeScreen(
                 IconButton(onClick = onAbout) { Icon(Icons.Outlined.Settings, contentDescription = "About and settings", tint = TextSecondary) }
             }
         }
-        item { Appear(0) { SectionHeader("Today's best", "See all", onSingles) } }
+        if (won.isNotEmpty()) {
+            item { Appear(0) { SectionHeader("Slips that landed") } }
+            item {
+                Appear(1) {
+                    val ls = rememberLazyListState()
+                    val dragged by ls.interactionSource.collectIsDraggedAsState()
+                    // drifts to the next slip every few seconds; stops while the user swipes, then carries on
+                    LaunchedEffect(won.size, dragged) {
+                        if (dragged || won.size < 2) return@LaunchedEffect
+                        while (true) {
+                            delay(3500)
+                            ls.animateScrollToItem(if (!ls.canScrollForward) 0 else (ls.firstVisibleItemIndex + 1) % won.size)
+                        }
+                    }
+                    LazyRow(state = ls, horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(end = 16.dp)) {
+                        itemsIndexed(won, key = { _, w -> "${w.source}|${w.week}|${w.number}" }) { i, w -> WonTile(w, state.marks, i) }
+                    }
+                }
+            }
+        }
+        item { Appear(2) { SectionHeader("Today's best", "See all", onSingles) } }
         item {
-            Appear(1) {
+            Appear(3) {
                 if (singles.isEmpty()) {
                     AppCard(
                         title = if (state.topPicksLoading) "Getting today's picks ready..." else "No picks for today or tomorrow",
@@ -258,9 +299,9 @@ fun LiteHomeScreen(
                 }
             }
         }
-        item { Appear(2) { SectionHeader("This week's slips", "See all", onSlips) } }
+        item { Appear(4) { SectionHeader("This week's slips", "See all", onSlips) } }
         item {
-            Appear(3) {
+            Appear(5) {
                 if (slips.isEmpty()) {
                     AppCard(
                         title = "No slip is ready yet",
@@ -274,18 +315,8 @@ fun LiteHomeScreen(
                 }
             }
         }
-        if (won.isNotEmpty()) {
-            item { Appear(4) { SectionHeader("Slips that landed") } }
-            item {
-                Appear(5) {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(end = 16.dp)) {
-                        itemsIndexed(won, key = { _, w -> "${w.source}|${w.week}|${w.number}" }) { i, w -> WonTile(w, i) }
-                    }
-                }
-            }
-        }
-        item { Appear(6) { SectionHeader("Track record") } }
-        item { Appear(7) { RecordStrip(state) } }
+        item { Appear(8) { SectionHeader("Track record") } }
+        item { Appear(9) { RecordStrip(state) } }
         item {
             Text(
                 "No pick is guaranteed to win. Only bet what you can afford to lose.",

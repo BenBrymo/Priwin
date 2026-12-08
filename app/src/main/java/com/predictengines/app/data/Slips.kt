@@ -55,7 +55,7 @@ object Slips {
     }
 
     /** A finished slip that landed: every pick right, or at least [WON_MIN] right. */
-    data class WonSlip(val week: java.time.LocalDate, val source: String, val number: Int, val right: Int, val size: Int)
+    data class WonSlip(val week: java.time.LocalDate, val source: String, val number: Int, val right: Int, val size: Int, val legs: List<ListPicksStore.Entry> = emptyList())
 
     const val WON_MIN = 6
 
@@ -72,7 +72,7 @@ object Slips {
                 legs.chunked(size).forEachIndexed { i, chunk ->
                     if (!chunk.all { marks[it.id] != null }) return@forEachIndexed
                     val right = chunk.count { marks[it.id]?.correct == true }
-                    if (chunk.size >= WON_MIN && (right == chunk.size || right >= WON_MIN)) out += WonSlip(week, source, i + 1, right, chunk.size)
+                    if (chunk.size >= WON_MIN && (right == chunk.size || right >= WON_MIN)) out += WonSlip(week, source, i + 1, right, chunk.size, chunk)
                 }
             }
         }
