@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.animation.core.LinearEasing
@@ -269,12 +270,17 @@ fun LiteHomeScreen(
                 Appear(1) {
                     val ls = rememberLazyListState()
                     val dragged by ls.interactionSource.collectIsDraggedAsState()
-                    // drifts to the next slip every few seconds; stops while the user swipes, then carries on
+                    // drifts along smoothly without stopping; pauses while the user swipes, then carries on
+                    val speed = with(androidx.compose.ui.platform.LocalDensity.current) { 36.dp.toPx() }
                     LaunchedEffect(won.size, dragged) {
                         if (dragged || won.size < 2) return@LaunchedEffect
+                        var last = androidx.compose.runtime.withFrameNanos { it }
                         while (true) {
-                            delay(3500)
-                            ls.animateScrollToItem(if (!ls.canScrollForward) 0 else (ls.firstVisibleItemIndex + 1) % won.size)
+                            val now = androidx.compose.runtime.withFrameNanos { it }
+                            val dt = (now - last) / 1_000_000_000f
+                            last = now
+                            if (ls.canScrollForward) ls.scrollBy(speed * dt)
+                            else { delay(1500); ls.scrollToItem(0); last = androidx.compose.runtime.withFrameNanos { it } }
                         }
                     }
                     LazyRow(state = ls, horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(end = 16.dp)) {

@@ -188,7 +188,7 @@ fun LiteRoot(vm: AppViewModel) {
                                 )
                                 LiteTab.SLIPS -> LiteSlipsScreen(state, onOpenPick = { openAnalysis(it) })
                                 LiteTab.TODAY -> LiteTodayScreen(state, onOpenPick = { openAnalysis(it) })
-                                LiteTab.BETS -> LiteBetsScreen(state, onMoney = vm::setBetMoney, onRemove = vm::removeBet, onOpenSlips = { tabIndex = LiteTab.SLIPS.ordinal })
+                                LiteTab.BETS -> LiteBetsScreen(state, onMoney = vm::setBetMoney, onRemove = vm::removeBet, onRemoveLeg = vm::removeBetLeg, onCombine = vm::combineBets, onUndo = vm::undoBets, onOpenSlips = { tabIndex = LiteTab.SLIPS.ordinal })
                                 LiteTab.LEAGUES -> FixturesScreen(
                                     state = state,
                                     onOpen = vm::openFixture,

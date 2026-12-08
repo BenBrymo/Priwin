@@ -21,6 +21,8 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -64,8 +66,13 @@ private fun statusColor(s: Bet.Status) = when (s) {
 /** My Bets: the slips the user added, each tracked as results come in, with optional stake and odds. */
 @Composable
 fun LiteBetsScreen(
-    state: AppUiState, onMoney: (String, Double?, Double?) -> Unit, onRemove: (String) -> Unit, onOpenSlips: () -> Unit
+    state: AppUiState, onMoney: (String, Double?, Double?) -> Unit, onRemove: (String) -> Unit, onRemoveLeg: (String, Int) -> Unit,
+    onCombine: (Set<String>) -> Unit, onUndo: () -> Unit, onOpenSlips: () -> Unit
 ) {
+    var selecting by rememberSaveable { mutableStateOf(false) }
+    var picked by remember { mutableStateOf(setOf<String>()) }
+    // a bet that is gone (combined or removed) cannot stay ticked
+    val live = picked.filter { id -> state.bets.any { it.id == id } }.toSet()
     var filter by rememberSaveable { mutableStateOf(0) } // 0 all, 1 running, 2 finished
     val rows = remember(state.bets, state.marks) { state.bets.map { it to it.status(state.marks) } }
     val shown = rows.filter { (_, st) -> filter == 0 || (filter == 1) == (st == Bet.Status.RUNNING) }
@@ -76,7 +83,37 @@ fun LiteBetsScreen(
     LazyColumn(
         contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxSize()
     ) {
-        item { Text("My Bets", style = MaterialTheme.typography.headlineMedium, color = TextPrimary) }
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("My Bets", style = MaterialTheme.typography.headlineMedium, color = TextPrimary, modifier = Modifier.weight(1f))
+                if (state.bets.size >= 2) TextButton(onClick = { selecting = !selecting; picked = emptySet() }) {
+                    Text(if (selecting) "Cancel" else "Combine", color = WinGreen)
+                }
+            }
+        }
+        if (state.canUndoBets) item {
+            AppCard(accentColor = IndigoPrimary) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Bets changed", style = MaterialTheme.typography.bodyMedium, color = TextPrimary, modifier = Modifier.weight(1f))
+                    TextButton(onClick = onUndo) { Text("Undo", color = WinGreen) }
+                }
+            }
+        }
+        if (selecting) item {
+            AppCard(accentColor = WinGreen) {
+                Text(
+                    if (live.size < 2) "Tick two or more bets to join them into one." else "${live.size} bets ticked",
+                    style = MaterialTheme.typography.bodyMedium, color = TextPrimary
+                )
+                if (live.size >= 2) {
+                    Spacer(Modifier.height(8.dp))
+                    com.predictengines.app.ui.components.PrimaryButton(
+                        text = "Combine ${live.size} bets into one",
+                        onClick = { onCombine(live); selecting = false; picked = emptySet() }
+                    )
+                }
+            }
+        }
         if (state.bets.isEmpty()) {
             item {
                 AppCard(title = "No bets yet", subtitle = "On the Slips tab, press and hold a slip, or tap Add to bet.", accentColor = IndigoPrimary) {
@@ -108,7 +145,9 @@ fun LiteBetsScreen(
             }
         }
         if (shown.isEmpty()) item { Text("Nothing here.", style = MaterialTheme.typography.bodyMedium, color = TextMuted) }
-        items(shown, key = { it.first.id }) { (bet, status) -> BetCard(bet, status, state, onMoney, onRemove) }
+        items(shown, key = { it.first.id }) { (bet, status) ->
+            BetCard(bet, status, state, onMoney, onRemove, onRemoveLeg, selecting, bet.id in live) { picked = if (bet.id in live) live - bet.id else live + bet.id }
+        }
     }
 }
 
@@ -121,14 +160,18 @@ private fun Stat(label: String, value: String, color: androidx.compose.ui.graphi
 }
 
 @Composable
-private fun BetCard(bet: Bet, status: Bet.Status, state: AppUiState, onMoney: (String, Double?, Double?) -> Unit, onRemove: (String) -> Unit) {
+private fun BetCard(
+    bet: Bet, status: Bet.Status, state: AppUiState, onMoney: (String, Double?, Double?) -> Unit, onRemove: (String) -> Unit,
+    onRemoveLeg: (String, Int) -> Unit, selecting: Boolean, ticked: Boolean, onTick: () -> Unit
+) {
     var open by rememberSaveable(bet.id) { mutableStateOf(false) }
     val p = bet.progress(state.marks)
     val done = p.right + p.wrong
     val bar by animateFloatAsState(if (bet.legs.isEmpty()) 0f else done / bet.legs.size.toFloat(), tween(600, easing = FastOutSlowInEasing), label = "betBar")
     val color = statusColor(status)
-    AppCard(modifier = Modifier.animateContentSize(), accentColor = color, onClick = { open = !open }) {
+    AppCard(modifier = Modifier.animateContentSize(), accentColor = color, onClick = { if (selecting) onTick() else open = !open }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            if (selecting) androidx.compose.material3.Checkbox(checked = ticked, onCheckedChange = { onTick() })
             Column(Modifier.weight(1f)) {
                 Text(bet.title, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
                 Text("${p.right} right · ${p.wrong} lost · ${p.waiting} to play", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
@@ -144,10 +187,10 @@ private fun BetCard(bet: Bet, status: Bet.Status, state: AppUiState, onMoney: (S
                 color = if (it >= 0) WinGreen else LossRed
             )
         }
-        AnimatedVisibility(open) {
+        AnimatedVisibility(open && !selecting) {
             Column {
                 Spacer(Modifier.height(8.dp))
-                bet.legs.forEach { l ->
+                bet.legs.forEachIndexed { idx, l ->
                     val c = state.marks[l.markId(bet.source)]?.correct
                     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
@@ -160,6 +203,9 @@ private fun BetCard(bet: Bet, status: Bet.Status, state: AppUiState, onMoney: (S
                             c == false -> Text("✗", style = MaterialTheme.typography.titleLarge, color = LossRed)
                             DateUtils.isPlayed(l.date, l.time) -> Text("awaiting", style = MaterialTheme.typography.labelSmall, color = DrawAmber)
                             else -> Text("to play", style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                        }
+                        androidx.compose.material3.IconButton(onClick = { onRemoveLeg(bet.id, idx) }) {
+                            androidx.compose.material3.Icon(Icons.Filled.Close, contentDescription = "Remove this game", tint = TextMuted)
                         }
                     }
                 }

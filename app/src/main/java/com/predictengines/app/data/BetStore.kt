@@ -17,10 +17,12 @@ data class Bet(
     data class Leg(
         val leagueId: String, val leagueName: String, val date: String, val time: String,
         val home: String, val away: String, val homeDisplay: String, val awayDisplay: String,
-        val key: String, val label: String
+        val key: String, val label: String,
+        /** The list this pick was recorded under; blank = the bet's own list (combined bets hold picks from several lists). */
+        val src: String = ""
     ) {
         /** The id the results are filed under. */
-        fun markId(source: String) = PredictionRecord.idOf(leagueId, date, home, away, source, key)
+        fun markId(source: String) = PredictionRecord.idOf(leagueId, date, home, away, src.ifBlank { source }, key)
     }
 
     /** Right, lost and still waiting, from what has been recorded. */
@@ -74,7 +76,7 @@ class BetStore(context: Context) {
                     val g = l.getJSONObject(j)
                     Bet.Leg(
                         g.getString("l"), g.getString("ln"), g.getString("d"), g.getString("t"), g.getString("h"), g.getString("a"),
-                        g.getString("hd"), g.getString("ad"), g.getString("k"), g.getString("lb")
+                        g.getString("hd"), g.getString("ad"), g.getString("k"), g.getString("lb"), g.optString("s", "")
                     )
                 },
                 stake = if (o.has("stake")) o.getDouble("stake") else null,
@@ -95,7 +97,7 @@ class BetStore(context: Context) {
                 b.legs.forEach { g ->
                     arr.put(
                         JSONObject().put("l", g.leagueId).put("ln", g.leagueName).put("d", g.date).put("t", g.time).put("h", g.home).put("a", g.away)
-                            .put("hd", g.homeDisplay).put("ad", g.awayDisplay).put("k", g.key).put("lb", g.label)
+                            .put("hd", g.homeDisplay).put("ad", g.awayDisplay).put("k", g.key).put("lb", g.label).put("s", g.src)
                     )
                 }
             })

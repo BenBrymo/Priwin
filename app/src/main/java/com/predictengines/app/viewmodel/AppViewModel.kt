@@ -155,6 +155,7 @@ data class AppUiState(
     /** Lists showing only their best 20 picks a week (the rest show every pick). */
     val bestOnly: Set<String> = emptySet(),
     val bets: List<com.predictengines.app.data.Bet> = emptyList(),
+    val canUndoBets: Boolean = false,
     /** Priwin Picks: a data pack check is running, and when the installed pack was made (0 = built-in data only). */
     val packChecking: Boolean = false,
     val packAt: Long = 0L,
@@ -1491,10 +1492,49 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         _state.update { it.copy(bets = next, message = if (has) "Removed from My Bets" else "Added to My Bets") }
     }
 
-    fun removeBet(id: String) {
-        val next = _state.value.bets.filter { it.id != id }
+    private var betUndo: List<com.predictengines.app.data.Bet>? = null
+
+    /** Saves the bets as they are now so the next change can be undone for a few seconds. */
+    private fun changeBets(next: List<com.predictengines.app.data.Bet>) {
+        val before = _state.value.bets
+        betUndo = before
         betStore.save(next)
-        _state.update { it.copy(bets = next) }
+        _state.update { it.copy(bets = next, canUndoBets = true) }
+        viewModelScope.launch {
+            kotlinx.coroutines.delay(10000)
+            if (betUndo === before) { betUndo = null; _state.update { it.copy(canUndoBets = false) } }
+        }
+    }
+
+    fun undoBets() {
+        val back = betUndo ?: return
+        betUndo = null
+        betStore.save(back)
+        _state.update { it.copy(bets = back, canUndoBets = false) }
+    }
+
+    fun removeBet(id: String) = changeBets(_state.value.bets.filter { it.id != id })
+
+    /** Takes one game out of a bet; a bet left with no games is removed. */
+    fun removeBetLeg(id: String, index: Int) {
+        changeBets(_state.value.bets.mapNotNull { b ->
+            if (b.id != id) b else b.copy(legs = b.legs.filterIndexed { i, _ -> i != index }).takeIf { it.legs.isNotEmpty() }
+        })
+    }
+
+    /** Merges two or more bets into one holding all their games (a game in several of them counts once). */
+    fun combineBets(ids: Set<String>) {
+        val cur = _state.value.bets
+        val picked = cur.filter { it.id in ids }
+        if (picked.size < 2) return
+        val seen = HashSet<String>()
+        val legs = picked.flatMap { b -> b.legs.map { it.copy(src = it.src.ifBlank { b.source }) } }
+            .filter { seen.add("${it.leagueId}|${it.date}|${it.home}|${it.away}|${it.key}") }
+        val merged = com.predictengines.app.data.Bet(
+            id = "combo#" + System.nanoTime(), title = "Combined bet · ${picked.size} slips", source = "Combined",
+            addedAt = System.currentTimeMillis(), legs = legs
+        )
+        changeBets(listOf(merged) + cur.filter { it.id !in ids })
     }
 
     fun setBetMoney(id: String, stake: Double?, odds: Double?) {
