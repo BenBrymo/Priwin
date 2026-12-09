@@ -210,12 +210,12 @@ private fun WonTile(w: Slips.WonSlip, marks: Map<String, com.predictengines.app.
 
 /** The last four weeks as one big number that counts up and a bar that fills. */
 @Composable
-private fun RecordStrip(state: AppUiState) {
-    val (right, all) = remember(state.marks, state.leagues, state.listEntries) { overallRecord(state, PerformanceReport.Window.WEEKS4) }
+private fun RecordStrip(insights: LiteInsights?) {
+    val (right, all) = insights?.record ?: (0 to 0)
     AppCard {
         if (all == 0) {
             Text("Our record", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-            Text("Builds up as games finish.", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+            Text(if (insights == null) "One moment..." else "Builds up as games finish.", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
             return@AppCard
         }
         val pct = (100.0 * right / all).toFloat()
@@ -242,12 +242,12 @@ private fun RecordStrip(state: AppUiState) {
 /** Priwin Picks home: today's singles, this week's slips, and the track record, in that order. */
 @Composable
 fun LiteHomeScreen(
-    state: AppUiState, onOpenPick: (TopPick) -> Unit,
+    state: AppUiState, insights: LiteInsights?, onOpenPick: (TopPick) -> Unit,
     onSlips: () -> Unit, onSingles: () -> Unit, onAbout: () -> Unit
 ) {
     val today = LocalDate.now()
     val singles = remember(state.trendPicks, state.topPicks, today) { singlesFor(state.trendPicks, state.topPicks, today) }
-    val qualified = remember(state.listEntries, state.marks, state.leagues) { qualifiedSlips(state) }
+    val qualified = insights?.qualified ?: emptyMap()
     // this week's slips from every list that qualifies, the same ones as the Slips tab
     val slips = remember(state.trendPicks, state.handicapPicks, state.cornerPicks, state.listRates, qualified) {
         listOf("Best mix" to Trends.SOURCE, "Handicap" to "Handicap", "Corners" to "Corners").flatMap { (label, source) ->
@@ -256,9 +256,7 @@ fun LiteHomeScreen(
             Slips.build(weekRanked(picks, source)) { legChance(state, source, it) }.filter { it.number in only }.map { label to it }
         }.take(6)
     }
-    val won = remember(state.listEntries, state.marks) {
-        Slips.won(state.listEntries, state.marks, listOf(Trends.SOURCE, "Handicap", "Corners")).take(12)
-    }
+    val won = insights?.won.orEmpty()
     LazyColumn(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -331,7 +329,7 @@ fun LiteHomeScreen(
             }
         }
         item { Appear(8) { SectionHeader("Track record") } }
-        item { Appear(9) { RecordStrip(state) } }
+        item { Appear(9) { RecordStrip(insights) } }
         item {
             Text(
                 "No pick is guaranteed to win. Only bet what you can afford to lose.",

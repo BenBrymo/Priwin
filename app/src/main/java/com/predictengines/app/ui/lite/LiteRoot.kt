@@ -116,6 +116,7 @@ fun LiteRoot(vm: AppViewModel) {
     }
 
     val state by vm.state.collectAsState()
+    val insights = rememberLiteInsights(state)
     var tabIndex by rememberSaveable { mutableIntStateOf(LiteTab.HOME.ordinal) }
     // Leagues is no longer a tab: it only hosts a game's analysis, and Back returns to where the pick was opened
     var backTab by rememberSaveable { mutableIntStateOf(LiteTab.HOME.ordinal) }
@@ -181,13 +182,13 @@ fun LiteRoot(vm: AppViewModel) {
                         Box(Modifier.fillMaxSize()) {
                             when (t) {
                                 LiteTab.HOME -> LiteHomeScreen(
-                                    state,
+                                    state, insights,
                                     onOpenPick = { openAnalysis(it) },
                                     onSlips = { tabIndex = LiteTab.SLIPS.ordinal },
                                     onSingles = { tabIndex = LiteTab.TODAY.ordinal },
                                     onAbout = { tabIndex = LiteTab.ABOUT.ordinal }
                                 )
-                                LiteTab.SLIPS -> LiteSlipsScreen(state, onOpenPick = { openAnalysis(it) })
+                                LiteTab.SLIPS -> LiteSlipsScreen(state, insights, onOpenPick = { openAnalysis(it) })
                                 LiteTab.TODAY -> LiteTodayScreen(state, onOpenPick = { openAnalysis(it) })
                                 LiteTab.BETS -> LiteBetsScreen(state, onMoney = vm::setBetMoney, onRemove = vm::removeBet, onRemoveLeg = vm::removeBetLeg, onCombine = vm::combineBets, onUndo = vm::undoBets, onOpenSlips = { tabIndex = LiteTab.SLIPS.ordinal })
                                 LiteTab.LEAGUES -> FixturesScreen(

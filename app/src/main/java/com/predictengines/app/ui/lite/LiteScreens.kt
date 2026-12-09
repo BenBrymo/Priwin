@@ -90,8 +90,7 @@ internal fun singlesFor(trend: List<TopPick>, top: List<TopPick>, today: LocalDa
  * Settled picks right and total over a window, counting only what Priwin Picks shows: the picks in slips 1 to N of each
  * qualifying list (the same slips as the Slips tab).
  */
-internal fun overallRecord(state: AppUiState, window: PerformanceReport.Window): Pair<Int, Int> {
-    val qualified = qualifiedSlips(state)
+internal fun overallRecord(state: AppUiState, window: PerformanceReport.Window, qualified: Map<String, Set<Int>> = qualifiedSlips(state)): Pair<Int, Int> {
     if (qualified.isEmpty()) return 0 to 0
     val visible = state.leagues.map { it.id }.toSet()
     val from = PerformanceReport.cutoff(window, LocalDate.now())
@@ -114,6 +113,26 @@ internal fun overallRecord(state: AppUiState, window: PerformanceReport.Window):
     return right to all
 }
 
+/** What Home and Slips need that is heavy to work out; worked out once, off the main thread, so scrolling never stalls. */
+internal class LiteInsights(val qualified: Map<String, Set<Int>>, val record: Pair<Int, Int>, val won: List<Slips.WonSlip>)
+
+private fun computeInsights(state: AppUiState): LiteInsights {
+    val q = qualifiedSlips(state)
+    return LiteInsights(
+        q, overallRecord(state, PerformanceReport.Window.WEEKS4, q),
+        Slips.won(state.listEntries, state.marks, listOf(Trends.SOURCE, "Handicap", "Corners")).take(12)
+    )
+}
+
+/** Null until the first result is ready; it is kept while a newer one is worked out. */
+@Composable
+internal fun rememberLiteInsights(state: AppUiState): LiteInsights? {
+    val result by androidx.compose.runtime.produceState<LiteInsights?>(null, state.listEntries, state.marks, state.leagues) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { computeInsights(state) }
+    }
+    return result
+}
+
 internal fun gradeTint(g: LiteLabels.Grade) = gradeColor(g)
 
 internal fun packStale(state: AppUiState): Int? {
@@ -124,8 +143,8 @@ internal fun packStale(state: AppUiState): Int? {
 
 /** This week's ready-made slips of 8, by list. */
 @Composable
-fun LiteSlipsScreen(state: AppUiState, onOpenPick: (TopPick) -> Unit) {
-    val qualified = remember(state.listEntries, state.marks, state.leagues) { qualifiedSlips(state) }
+fun LiteSlipsScreen(state: AppUiState, insights: LiteInsights?, onOpenPick: (TopPick) -> Unit) {
+    val qualified = insights?.qualified ?: emptyMap()
     val all = listOf("Best mix" to Trends.SOURCE, "Handicap" to "Handicap", "Corners" to "Corners")
     val lists = all.filter { it.second in qualified }
     var sel by rememberSaveable { mutableIntStateOf(0) }
@@ -152,8 +171,8 @@ fun LiteSlipsScreen(state: AppUiState, onOpenPick: (TopPick) -> Unit) {
         if (lists.isEmpty()) {
             item {
                 AppCard(
-                    title = if (state.topPicksLoading) "Getting the picks ready..." else "No slips right now",
-                    subtitle = if (state.topPicksLoading) "One moment..." else "No slip meets our standard this week. Check back after the next update.",
+                    title = if (state.topPicksLoading || insights == null) "Getting the picks ready..." else "No slips right now",
+                    subtitle = if (state.topPicksLoading || insights == null) "One moment..." else "No slip meets our standard this week. Check back after the next update.",
                     accentColor = IndigoPrimary
                 ) {}
             }
