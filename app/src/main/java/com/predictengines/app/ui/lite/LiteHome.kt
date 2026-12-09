@@ -81,8 +81,9 @@ import java.time.LocalTime
 /** Fades and lifts its content in, a beat after the one before it. Remembered, so scrolling back does not replay it. */
 @Composable
 internal fun Appear(index: Int, content: @Composable () -> Unit) {
-    var shown by rememberSaveable("appear$index") { mutableStateOf(false) }
-    LaunchedEffect(Unit) { if (!shown) { delay(index * 70L); shown = true } }
+    val first = remember { Played.first("home.appear$index") }
+    var shown by remember { mutableStateOf(!first) }
+    LaunchedEffect(Unit) { if (first) { delay(index * 70L); shown = true } }
     AnimatedVisibility(
         visible = shown,
         enter = fadeIn(tween(380)) + slideInVertically(tween(380, easing = FastOutSlowInEasing)) { it / 12 }
@@ -159,8 +160,9 @@ private fun SlipTile(slip: Slips.Slip, list: String, onClick: () -> Unit) {
 /** A slip that landed: its games with a tick or cross each, popping in with a soft green shine moving across it. */
 @Composable
 private fun WonTile(w: Slips.WonSlip, marks: Map<String, com.predictengines.app.data.PredictionRecord>, index: Int) {
-    var pop by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { delay(150L + index * 110L); pop = true }
+    val first = remember { Played.first("won.${w.source}|${w.week}|${w.number}") }
+    var pop by remember { mutableStateOf(!first) }
+    LaunchedEffect(Unit) { if (first) { delay(150L + index * 110L); pop = true } }
     val scale by animateFloatAsState(if (pop) 1f else 0.85f, spring(dampingRatio = 0.6f, stiffness = 260f), label = "wonScale")
     val alpha by animateFloatAsState(if (pop) 1f else 0f, tween(300), label = "wonAlpha")
     val sweep by rememberInfiniteTransition(label = "shine").animateFloat(
@@ -217,7 +219,8 @@ private fun RecordStrip(state: AppUiState) {
             return@AppCard
         }
         val pct = (100.0 * right / all).toFloat()
-        var go by remember { mutableStateOf(false) }
+        val firstPlay = remember { Played.first("record") }
+        var go by remember { mutableStateOf(!firstPlay) }
         LaunchedEffect(pct) { go = true }
         val shown by animateFloatAsState(if (go) pct else 0f, tween(1000, easing = FastOutSlowInEasing), label = "recordPct")
         Row(verticalAlignment = Alignment.Bottom) {

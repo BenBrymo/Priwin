@@ -46,11 +46,13 @@ import kotlinx.coroutines.delay
  */
 @Composable
 fun LiteLoader(ready: Boolean) {
-    var show by rememberSaveable { mutableStateOf(true) }
-    var minPassed by rememberSaveable { mutableStateOf(false) }
+    // only on a true cold start: not again after tab switches, rebuilds or coming back to the app
+    val first = remember { Played.first("loader") }
+    var show by remember { mutableStateOf(first) }
+    var minPassed by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        if (!show) return@LaunchedEffect
-        delay(1100); minPassed = true
+        if (!first) return@LaunchedEffect
+        delay(500); minPassed = true
         delay(6000); show = false
     }
     LaunchedEffect(ready, minPassed) { if (ready && minPassed) show = false }
