@@ -325,7 +325,7 @@ private fun BreakdownRow(b: Breakdown) {
     }
 }
 
-/** Which slip numbers of each list have earned a place in Priwin Picks, and the record behind it. */
+/** Which lists have earned a place in Priwin Picks, judged on how their slips behave when 2 or 3 are combined. */
 @Composable
 private fun SlipCheckCard(state: AppUiState, visible: Set<String>) {
     val quality = remember(state.listEntries, state.marks, visible) {
@@ -335,28 +335,27 @@ private fun SlipCheckCard(state: AppUiState, visible: Set<String>) {
     }
     AppCard(
         title = "Slip check for Priwin Picks",
-        subtitle = "A slip number qualifies with 4+ settled slips over 4+ weeks (marked early until 8), 30%+ clean (no game lost), 15% or fewer bad (3+ lost), and no bad slip in the last 4 weeks. A list with a week of two bad slips lately shows nothing."
+        subtitle = "Users may combine any 2 or 3 slips of a list. A list qualifies when, over its last 8 weeks (4 at least), a random pair of its slips had no bad slip (3+ games lost) at least 80% of the time and a random triple at least 70%, and its last two weeks were not both poor. Its weak tail of slips is trimmed."
     ) {
         if (quality.isEmpty()) Text("No settled slips yet.", style = MaterialTheme.typography.bodyMedium, color = TextMuted)
         quality.values.forEach { q ->
             Spacer(Modifier.height(8.dp))
-            val ok = q.qualified
             Text(
-                q.list + " \u00b7 " + if (ok.isEmpty()) "no slip qualifies" else "slips " + ok.sorted().joinToString(", ") + " qualify",
-                style = MaterialTheme.typography.titleSmall, color = if (ok.isEmpty()) LossRed else WinGreen
+                q.list + " \u00b7 " + if (q.ok) "slips 1 to ${q.shown} shown" else "not shown",
+                style = MaterialTheme.typography.titleSmall, color = if (q.ok) WinGreen else LossRed
             )
-            if (q.badWeekRecent) Text("A recent week had two or more bad slips.", style = MaterialTheme.typography.labelSmall, color = DrawAmber)
-            q.positions.take(8).forEach { p ->
-                Text(
-                    "Slip ${p.number}: ${p.slips} settled \u00b7 ${Math.round(p.cleanRate)}% clean \u00b7 ${Math.round(p.oneLostRate)}% one lost \u00b7 ${Math.round(p.badRate)}% bad" + (if (p.badRecent) " \u00b7 bad lately" else "") + (if (p.number in ok && p.early) " \u00b7 early record" else ""),
-                    style = MaterialTheme.typography.labelSmall, color = if (p.number in ok) TextPrimary else TextMuted
-                )
-            }
-            if (q.pairClean != null) Text(
-                "Combined: slips ${ok.sorted().take(2).joinToString(" + ")} both clean in ${Math.round(q.pairClean)}% of ${q.pairWeeks} weeks" +
-                    (if (q.tripleClean != null) " \u00b7 first three clean in ${Math.round(q.tripleClean)}% of ${q.tripleWeeks} weeks" else ""),
+            Text(
+                "Pairs free of bad slips: ${q.pairPct?.let { Math.round(it).toString() + "%" } ?: "-"} \u00b7 triples: ${q.triplePct?.let { Math.round(it).toString() + "%" } ?: "-"} \u00b7 " +
+                    "${q.weeks.size} weeks \u00b7 ${q.maxSlips} slips a week at most",
                 style = MaterialTheme.typography.labelMedium, color = TextSecondary
             )
+            if (q.lastTwoBad) Text("The last two weeks both had two or more bad slips.", style = MaterialTheme.typography.labelSmall, color = DrawAmber)
+            q.weeks.forEach { w ->
+                Text(
+                    "Week of ${w.week.dayOfMonth} ${w.week.month.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault())}: ${w.slips} slips known, ${w.bad} bad",
+                    style = MaterialTheme.typography.labelSmall, color = if (w.bad == 0) TextPrimary else TextMuted
+                )
+            }
         }
     }
 }

@@ -3,42 +3,62 @@ package com.predictengines.app.data
 import java.time.LocalDate
 
 /**
- * Which slips of which list have earned a place in Priwin Picks. Slips are rebuilt from the recorded picks the way they are
- * shown (a week's picks by strength, one per game, cut into slips of 8), and each slip NUMBER is judged on its own record,
- * because slip 1 holds the strongest picks and later slips hold weaker ones. A slip counts as clean when none of its 8
- * picks lost, which is what a bettor who combines slips needs.
+ * Which lists (and how many of their slips) have earned a place in Priwin Picks.
  *
- * A slip number qualifies when it has at least [MIN_SLIPS] settled slips over [MIN_WEEKS] weeks (an early record until [FIRM_SLIPS]), at least [MIN_CLEAN]% of them
- * clean, at most [MAX_BAD]% bad (3 or more lost), no bad slip among its last [RECENT] weeks, and its list has had no week
- * with two or more bad slips in those last weeks (the weeks that hurt when slips are combined).
+ * Users may combine ANY 2 or 3 slips of a list, so a list is judged on how its slips behave together, not slip by slip.
+ * Slips are rebuilt from the recorded picks the way they are shown (a week's picks by strength, one per game, cut into slips
+ * of 8). A slip is bad when 3 or more of its games lost. For each recent week with b bad slips out of s known slips, the
+ * chance that a random pair has no bad slip is C(s-b,2)/C(s,2), and for a random triple C(s-b,3)/C(s,3). Averaged over the
+ * last [RECENT_WEEKS] weeks:
+ *  - pairs must be free of bad slips at least [MIN_PAIR]% of the time and triples at least [MIN_TRIPLE]%,
+ *  - at least [MIN_WEEKS] weeks must be known, and the last two weeks must not both have two or more bad slips.
+ * The weak tail is trimmed: slips 1..N are shown, N being the largest count of slips (at least 3) for which that holds.
  */
 object SlipQuality {
-    const val MIN_SLIPS = 4
+    const val MIN_PAIR = 80.0
+    const val MIN_TRIPLE = 70.0
     const val MIN_WEEKS = 4
-    /** Below this many settled slips a slip number counts, but is marked as an early record. */
-    const val FIRM_SLIPS = 8
-    const val MIN_CLEAN = 30.0
-    const val MAX_BAD = 15.0
-    const val RECENT = 4
+    const val RECENT_WEEKS = 8
+    const val MIN_SHOWN = 3
 
-    class Position(val number: Int, val slips: Int, val weeks: Int, val clean: Int, val oneLost: Int, val bad: Int, val badRecent: Boolean) {
-        val cleanRate: Double get() = if (slips == 0) 0.0 else clean * 100.0 / slips
-        val oneLostRate: Double get() = if (slips == 0) 0.0 else oneLost * 100.0 / slips
-        val badRate: Double get() = if (slips == 0) 0.0 else bad * 100.0 / slips
-        val early: Boolean get() = slips < FIRM_SLIPS
-        val qualifiesAlone: Boolean get() = slips >= MIN_SLIPS && weeks >= MIN_WEEKS && cleanRate >= MIN_CLEAN && badRate <= MAX_BAD && !badRecent
-    }
+    class WeekRow(val week: LocalDate, val slips: Int, val bad: Int)
 
-    /** [pairClean]/[tripleClean]: of the weeks where the first 2 (or 3) qualifying slips were all settled, the % in which all of them were clean. */
     class ListQuality(
-        val list: String, val positions: List<Position>, val badWeekRecent: Boolean,
-        val pairClean: Double?, val pairWeeks: Int, val tripleClean: Double?, val tripleWeeks: Int
+        val list: String, val maxSlips: Int, val shown: Int, val weeks: List<WeekRow>,
+        val pairPct: Double?, val triplePct: Double?, val lastTwoBad: Boolean
     ) {
-        /** The slip numbers Priwin Picks may show for this list. */
-        val qualified: Set<Int> get() = if (badWeekRecent) emptySet() else positions.filter { it.qualifiesAlone }.map { it.number }.toSet()
+        /** The slip numbers Priwin Picks may show for this list (1..shown); none when the list does not qualify. */
+        val qualified: Set<Int> get() = (1..shown).toSet()
+        val ok: Boolean get() = shown > 0
     }
 
-    private class Slip(val week: LocalDate, val number: Int, val settled: Boolean, val lost: Int)
+    private class Slip(val week: LocalDate, val number: Int, val bad: Boolean)
+
+    private fun choose(n: Int, k: Int): Double {
+        if (k > n || n < 0) return 0.0
+        var r = 1.0
+        for (i in 1..k) r = r * (n - k + i) / i
+        return r
+    }
+
+    /** The recent weeks of [slips] and the averaged pair/triple chance, or nulls when there are too few weeks. */
+    private class Eval(val weeks: List<WeekRow>, val pair: Double?, val triple: Double?, val lastTwoBad: Boolean) {
+        val passes: Boolean
+            get() = weeks.count { it.slips >= 3 } >= MIN_WEEKS && pair != null && triple != null &&
+                pair >= MIN_PAIR && triple >= MIN_TRIPLE && !lastTwoBad
+    }
+
+    private fun evaluate(slips: List<Slip>): Eval {
+        val rows = slips.groupBy { it.week }.map { (w, ss) -> WeekRow(w, ss.size, ss.count { it.bad }) }
+            .sortedByDescending { it.week }.take(RECENT_WEEKS)
+        val pairs = rows.filter { it.slips >= 2 }.map { choose(it.slips - it.bad, 2) / choose(it.slips, 2) }
+        val triples = rows.filter { it.slips >= 3 }.map { choose(it.slips - it.bad, 3) / choose(it.slips, 3) }
+        val lastTwo = rows.take(2)
+        return Eval(
+            rows, pairs.takeIf { it.isNotEmpty() }?.average()?.times(100), triples.takeIf { it.isNotEmpty() }?.average()?.times(100),
+            lastTwo.size == 2 && lastTwo.all { it.bad >= 2 }
+        )
+    }
 
     fun analyse(
         entries: Collection<ListPicksStore.Entry>, marks: Map<String, PredictionRecord>, sources: Collection<String>, size: Int = Slips.SIZE
@@ -55,30 +75,18 @@ object SlipQuality {
                     if (chunk.size < size) return@forEachIndexed
                     val lost = chunk.count { marks[it.id]?.correct == false }
                     val settled = chunk.all { marks[it.id] != null }
-                    if (settled || lost >= Slips.BAD_LOSSES) slips += Slip(week, i + 1, settled, lost)
+                    // a slip is known once it has settled, or once it already has too many lost games
+                    if (settled || lost >= Slips.BAD_LOSSES) slips += Slip(week, i + 1, lost >= Slips.BAD_LOSSES)
                 }
             }
             if (slips.isEmpty()) continue
-            val recentWeeks = slips.map { it.week }.distinct().sortedDescending().take(RECENT).toSet()
-            val positions = slips.groupBy { it.number }.toSortedMap().map { (n, ss) ->
-                Position(
-                    n, ss.size, ss.map { it.week }.distinct().size,
-                    ss.count { it.settled && it.lost == 0 }, ss.count { it.settled && it.lost == 1 }, ss.count { it.lost >= Slips.BAD_LOSSES },
-                    ss.any { it.week in recentWeeks && it.lost >= Slips.BAD_LOSSES }
-                )
+            val maxN = slips.maxOf { it.number }
+            var shown = 0
+            for (n in maxN downTo MIN_SHOWN) {
+                if (evaluate(slips.filter { it.number <= n }).passes) { shown = n; break }
             }
-            val badWeekRecent = slips.filter { it.week in recentWeeks && it.lost >= Slips.BAD_LOSSES }.groupBy { it.week }.values.any { it.size >= 2 }
-            val good = positions.filter { it.qualifiesAlone }.map { it.number }
-            fun combo(k: Int): Pair<Double?, Int> {
-                if (good.size < k) return null to 0
-                val pick = good.take(k)
-                val byWeek = slips.filter { it.number in pick }.groupBy { it.week }.filterValues { w -> w.map { it.number }.toSet().containsAll(pick) && w.all { it.settled } }
-                if (byWeek.isEmpty()) return null to 0
-                val clean = byWeek.values.count { w -> w.all { it.lost == 0 } }
-                return (clean * 100.0 / byWeek.size) to byWeek.size
-            }
-            val (p2, w2) = combo(2); val (p3, w3) = combo(3)
-            out[source] = ListQuality(source, positions, badWeekRecent, p2, w2, p3, w3)
+            val ev = evaluate(slips.filter { it.number <= (if (shown > 0) shown else maxN) })
+            out[source] = ListQuality(source, maxN, shown, ev.weeks, ev.pair, ev.triple, ev.lastTwoBad)
         }
         return out
     }
