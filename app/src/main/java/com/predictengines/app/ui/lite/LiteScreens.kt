@@ -86,14 +86,32 @@ internal fun singlesFor(trend: List<TopPick>, top: List<TopPick>, today: LocalDa
     return (first + more).take(12)
 }
 
-/** Settled picks right and total over a window, across every list but Trends (what the Record screen adds up). */
+/**
+ * Settled picks right and total over a window, counting only what Priwin Picks shows: the picks in slips 1 to N of each
+ * qualifying list (the same slips as the Slips tab).
+ */
 internal fun overallRecord(state: AppUiState, window: PerformanceReport.Window): Pair<Int, Int> {
+    val qualified = qualifiedSlips(state)
+    if (qualified.isEmpty()) return 0 to 0
     val visible = state.leagues.map { it.id }.toSet()
-    val lists = PerformanceReport.LISTS.filter { it != Trends.SOURCE }
-    val records = state.marks.values.filter { !it.source.endsWith(PerformanceReport.HIDDEN_SUFFIX) }
-    val rows = PerformanceReport.build(records, emptyMap(), visible, window, LocalDate.now(), lists)
-    val mine = rows.filter { it.source in lists }
-    return mine.sumOf { it.total.correct } to mine.sumOf { it.total.total }
+    val from = PerformanceReport.cutoff(window, LocalDate.now())
+    var right = 0; var all = 0
+    for ((source, numbers) in qualified) {
+        val top = numbers.maxOrNull() ?: continue
+        for ((week, wk) in state.listEntries.filter { it.source == source && it.leagueId in visible }.groupBy { ReportBuilder.weekStartOf(it.date) }) {
+            if (week == null) continue
+            val seen = HashSet<String>()
+            wk.sortedWith(compareByDescending<com.predictengines.app.data.ListPicksStore.Entry> { it.strength }.thenBy { it.date })
+                .filter { seen.add("${it.leagueId}|${it.date}|${it.home}|${it.away}") }
+                .chunked(com.predictengines.app.data.Slips.SIZE).take(top)
+                .flatten().forEach { e ->
+                    val d = DateUtils.parse(e.date)
+                    val rec = state.marks[e.id]?.correct
+                    if (rec != null && (from == null || (d != null && !d.isBefore(from)))) { all++; if (rec) right++ }
+                }
+        }
+    }
+    return right to all
 }
 
 internal fun gradeTint(g: LiteLabels.Grade) = gradeColor(g)

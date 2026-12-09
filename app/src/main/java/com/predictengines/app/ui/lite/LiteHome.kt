@@ -131,7 +131,7 @@ private fun PickTile(p: TopPick, onClick: () -> Unit) {
 
 /** A ready-made slip as a tile: its number, the chance every pick lands, and its first games. */
 @Composable
-private fun SlipTile(slip: Slips.Slip, onClick: () -> Unit) {
+private fun SlipTile(slip: Slips.Slip, list: String, onClick: () -> Unit) {
     AppCard(modifier = Modifier.width(240.dp), onClick = onClick) {
         Box(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
@@ -139,7 +139,7 @@ private fun SlipTile(slip: Slips.Slip, onClick: () -> Unit) {
                 .padding(12.dp)
         ) {
             Column {
-                Text("Slip ${slip.number}", style = MaterialTheme.typography.titleLarge, color = TextPrimary)
+                Text("$list · Slip ${slip.number}", style = MaterialTheme.typography.titleLarge, color = TextPrimary)
                 Text(
                     "${slip.legs.size} picks · ${LiteLabels.slipTag(slip.chance)}",
                     style = MaterialTheme.typography.labelMedium, color = TextSecondary
@@ -209,7 +209,7 @@ private fun WonTile(w: Slips.WonSlip, marks: Map<String, com.predictengines.app.
 /** The last four weeks as one big number that counts up and a bar that fills. */
 @Composable
 private fun RecordStrip(state: AppUiState) {
-    val (right, all) = remember(state.marks, state.leagues) { overallRecord(state, PerformanceReport.Window.WEEKS4) }
+    val (right, all) = remember(state.marks, state.leagues, state.listEntries) { overallRecord(state, PerformanceReport.Window.WEEKS4) }
     AppCard {
         if (all == 0) {
             Text("Our record", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
@@ -245,9 +245,13 @@ fun LiteHomeScreen(
     val today = LocalDate.now()
     val singles = remember(state.trendPicks, state.topPicks, today) { singlesFor(state.trendPicks, state.topPicks, today) }
     val qualified = remember(state.listEntries, state.marks, state.leagues) { qualifiedSlips(state) }
-    val slips = remember(state.trendPicks, state.listRates, qualified) {
-        val only = qualified[Trends.SOURCE].orEmpty()
-        Slips.build(weekRanked(state.trendPicks, Trends.SOURCE)) { legChance(state, Trends.SOURCE, it) }.filter { it.number in only }.take(4)
+    // this week's slips from every list that qualifies, the same ones as the Slips tab
+    val slips = remember(state.trendPicks, state.handicapPicks, state.cornerPicks, state.listRates, qualified) {
+        listOf("Best mix" to Trends.SOURCE, "Handicap" to "Handicap", "Corners" to "Corners").flatMap { (label, source) ->
+            val only = qualified[source] ?: return@flatMap emptyList()
+            val picks = when (source) { Trends.SOURCE -> state.trendPicks; "Handicap" -> state.handicapPicks; else -> state.cornerPicks }
+            Slips.build(weekRanked(picks, source)) { legChance(state, source, it) }.filter { it.number in only }.map { label to it }
+        }.take(6)
     }
     val won = remember(state.listEntries, state.marks) {
         Slips.won(state.listEntries, state.marks, listOf(Trends.SOURCE, "Handicap", "Corners")).take(12)
@@ -318,7 +322,7 @@ fun LiteHomeScreen(
                     ) {}
                 } else {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(end = 16.dp)) {
-                        items(slips, key = { it.number }) { s -> SlipTile(s, onSlips) }
+                        items(slips, key = { "${it.first}|${it.second.number}" }) { (label, s) -> SlipTile(s, label, onSlips) }
                     }
                 }
             }
