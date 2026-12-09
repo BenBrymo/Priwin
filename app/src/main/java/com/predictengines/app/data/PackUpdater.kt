@@ -47,8 +47,8 @@ class PackUpdater(context: Context, private val backup: BackupManager) {
         try {
             val c = URL(url).openConnection() as HttpURLConnection
             conn = c
-            c.connectTimeout = 15_000
-            c.readTimeout = 30_000
+            c.connectTimeout = 20_000
+            c.readTimeout = 60_000
             c.instanceFollowRedirects = true
             c.setRequestProperty("User-Agent", "PriwinPicks")
             if (!force) {
@@ -87,8 +87,15 @@ class PackUpdater(context: Context, private val backup: BackupManager) {
                 }
                 is BackupManager.Restored.Failed -> Result.Failed(restored.message)
             }
+        } catch (e: java.net.UnknownHostException) {
+            return Result.Failed("No internet, or this network blocks the data server (github). Showing the last data you have.")
+        } catch (e: javax.net.ssl.SSLException) {
+            return Result.Failed("The secure connection failed. Check the phone's date and time. Showing the last data you have.")
+        } catch (e: java.net.SocketTimeoutException) {
+            return Result.Failed("The data server took too long to answer. Try again on a stronger connection.")
         } catch (e: Exception) {
-            return Result.Failed("Couldn't reach the data server. Showing the last data you have.")
+            // say what went wrong so it can be fixed, instead of a vague message
+            return Result.Failed("Couldn't update (${e.javaClass.simpleName}${e.message?.let { ": " + it.take(80) } ?: ""}). Showing the last data you have.")
         } finally {
             conn?.disconnect()
             tmp.delete()
