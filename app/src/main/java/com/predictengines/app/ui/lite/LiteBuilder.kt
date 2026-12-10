@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.platform.LocalDensity
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Box
@@ -294,7 +295,7 @@ private fun StackCard(pick: MixPick, depth: Int, locked: Boolean, onOpen: () -> 
                 if (depth != 0) Modifier else Modifier
                     .clickable { onOpen() }
                     .pointerInput(pick.id) {
-                        androidx.compose.foundation.gestures.detectHorizontalDragGestures(
+                        detectHorizontalDragGestures(
                             onDragEnd = {
                                 scope.launch {
                                     if (Math.abs(offset.value) > gone) {
