@@ -280,7 +280,7 @@ fun LiteRecordScreen(state: AppUiState) {
 
 /** Data freshness, updates, and the responsible-gambling notes. */
 @Composable
-fun LiteAboutScreen(state: AppUiState, onCheck: () -> Unit) {
+fun LiteAboutScreen(state: AppUiState, onCheck: () -> Unit, onReplayIntro: () -> Unit = {}) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("About Priwin Picks", style = MaterialTheme.typography.headlineMedium, color = TextPrimary)
         AppCard(
@@ -297,6 +297,7 @@ fun LiteAboutScreen(state: AppUiState, onCheck: () -> Unit) {
                 PrimaryButton(text = if (state.packChecking) "Checking..." else "Check for updates", onClick = onCheck, enabled = !state.packChecking)
             }
         }
+        androidx.compose.material3.TextButton(onClick = onReplayIntro) { Text("Replay the intro", color = WinGreen) }
         Text("Version ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.labelSmall, color = TextMuted)
     }
 }

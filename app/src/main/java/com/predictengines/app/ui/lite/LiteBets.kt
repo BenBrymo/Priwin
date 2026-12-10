@@ -211,7 +211,11 @@ private fun BetCard(
                 }
                 Spacer(Modifier.height(8.dp))
                 MoneyFields(bet, onMoney)
-                TextButton(onClick = { onRemove(bet.id) }) { Text("Remove bet", color = LossRed) }
+                val ctx = androidx.compose.ui.platform.LocalContext.current
+                Row {
+                    TextButton(onClick = { com.predictengines.app.ui.screens.shareBet(ctx, bet, state.marks) }) { Text("Share picture", color = WinGreen) }
+                    TextButton(onClick = { onRemove(bet.id) }) { Text("Remove bet", color = LossRed) }
+                }
             }
         }
     }

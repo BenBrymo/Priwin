@@ -82,8 +82,9 @@ internal fun LazyListScope.slipItems(
     state: AppUiState, onOpen: (TopPick) -> Unit, weekTitle: String = "", only: Set<Int>? = null
 ) {
     val slips = Slips.build(ranked) { legChance(state, listName, it) }.filter { only == null || it.number in only }
-    if (slips.isNotEmpty() && !com.predictengines.app.BuildConfig.LITE) item(key = "share_${keyBase}") {
-        SlipShareRow(if (source == listName || listName == PerformanceReport.ALL_LISTS) source else listName, weekTitle, slips, source, state)
+    if (slips.isNotEmpty()) item(key = "share_${keyBase}") {
+        val shareTitle = if (source == listName || listName == PerformanceReport.ALL_LISTS) source else listName
+        SlipShareRow(if (com.predictengines.app.BuildConfig.LITE) sourceName(shareTitle) else shareTitle, weekTitle, slips, source, state, withText = !com.predictengines.app.BuildConfig.LITE)
     }
     slips.forEach { s ->
         item(key = "slip_${keyBase}_${s.number}") { BetSlipCard(s, source, state, onOpen, listName) }
@@ -156,8 +157,14 @@ private fun BetSlipCard(slip: Slips.Slip, source: String, state: AppUiState, onO
         }
         if (bets != null) {
             Spacer(Modifier.height(6.dp))
-            if (added) OutlinedButton(onClick = { bets.toggle(bet) }) { Text("Added ✓", color = WinGreen) }
-            else com.predictengines.app.ui.components.PrimaryButton(text = "Add to bet", onClick = { bets.toggle(bet) })
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (added) OutlinedButton(onClick = { bets.toggle(bet) }) { Text("Added ✓", color = WinGreen) }
+                else com.predictengines.app.ui.components.PrimaryButton(text = "Add to bet", onClick = { bets.toggle(bet) })
+                TextButton(onClick = {
+                    shareImages(ctx, sourceName(source), "", com.predictengines.app.data.SlipShare.blocks(listOf(slip), ::correct))
+                }) { Text("Share picture", color = WinGreen) }
+            }
         }
     }
     }

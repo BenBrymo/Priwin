@@ -28,11 +28,11 @@ import java.io.File
 
 /** Share buttons for one week of one list: its slips as text, or as pictures (3 slips a picture). */
 @Composable
-internal fun SlipShareRow(listTitle: String, weekTitle: String, slips: List<Slips.Slip>, source: String, state: AppUiState) {
+internal fun SlipShareRow(listTitle: String, weekTitle: String, slips: List<Slips.Slip>, source: String, state: AppUiState, withText: Boolean = true) {
     val context = LocalContext.current
     fun result(tp: TopPick) = state.marks[PredictionRecord.idOf(tp.leagueId, tp.date, tp.home, tp.away, source, tp.pick.key)]?.correct
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        TextButton(onClick = {
+        if (withText) TextButton(onClick = {
             val text = SlipShare.text(listTitle, weekTitle, SlipShare.blocks(slips, ::result))
             val send = Intent(Intent.ACTION_SEND).apply {
                 type = "text/plain"
@@ -42,19 +42,43 @@ internal fun SlipShareRow(listTitle: String, weekTitle: String, slips: List<Slip
             context.startActivity(Intent.createChooser(send, "Share slips"))
         }) { Text("Share as text", color = IndigoPrimary) }
         TextButton(onClick = {
-            val uris = try { SlipImages.render(context, listTitle, weekTitle, SlipShare.blocks(slips, ::result)) } catch (e: Exception) { emptyList() }
-            if (uris.isEmpty()) return@TextButton
-            val send = Intent(if (uris.size == 1) Intent.ACTION_SEND else Intent.ACTION_SEND_MULTIPLE).apply {
-                type = "image/png"
-                if (uris.size == 1) putExtra(Intent.EXTRA_STREAM, uris[0])
-                else putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList<Uri>(uris))
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-            context.startActivity(Intent.createChooser(send, "Share slip pictures"))
+            shareImages(context, listTitle, weekTitle, SlipShare.blocks(slips, ::result))
         }) { Text("Share as picture", color = IndigoPrimary) }
     }
 }
 
+/** Draws the blocks as pictures and opens the phone's share sheet. */
+internal fun shareImages(context: Context, listTitle: String, weekTitle: String, blocks: List<SlipShare.Block>) {
+    val uris = try { SlipImages.render(context, listTitle, weekTitle, blocks) } catch (e: Exception) { emptyList() }
+    if (uris.isEmpty()) return
+    val send = Intent(if (uris.size == 1) Intent.ACTION_SEND else Intent.ACTION_SEND_MULTIPLE).apply {
+        type = "image/png"
+        if (uris.size == 1) putExtra(Intent.EXTRA_STREAM, uris[0])
+        else putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList<Uri>(uris))
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    context.startActivity(Intent.createChooser(send, "Share slip picture"))
+}
+
+/** A tracked bet as a picture: its games, results so far, and the stake and odds when they were entered. */
+internal fun shareBet(context: Context, bet: com.predictengines.app.data.Bet, marks: Map<String, PredictionRecord>) {
+    val p = bet.progress(marks)
+    val sub = buildString {
+        append(bet.status(marks).label).append(" · ${p.right} right, ${p.wrong} lost, ${p.waiting} to play")
+        bet.stake?.let { append(" · Stake ").append(trim(it)) }
+        bet.odds?.let { append(" · Odds ").append(trim(it)) }
+    }
+    val legs = bet.legs.mapIndexed { i, l ->
+        SlipShare.LegLine(
+            i + 1, "${l.homeDisplay} v ${l.awayDisplay}", l.label,
+            l.leagueName + " · " + com.predictengines.app.data.DateUtils.kickoffLabelWithYear(l.date, l.time),
+            marks[l.markId(bet.source)]?.correct
+        )
+    }
+    shareImages(context, "My bet", "", listOf(SlipShare.Block(bet.title, sub, legs)))
+}
+
+private fun trim(v: Double): String = if (v == Math.floor(v)) v.toLong().toString() else v.toString()
 
 /** Draws slips onto PNG files in the cache folder (3 slips a picture, at most 12 pictures) and returns their share links. */
 internal object SlipImages {
@@ -88,7 +112,7 @@ internal object SlipImages {
             val c = Canvas(bmp)
             c.drawRect(0f, 0f, W.toFloat(), h, bg)
             var y = 84f
-            c.drawText(fit(head, "Priwin · $listTitle", W - 2 * PAD), PAD, y, head)
+            c.drawText(fit(head, (if (com.predictengines.app.BuildConfig.LITE) "Priwin Picks" else "Priwin") + " · $listTitle", W - 2 * PAD), PAD, y, head)
             y += 46f
             val page2 = if (pages.size > 1) " · picture ${pi + 1} of ${pages.size}" else ""
             c.drawText(fit(sub, weekTitle + page2, W - 2 * PAD), PAD, y, sub)

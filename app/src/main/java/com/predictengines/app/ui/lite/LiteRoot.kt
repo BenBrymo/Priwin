@@ -23,6 +23,8 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Bookmarks
 import androidx.compose.material.icons.outlined.Bookmarks
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.outlined.Shuffle
 import androidx.compose.material.icons.outlined.Assessment
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.ConfirmationNumber
@@ -80,12 +82,17 @@ private enum class LiteTab(val label: String, val icon: ImageVector, val iconOff
     HOME("Home", Icons.Filled.Home, Icons.Outlined.Home),
     SLIPS("Slips", Icons.Filled.ConfirmationNumber, Icons.Outlined.ConfirmationNumber),
     TODAY("Singles", Icons.Filled.Bolt, Icons.Outlined.Bolt),
+    BUILD("Build", Icons.Filled.Shuffle, Icons.Outlined.Shuffle),
     BETS("Bets", Icons.Filled.Bookmarks, Icons.Outlined.Bookmarks),
     LEAGUES("Leagues", Icons.Filled.SportsSoccer, Icons.Outlined.SportsSoccer),
     ABOUT("About", Icons.Filled.Info, Icons.Outlined.Info)
 }
 
 private fun ageConfirmed(ctx: Context) = ctx.getSharedPreferences("lite", Context.MODE_PRIVATE).getBoolean("age_ok", false)
+
+private fun introSeen(ctx: Context) = ctx.getSharedPreferences("lite", Context.MODE_PRIVATE).getBoolean("intro_done", false)
+
+private fun markIntroSeen(ctx: Context) { ctx.getSharedPreferences("lite", Context.MODE_PRIVATE).edit().putBoolean("intro_done", true).apply() }
 
 private fun confirmAge(ctx: Context) { ctx.getSharedPreferences("lite", Context.MODE_PRIVATE).edit().putBoolean("age_ok", true).apply() }
 
@@ -117,6 +124,9 @@ fun LiteRoot(vm: AppViewModel) {
 
     val state by vm.state.collectAsState()
     val insights = rememberLiteInsights(state)
+    val mixer = remember { MixerState() }
+    var intro by remember { mutableStateOf(!introSeen(ctx)) }
+    fun endIntro() { markIntroSeen(ctx); intro = false }
     var tabIndex by rememberSaveable { mutableIntStateOf(LiteTab.HOME.ordinal) }
     // Leagues is no longer a tab: it only hosts a game's analysis, and Back returns to where the pick was opened
     var backTab by rememberSaveable { mutableIntStateOf(LiteTab.HOME.ordinal) }
@@ -135,6 +145,7 @@ fun LiteRoot(vm: AppViewModel) {
     LaunchedEffect(Unit) { vm.updatePack() }
 
     val detailOpen = tab == LiteTab.LEAGUES && state.openFixtureId != null
+    BackHandler(enabled = intro) { endIntro() }
     BackHandler(enabled = tab == LiteTab.LEAGUES) { closeAnalysis() }
     BackHandler(enabled = tab != LiteTab.LEAGUES && tabIndex != LiteTab.HOME.ordinal) { tabIndex = LiteTab.HOME.ordinal }
 
@@ -186,10 +197,12 @@ fun LiteRoot(vm: AppViewModel) {
                                     onOpenPick = { openAnalysis(it) },
                                     onSlips = { tabIndex = LiteTab.SLIPS.ordinal },
                                     onSingles = { tabIndex = LiteTab.TODAY.ordinal },
-                                    onAbout = { tabIndex = LiteTab.ABOUT.ordinal }
+                                    onAbout = { tabIndex = LiteTab.ABOUT.ordinal },
+                                    onBuild = { tabIndex = LiteTab.BUILD.ordinal }
                                 )
                                 LiteTab.SLIPS -> LiteSlipsScreen(state, insights, onOpenPick = { openAnalysis(it) })
                                 LiteTab.TODAY -> LiteTodayScreen(state, onOpenPick = { openAnalysis(it) })
+                                LiteTab.BUILD -> LiteBuilderScreen(state, insights, mixer, onOpenPick = { openAnalysis(it) })
                                 LiteTab.BETS -> LiteBetsScreen(state, onMoney = vm::setBetMoney, onRemove = vm::removeBet, onRemoveLeg = vm::removeBetLeg, onCombine = vm::combineBets, onUndo = vm::undoBets, onOpenSlips = { tabIndex = LiteTab.SLIPS.ordinal })
                                 LiteTab.LEAGUES -> FixturesScreen(
                                     state = state,
@@ -204,13 +217,14 @@ fun LiteRoot(vm: AppViewModel) {
                                     onSaveScores = vm::saveScores,
                                     scoreHints = vm::scoreHints
                                 )
-                                LiteTab.ABOUT -> LiteAboutScreen(state, onCheck = { vm.updatePack(force = true) })
+                                LiteTab.ABOUT -> LiteAboutScreen(state, onCheck = { vm.updatePack(force = true) }, onReplayIntro = { intro = true })
                             }
                         }
                     }
                 }
             }
             LiteLoader(ready = !state.topPicksLoading)
+            if (intro) LiteOnboarding(onDone = { endIntro() })
             }
             }
         }

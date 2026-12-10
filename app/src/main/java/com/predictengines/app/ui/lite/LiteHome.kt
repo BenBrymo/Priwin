@@ -72,6 +72,7 @@ import com.predictengines.app.ui.theme.OutlineSubtle
 import com.predictengines.app.ui.theme.TextMuted
 import com.predictengines.app.ui.theme.TextPrimary
 import com.predictengines.app.ui.theme.TextSecondary
+import com.predictengines.app.ui.components.PrimaryButton
 import com.predictengines.app.ui.theme.WinGreen
 import com.predictengines.app.viewmodel.AppUiState
 import kotlinx.coroutines.delay
@@ -243,7 +244,7 @@ private fun RecordStrip(insights: LiteInsights?) {
 @Composable
 fun LiteHomeScreen(
     state: AppUiState, insights: LiteInsights?, onOpenPick: (TopPick) -> Unit,
-    onSlips: () -> Unit, onSingles: () -> Unit, onAbout: () -> Unit
+    onSlips: () -> Unit, onSingles: () -> Unit, onAbout: () -> Unit, onBuild: () -> Unit = {}
 ) {
     val today = LocalDate.now()
     val singles = remember(state.trendPicks, state.topPicks, today) { singlesFor(state.trendPicks, state.topPicks, today) }
@@ -325,6 +326,13 @@ fun LiteHomeScreen(
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(end = 16.dp)) {
                         items(slips, key = { "${it.first}|${it.second.number}" }) { (label, s) -> SlipTile(s, label, onSlips) }
                     }
+                }
+            }
+        }
+        item {
+            Appear(6) {
+                AppCard(title = "Build a Slip", subtitle = "Mix this week's picks from every list into your own slip.", accentColor = WinGreen, onClick = onBuild) {
+                    PrimaryButton(text = "Start mixing", onClick = onBuild)
                 }
             }
         }
