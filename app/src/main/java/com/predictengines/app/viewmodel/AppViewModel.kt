@@ -313,12 +313,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val start = leagues.firstOrNull { it.id == repo.lastLeagueId() } ?: leagues.first()
         selectLeague(start.id)
         refreshMissing()
-        // Priwin Picks: show the last finished lists straight away; the fresh ones replace them when ready
-        if (com.predictengines.app.BuildConfig.LITE) viewModelScope.launch {
+        // Show the last finished lists straight away; the fresh ones are worked out behind the scenes and replace them when ready
+        viewModelScope.launch {
             val saved = withContext(Dispatchers.IO) { snapshot.load() } ?: return@launch
+            val mo = saved.more
             _state.update {
                 if (!it.topPicksLoading) it else it.copy(
                     topPicks = saved.top, handicapPicks = saved.handicap, cornerPicks = saved.corners, trendPicks = saved.trend, listRates = saved.rates,
+                    over15Picks = mo["o15"].orEmpty(), lokiPicks = mo["loki"].orEmpty(), h1u15Picks = mo["h15"].orEmpty(), h1u25Picks = mo["h25"].orEmpty(),
+                    h1o05Picks = mo["o1"].orEmpty(), h2o05Picks = mo["o2"].orEmpty(), teamGoalPicks = mo["tg"].orEmpty(),
+                    teamCornerPicks = mo["tc"].orEmpty(), totalCornerPicks = mo["cc"].orEmpty(),
                     topPicksLoading = false
                 )
             }
@@ -590,7 +594,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     missingByLeague = missingCache, topPicksLoading = false
                 )
             }
-            if (com.predictengines.app.BuildConfig.LITE) withContext(Dispatchers.IO) { snapshot.save(lists.first, lists.second, cornersShown, trends.shown, trends.rates) }
+            withContext(Dispatchers.IO) {
+                snapshot.save(
+                    lists.first, lists.second, cornersShown, trends.shown, trends.rates,
+                    mapOf("o15" to lists.third, "loki" to lokiShown, "h15" to h15Shown, "h25" to h25Shown, "o1" to o1Shown, "o2" to o2Shown, "tg" to tgShown, "tc" to tcShown, "cc" to ccShown)
+                )
+            }
             withContext(Dispatchers.Default) { checkCaptain() }
         }
     }

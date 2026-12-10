@@ -45,7 +45,7 @@ import kotlinx.coroutines.delay
  * as the picks are ready, and never stays longer than a few seconds.
  */
 @Composable
-fun LiteLoader(ready: Boolean) {
+fun LiteLoader(ready: Boolean, title: String = "Priwin Picks", note: String = "", maxMs: Long = 6000) {
     // only on a true cold start: not again after tab switches, rebuilds or coming back to the app
     val first = remember { Played.first("loader") }
     var show by remember { mutableStateOf(first) }
@@ -53,7 +53,7 @@ fun LiteLoader(ready: Boolean) {
     LaunchedEffect(Unit) {
         if (!first) return@LaunchedEffect
         delay(500); minPassed = true
-        delay(6000); show = false
+        delay(maxMs); show = false
     }
     LaunchedEffect(ready, minPassed) { if (ready && minPassed) show = false }
 
@@ -65,7 +65,11 @@ fun LiteLoader(ready: Boolean) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 CircleLoader()
                 Spacer(Modifier.height(20.dp))
-                Text("Priwin Picks", style = MaterialTheme.typography.titleLarge, color = TextPrimary)
+                Text(title, style = MaterialTheme.typography.titleLarge, color = TextPrimary)
+                if (note.isNotBlank()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(note, style = MaterialTheme.typography.labelMedium, color = com.predictengines.app.ui.theme.TextMuted)
+                }
             }
         }
     }

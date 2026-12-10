@@ -53,24 +53,37 @@ import com.predictengines.app.ui.theme.TextSecondary
 import com.predictengines.app.ui.theme.WinGreen
 import com.predictengines.app.viewmodel.AppUiState
 
+private class ReportData(val visible: Set<String>, val shownMarks: Map<String, com.predictengines.app.data.PredictionRecord>, val weeks: List<WeekReport>, val lists: List<Pair<String, List<ReportBuilder.ListWeek>>>)
+
 /** Weekly (Monday to Sunday) summary of the predictions the user ticked or crossed. */
 @Composable
 fun ReportScreen(state: AppUiState, onSetWindow: (com.predictengines.app.data.PerformanceReport.Window) -> Unit = {}) {
     val leagueId = state.selected?.id.orEmpty()
     // Ticks and reports of a hidden league are left out while it is hidden (they come back when it is shown again).
-    val visible = remember(state.leagues) { state.leagues.map { it.id }.toSet() }
-    val shownMarks = remember(state.marks, visible) { state.marks.filterValues { it.leagueId in visible } }
-    val weeks = remember(shownMarks, state.fixtures, leagueId, state.postponed) {
-        ReportBuilder.weeks(shownMarks.values, ReportBuilder.pending(state.fixtures, shownMarks, leagueId, postponed = state.postponed))
-    }
-
-    val lists = remember(shownMarks, state.listEntries, visible) {
+    // Worked out in the background so the screen opens at once and never freezes.
+    val data = com.predictengines.app.ui.components.rememberAsync(state.marks, state.leagues, state.fixtures, leagueId, state.postponed, state.listEntries) {
+        val visible = state.leagues.map { it.id }.toSet()
+        val shownMarks = state.marks.filterValues { it.leagueId in visible }
+        val weeks = ReportBuilder.weeks(shownMarks.values, ReportBuilder.pending(state.fixtures, shownMarks, leagueId, postponed = state.postponed))
         val marked = shownMarks.keys
         val entries = state.listEntries.filter { it.leagueId in visible }
-        ListPicksStore.SOURCES.map { src ->
-            src to ReportBuilder.listWeeks(src, shownMarks.values, entries, marked)
-        }
+        val lists = ListPicksStore.SOURCES.map { src -> src to ReportBuilder.listWeeks(src, shownMarks.values, entries, marked) }
+        ReportData(visible, shownMarks, weeks, lists)
     }
+    if (data == null) {
+        Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) {
+            Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                androidx.compose.material3.CircularProgressIndicator(color = IndigoPrimary)
+                Spacer(Modifier.height(12.dp))
+                Text("Working out your report...", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+            }
+        }
+        return
+    }
+    val visible = data.visible
+    val shownMarks = data.shownMarks
+    val weeks = data.weeks
+    val lists = data.lists
 
     if (weeks.isEmpty() && lists.all { it.second.isEmpty() }) {
         Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
@@ -328,7 +341,7 @@ private fun BreakdownRow(b: Breakdown) {
 /** Which lists have earned a place in Priwin Picks, judged on how their slips behave when 2 or 3 are combined. */
 @Composable
 private fun SlipCheckCard(state: AppUiState, visible: Set<String>) {
-    val quality = remember(state.listEntries, state.marks, visible) {
+    val quality = com.predictengines.app.ui.components.rememberAsync(state.listEntries, state.marks, visible) {
         com.predictengines.app.data.SlipQuality.analyse(
             state.listEntries.filter { it.leagueId in visible }, state.marks.filterValues { it.leagueId in visible }, ListPicksStore.SOURCES
         )
@@ -337,8 +350,9 @@ private fun SlipCheckCard(state: AppUiState, visible: Set<String>) {
         title = "Slip check for Priwin Picks",
         subtitle = "Users may combine any 2 or 3 slips of a list. A list qualifies when, over its last 8 weeks (4 at least), a random pair of its slips had no bad slip (3+ games lost) at least 80% of the time and a random triple at least 70%, and its last two weeks were not both poor. Its weak tail of slips is trimmed."
     ) {
-        if (quality.isEmpty()) Text("No settled slips yet.", style = MaterialTheme.typography.bodyMedium, color = TextMuted)
-        quality.values.forEach { q ->
+        if (quality == null) Text("Checking the slips...", style = MaterialTheme.typography.bodyMedium, color = TextMuted)
+        else if (quality.isEmpty()) Text("No settled slips yet.", style = MaterialTheme.typography.bodyMedium, color = TextMuted)
+        quality?.values?.forEach { q ->
             Spacer(Modifier.height(8.dp))
             Text(
                 q.list + " \u00b7 " + if (q.ok) "slips 1 to ${q.shown} shown" else "not shown",

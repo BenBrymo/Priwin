@@ -163,7 +163,7 @@ private fun BetSlipCard(slip: Slips.Slip, source: String, state: AppUiState, onO
                 else com.predictengines.app.ui.components.PrimaryButton(text = "Add to bet", onClick = { bets.toggle(bet) })
                 TextButton(onClick = {
                     shareImages(ctx, sourceName(source), "", com.predictengines.app.data.SlipShare.blocks(listOf(slip), ::correct))
-                }) { Text("Share picture", color = WinGreen) }
+                }) { Text("Bookmark slip", color = WinGreen) }
             }
         }
     }

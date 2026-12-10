@@ -381,7 +381,7 @@ private fun TopPicksList(
         }
         return
     }
-    val slipHistory = remember(state.listEntries, state.marks, source) { com.predictengines.app.data.Slips.history(state.listEntries, state.marks, source) }
+    val slipHistory = com.predictengines.app.ui.components.rememberAsync(state.listEntries, state.marks, source) { com.predictengines.app.data.Slips.history(state.listEntries, state.marks, source) }
     // each list's picks split by week once, not on every redraw
     val sectionWeeks = remember(bySection) {
         bySection?.mapValues { (_, l) -> l.groupBy { ReportBuilder.weekStartOf(it.date) } }
@@ -425,7 +425,7 @@ private fun TopPicksList(
                 }
             }
         }
-        if (slipHistory.slips > 0) item(key = "hist_$prefix") {
+        if (slipHistory != null && slipHistory.slips > 0) item(key = "hist_$prefix") {
             AppCard(
                 title = "Slip record",
                 subtitle = "${slipHistory.bad} of ${slipHistory.slips} settled slips lost ${com.predictengines.app.data.Slips.BAD_LOSSES}+ legs (${Math.round(slipHistory.badRate)}%)" +

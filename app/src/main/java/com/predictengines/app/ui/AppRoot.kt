@@ -247,6 +247,7 @@ fun AppRoot(vm: AppViewModel) {
         com.predictengines.app.ui.screens.LocalCaptainLeague provides state.selected?.id.orEmpty(),
         com.predictengines.app.ui.components.LocalKryptoDismiss provides { f: com.predictengines.app.data.KryptoFlag -> vm.dismissKryptoFlag(f) }
     ) {
+    Box(Modifier.fillMaxSize()) {
     Scaffold(
         containerColor = DeepSpace,
         snackbarHost = { SnackbarHost(snackbar) },
@@ -426,6 +427,8 @@ fun AppRoot(vm: AppViewModel) {
                 }
             }
         }
+    }
+    com.predictengines.app.ui.lite.LiteLoader(ready = !state.topPicksLoading, title = "Priwin", note = state.loadStep, maxMs = 45000)
     }
     }
     }

@@ -14,10 +14,12 @@ class PicksSnapshot(context: Context) {
 
     class Saved(
         val top: List<TopPick>, val handicap: List<TopPick>, val corners: List<TopPick>, val trend: List<TopPick>,
-        val rates: Map<String, Map<String, PerformanceReport.Tally>>
+        val rates: Map<String, Map<String, PerformanceReport.Tally>>,
+        /** The other lists (Priwin only), by short name. */
+        val more: Map<String, List<TopPick>> = emptyMap()
     )
 
-    fun save(top: List<TopPick>, handicap: List<TopPick>, corners: List<TopPick>, trend: List<TopPick>, rates: Map<String, Map<String, PerformanceReport.Tally>>) {
+    fun save(top: List<TopPick>, handicap: List<TopPick>, corners: List<TopPick>, trend: List<TopPick>, rates: Map<String, Map<String, PerformanceReport.Tally>>, more: Map<String, List<TopPick>> = emptyMap()) {
         try {
             val o = JSONObject()
                 .put("top", picks(top)).put("hcp", picks(handicap)).put("cor", picks(corners)).put("trend", picks(trend))
@@ -28,6 +30,7 @@ class PicksSnapshot(context: Context) {
                 r.put(list, mo)
             }
             o.put("rates", r)
+            o.put("more", JSONObject().also { m -> more.forEach { (k, v) -> m.put(k, picks(v)) } })
             val tmp = File(file.parentFile, "picks_snapshot.tmp")
             tmp.writeText(o.toString(), Charsets.UTF_8)
             if (!tmp.renameTo(file)) tmp.delete()
@@ -47,7 +50,9 @@ class PicksSnapshot(context: Context) {
                 mo.keys().forEach { name -> val a = mo.getJSONArray(name); m[name] = PerformanceReport.Tally(a.getInt(0), a.getInt(1)) }
                 rates[list] = m
             }
-            Saved(read(o.getJSONArray("top")), read(o.getJSONArray("hcp")), read(o.getJSONArray("cor")), read(o.getJSONArray("trend")), rates)
+            val more = HashMap<String, List<TopPick>>()
+            o.optJSONObject("more")?.let { m -> m.keys().forEach { k -> more[k] = read(m.getJSONArray(k)) } }
+            Saved(read(o.getJSONArray("top")), read(o.getJSONArray("hcp")), read(o.getJSONArray("cor")), read(o.getJSONArray("trend")), rates, more)
         }
     } catch (e: Exception) {
         null

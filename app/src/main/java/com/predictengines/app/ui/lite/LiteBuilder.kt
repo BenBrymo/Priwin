@@ -4,6 +4,9 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -146,7 +149,6 @@ private fun asBet(items: List<MixPick>): Bet {
 }
 
 /** Build a Slip: your own slip from this week's picks of every list. Shuffle, lock what you like, swap what you don't. */
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun LiteBuilderScreen(state: AppUiState, insights: LiteInsights?, mixer: MixerState, onOpenPick: (TopPick) -> Unit) {
     val qualified = insights?.qualified ?: emptyMap()
@@ -172,7 +174,7 @@ fun LiteBuilderScreen(state: AppUiState, insights: LiteInsights?, mixer: MixerSt
             Text("Your own mix of this week's picks, taken from every list.", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
         }
         item {
-            val most = minOf(pool.size, 12)
+            val most = pool.size
             if (most >= 3) {
                 val n = mixer.size.coerceIn(2, most)
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -180,7 +182,7 @@ fun LiteBuilderScreen(state: AppUiState, insights: LiteInsights?, mixer: MixerSt
                     Text("$n", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = WinGreen)
                 }
                 androidx.compose.material3.Slider(
-                    value = n.toFloat(), valueRange = 2f..most.toFloat(), steps = (most - 3).coerceAtLeast(0),
+                    value = n.toFloat(), valueRange = 2f..most.toFloat(), steps = if (most <= 20) (most - 3).coerceAtLeast(0) else 0,
                     onValueChange = { v ->
                         val k = Math.round(v)
                         if (k != mixer.size) {
@@ -217,53 +219,29 @@ fun LiteBuilderScreen(state: AppUiState, insights: LiteInsights?, mixer: MixerSt
             )
         }
         item {
-            val pager = androidx.compose.foundation.pager.rememberPagerState(pageCount = { mixer.items.size })
+            var topIdx by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
+            val n = mixer.items.size
+            val idx = if (n == 0) 0 else topIdx.coerceIn(0, n - 1)
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                androidx.compose.foundation.pager.HorizontalPager(
-                    state = pager, contentPadding = PaddingValues(horizontal = 36.dp), pageSpacing = 12.dp,
-                    modifier = Modifier.fillMaxWidth().height(236.dp)
-                ) { page ->
-                    val pick = mixer.items.getOrNull(page) ?: return@HorizontalPager
-                    val tp = pick.tp
-                    val on = pick.id in mixer.locked
-                    val dist = Math.abs((pager.currentPage - page) + pager.currentPageOffsetFraction).coerceIn(0f, 1f)
-                    Column(
-                        Modifier.fillMaxSize()
-                            .graphicsLayer { val sc = 1f - 0.08f * dist; scaleX = sc; scaleY = sc; alpha = 1f - 0.4f * dist }
-                            .clip(RoundedCornerShape(24.dp))
-                            .background(Brush.verticalGradient(listOf(Color(0xFF1F3B2C), Color(0xFF16181F))))
-                            .border(if (on) 2.dp else 1.dp, if (on) WinGreen else OutlineSubtle, RoundedCornerShape(24.dp))
-                            .clickable { onOpenPick(tp) }
-                            .padding(18.dp),
-                        verticalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                "${page + 1} of ${mixer.items.size} · ${pick.listLabel}", style = MaterialTheme.typography.labelMedium,
-                                color = WinGreen, modifier = Modifier.weight(1f)
+                Box(Modifier.fillMaxWidth().height(250.dp), contentAlignment = Alignment.TopCenter) {
+                    for (depth in minOf(2, n - 1) downTo 0) {
+                        val i = (idx + depth) % n
+                        val pick = mixer.items[i]
+                        androidx.compose.runtime.key(pick.id) {
+                            StackCard(
+                                pick = pick, depth = depth, locked = pick.id in mixer.locked,
+                                onOpen = { onOpenPick(pick.tp) },
+                                onLock = { mixer.locked = if (pick.id in mixer.locked) mixer.locked - pick.id else mixer.locked + pick.id },
+                                onSwap = { mixer.swap(pool, i) },
+                                onGone = { topIdx = (idx + 1) % n }
                             )
-                            IconButton(onClick = { mixer.locked = if (on) mixer.locked - pick.id else mixer.locked + pick.id }) {
-                                Icon(if (on) Icons.Filled.Lock else Icons.Filled.LockOpen, contentDescription = if (on) "Unlock this pick" else "Lock this pick", tint = if (on) WinGreen else TextMuted)
-                            }
-                            IconButton(onClick = { mixer.swap(pool, page) }) {
-                                Icon(Icons.Filled.Refresh, contentDescription = "Swap this pick", tint = TextSecondary)
-                            }
                         }
-                        Column {
-                            Text("${tp.homeDisplay} v ${tp.awayDisplay}", style = MaterialTheme.typography.titleLarge, color = TextPrimary, maxLines = 2)
-                            Spacer(Modifier.height(6.dp))
-                            Text(tp.pick.label.substringBefore(" · "), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = WinGreen)
-                        }
-                        Text(tp.leagueName + " · " + DateUtils.kickoffLabelWithYear(tp.date, tp.time), style = MaterialTheme.typography.labelMedium, color = TextMuted)
                     }
                 }
-                Spacer(Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    repeat(mixer.items.size) { i ->
-                        Box(Modifier.size(if (i == pager.currentPage) 9.dp else 7.dp).clip(CircleShape).background(if (i == pager.currentPage) WinGreen else OutlineSubtle))
-                    }
-                }
-                Text("Swipe to see every pick", style = MaterialTheme.typography.labelSmall, color = TextMuted, modifier = Modifier.padding(top = 6.dp))
+                Text(
+                    "Pick ${idx + 1} of $n · swipe the top card to see the next",
+                    style = MaterialTheme.typography.labelMedium, color = TextMuted
+                )
             }
         }
         if (bet != null) item {
@@ -288,5 +266,66 @@ fun LiteBuilderScreen(state: AppUiState, insights: LiteInsights?, mixer: MixerSt
                 style = MaterialTheme.typography.labelMedium, color = TextMuted, modifier = Modifier.padding(top = 4.dp)
             )
         }
+    }
+}
+
+
+/** One card of the deck. Only the top card (depth 0) can be dragged; a swipe sends it to the back of the deck. */
+@Composable
+private fun StackCard(pick: MixPick, depth: Int, locked: Boolean, onOpen: () -> Unit, onLock: () -> Unit, onSwap: () -> Unit, onGone: () -> Unit) {
+    val tp = pick.tp
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val offset = remember { androidx.compose.animation.core.Animatable(0f) }
+    val d by androidx.compose.animation.core.animateFloatAsState(depth.toFloat(), androidx.compose.animation.core.tween(260), label = "deck")
+    val gone = LocalDensity.current.run { 110.dp.toPx() }
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(214.dp)
+            .graphicsLayer {
+                translationX = if (depth == 0) offset.value else 0f
+                translationY = d * 16.dp.toPx()
+                val sc = 1f - 0.06f * d; scaleX = sc; scaleY = sc
+                alpha = 1f - 0.25f * d
+                rotationZ = if (depth == 0) offset.value / 40f else 0f
+            }
+            .clip(RoundedCornerShape(24.dp))
+            .background(Brush.verticalGradient(listOf(Color(0xFF1F3B2C), Color(0xFF16181F))))
+            .border(if (locked) 2.dp else 1.dp, if (locked) WinGreen else OutlineSubtle, RoundedCornerShape(24.dp))
+            .then(
+                if (depth != 0) Modifier else Modifier
+                    .clickable { onOpen() }
+                    .pointerInput(pick.id) {
+                        androidx.compose.foundation.gestures.detectHorizontalDragGestures(
+                            onDragEnd = {
+                                scope.launch {
+                                    if (Math.abs(offset.value) > gone) {
+                                        offset.animateTo(if (offset.value > 0) 1400f else -1400f, androidx.compose.animation.core.tween(180))
+                                        onGone()
+                                        offset.snapTo(0f)
+                                    } else offset.animateTo(0f, androidx.compose.animation.core.spring())
+                                }
+                            },
+                            onDragCancel = { scope.launch { offset.animateTo(0f) } },
+                            onHorizontalDrag = { change, amount -> change.consume(); scope.launch { offset.snapTo(offset.value + amount) } }
+                        )
+                    }
+            )
+            .padding(18.dp),
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(pick.listLabel, style = MaterialTheme.typography.labelMedium, color = WinGreen, modifier = Modifier.weight(1f))
+            if (depth == 0) {
+                IconButton(onClick = onLock) {
+                    Icon(if (locked) Icons.Filled.Lock else Icons.Filled.LockOpen, contentDescription = if (locked) "Unlock this pick" else "Lock this pick", tint = if (locked) WinGreen else TextMuted)
+                }
+                IconButton(onClick = onSwap) { Icon(Icons.Filled.Refresh, contentDescription = "Swap this pick", tint = TextSecondary) }
+            }
+        }
+        Column {
+            Text("${tp.homeDisplay} v ${tp.awayDisplay}", style = MaterialTheme.typography.titleLarge, color = TextPrimary, maxLines = 2)
+            Spacer(Modifier.height(6.dp))
+            Text(tp.pick.label.substringBefore(" · "), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = WinGreen)
+        }
+        Text(tp.leagueName + " · " + DateUtils.kickoffLabelWithYear(tp.date, tp.time), style = MaterialTheme.typography.labelMedium, color = TextMuted)
     }
 }

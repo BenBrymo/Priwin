@@ -103,7 +103,7 @@ fun PerformanceCards(
     val sources = PerformanceReport.LISTS + PerformanceReport.ALL_LISTS
     val window = windows[windowIdx]
 
-    val reports = remember(shownMarks, state.listEntries, visible, windowIdx) {
+    val reports = com.predictengines.app.ui.components.rememberAsync(shownMarks, state.listEntries, visible, windowIdx) {
         val hide = PerformanceReport.HIDDEN_SUFFIX
         // a pick a Kryptonite kept off its list is judged under the list's name, flagged as hidden
         val records = shownMarks.values.map { if (it.source.endsWith(hide)) it.copy(source = it.source.removeSuffix(hide)) else it }
@@ -121,6 +121,10 @@ fun PerformanceCards(
             PerformanceReport.models(shownMarks.values, visible, window, today),
             window
         )
+    }
+    if (reports == null) {
+        AppCard(title = "Reports", subtitle = "Working out the reports...", accentColor = IndigoPrimary) {}
+        return
     }
     val current = reports.first[sourceIdx]
     val models = reports.second
