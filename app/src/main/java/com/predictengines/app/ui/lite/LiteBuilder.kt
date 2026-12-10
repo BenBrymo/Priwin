@@ -86,7 +86,7 @@ class MixerState {
     var poolKey by mutableStateOf<Any?>(null)
 }
 
-private val LISTS = listOf("Best mix" to Trends.SOURCE, "Handicap" to "Handicap", "Corners" to "Corners")
+private val LISTS = listOf("Best mix" to Trends.SOURCE, "Handicap" to "Handicap", "Corners Under" to "Corners")
 
 /** This week's picks from every list that qualifies: the picks inside its qualifying slips, one pick per game. */
 internal fun mixPool(state: AppUiState, qualified: Map<String, Set<Int>>): List<MixPick> {

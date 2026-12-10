@@ -192,7 +192,17 @@ object ConsensusEngine {
      */
     fun cornerBest(home: String, away: String, poisson: PoissonResult?, stats: StatsResult?): CornerListPick? {
         val (votes, labels) = cornerVotes(home, away, poisson, stats)
-        val best = votes.entries.filter { it.key !in LIFTED_CORNER_KEYS }.maxByOrNull { cornerScore(it.value) } ?: return null
+        val best = votes.entries.filter { isUnderCorner(it.key) }.maxByOrNull { cornerScore(it.value) } ?: return null
+        return CornerListPick(best.key, labels.getValue(best.key), best.value)
+    }
+
+    /** Every "under" corner line (a game's total or a team's own, any line) is one list; every "over" line is the other. */
+    private fun isUnderCorner(key: String) = key.startsWith("C_U") || (key.startsWith("TC_") && key.getOrNull(5) == 'U')
+
+    /** The best "over" corner line for the Corners Over list: the most backers first, then the highest average confidence. */
+    fun cornerOver(home: String, away: String, poisson: PoissonResult?, stats: StatsResult?): CornerListPick? {
+        val (votes, labels) = cornerVotes(home, away, poisson, stats)
+        val best = votes.entries.filter { !isUnderCorner(it.key) }.maxByOrNull { cornerScore(it.value) } ?: return null
         return CornerListPick(best.key, labels.getValue(best.key), best.value)
     }
 

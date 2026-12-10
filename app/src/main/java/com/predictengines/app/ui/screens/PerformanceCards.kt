@@ -61,7 +61,7 @@ private fun tallyText(t: Tally): String =
 private fun listTitle(s: String) = when (s) {
     "Top 20" -> "Top 20 picks"
     PerformanceReport.ALL_LISTS -> "All lists"
-    else -> s
+    else -> com.predictengines.app.data.ListPicksStore.label(s)
 }
 
 /** A card that folds: title and arrow stay, the body shows when open. */

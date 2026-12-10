@@ -45,7 +45,7 @@ class BetActions(val added: Set<String>, val toggle: (Bet) -> Unit)
 
 val LocalBetActions = compositionLocalOf<BetActions?> { null }
 
-private fun sourceName(source: String) = if (source == com.predictengines.app.data.Trends.SOURCE) "Best mix" else source
+private fun sourceName(source: String) = if (source == com.predictengines.app.data.Trends.SOURCE) "Best mix" else com.predictengines.app.data.ListPicksStore.label(source)
 
 /** The slip as a trackable bet, with an id that stays the same for the same games and picks. */
 private fun slipBet(slip: Slips.Slip, source: String): Bet {

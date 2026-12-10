@@ -146,7 +146,7 @@ internal fun packStale(state: AppUiState): Int? {
 @Composable
 fun LiteSlipsScreen(state: AppUiState, insights: LiteInsights?, onOpenPick: (TopPick) -> Unit) {
     val qualified = insights?.qualified ?: emptyMap()
-    val all = listOf("Best mix" to Trends.SOURCE, "Handicap" to "Handicap", "Corners" to "Corners")
+    val all = listOf("Best mix" to Trends.SOURCE, "Handicap" to "Handicap", "Corners Under" to "Corners")
     val lists = all.filter { it.second in qualified }
     var sel by rememberSaveable { mutableIntStateOf(0) }
     val source = lists.getOrNull(sel.coerceIn(0, (lists.size - 1).coerceAtLeast(0)))?.second ?: Trends.SOURCE

@@ -251,7 +251,7 @@ fun LiteHomeScreen(
     val qualified = insights?.qualified ?: emptyMap()
     // this week's slips from every list that qualifies, the same ones as the Slips tab
     val slips = remember(state.trendPicks, state.handicapPicks, state.cornerPicks, state.listRates, qualified) {
-        listOf("Best mix" to Trends.SOURCE, "Handicap" to "Handicap", "Corners" to "Corners").flatMap { (label, source) ->
+        listOf("Best mix" to Trends.SOURCE, "Handicap" to "Handicap", "Corners Under" to "Corners").flatMap { (label, source) ->
             val only = qualified[source] ?: return@flatMap emptyList()
             val picks = when (source) { Trends.SOURCE -> state.trendPicks; "Handicap" -> state.handicapPicks; else -> state.cornerPicks }
             Slips.build(weekRanked(picks, source)) { legChance(state, source, it) }.filter { it.number in only }.map { label to it }

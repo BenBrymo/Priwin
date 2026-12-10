@@ -868,8 +868,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     h1?.o05h1?.takeIf { it >= FirstHalfEngine.BAR_O05 },
                     h1?.o05h2?.takeIf { it >= FirstHalfEngine.BAR_2H_O05 },
                     tg?.first, tg?.second,
-                    ConsensusEngine.cornerLine(home, away, poisson, stats, ConsensusEngine.TEAM_U65_KEYS),
-                    ConsensusEngine.cornerLine(home, away, poisson, stats, listOf(ConsensusEngine.KEY_TOTAL_U115))
+                    ConsensusEngine.cornerOver(home, away, poisson, stats),
+                    null
                 )
             } else null
             FixtureItem(index, f, home, away, summary)

@@ -236,7 +236,8 @@ private fun ListReportCard(source: String, weeks: List<ReportBuilder.ListWeek>) 
         "Top 20" -> "Top 20 picks"
         "Handicap" -> "Handicap picks"
         "Loki" -> "Loki picks"
-        "Corners" -> "Corner picks"
+        "Corners" -> "Corners Under"
+        "Corners Over" -> "Corners Over"
         "1H Under 1.5" -> "1st half Under 1.5 goals"
         "1H Under 2.5" -> "1st half Under 2.5 goals"
         "1H Over 0.5" -> "1st half Over 0.5 goals"
@@ -373,7 +374,7 @@ private fun SlipCheckCard(state: AppUiState, visible: Set<String>) {
         quality?.values?.forEach { q ->
             Spacer(Modifier.height(8.dp))
             Text(
-                q.list + " \u00b7 " + if (q.ok) "slips 1 to ${q.shown} shown" else "not shown",
+                ListPicksStore.label(q.list) + " \u00b7 " + if (q.ok) "slips 1 to ${q.shown} shown" else "not shown",
                 style = MaterialTheme.typography.titleSmall, color = if (q.ok) WinGreen else LossRed
             )
             Text(

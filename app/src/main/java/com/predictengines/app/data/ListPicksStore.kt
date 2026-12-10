@@ -119,16 +119,18 @@ class ListPicksStore(context: Context) {
         const val OVER15 = "Over 1.5"
         const val LOKI = "Loki"
         const val CORNERS = "Corners"
+        /** What the list is called on screen: the Corners list holds the "under" lines, so it shows as Corners Under (its saved name stays "Corners" so past results keep counting). */
+        fun label(source: String): String = if (source == CORNERS) "Corners Under" else source
         const val H1U15 = "1H Under 1.5"
         const val H1U25 = "1H Under 2.5"
         const val H1O05 = "1H Over 0.5"
         const val H2O05 = "2H Over 0.5"
         const val TEAM13 = "Team 1-3 goals"
-        const val TEAMC65 = "Team corners U6.5"
+        const val TEAMC65 = "Corners Over"
         const val TOTC115 = "Total corners U11.5"
         const val TRENDS = "Trends"
-        val SOURCES = listOf(TOP, HANDICAP, OVER15, LOKI, CORNERS, H1U15, H1U25, H1O05, H2O05, TEAM13, TEAMC65, TOTC115, TRENDS)
+        val SOURCES = listOf(TOP, HANDICAP, OVER15, LOKI, CORNERS, H1U15, H1U25, H1O05, H2O05, TEAM13, TEAMC65, TRENDS)
         /** The lists the Trends tab groups its picks under, in the order they are shown. */
-        val GROUPS = listOf(TOP, HANDICAP, OVER15, LOKI, CORNERS, H1U15, H1U25, H1O05, H2O05, TEAM13, TEAMC65, TOTC115)
+        val GROUPS = listOf(TOP, HANDICAP, OVER15, LOKI, CORNERS, H1U15, H1U25, H1O05, H2O05, TEAM13, TEAMC65)
     }
 }
