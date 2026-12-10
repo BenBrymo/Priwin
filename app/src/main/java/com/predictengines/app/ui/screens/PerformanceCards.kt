@@ -87,6 +87,27 @@ private fun FoldCard(
     }
 }
 
+internal fun computePerf(state: AppUiState, shownMarks: Map<String, PredictionRecord>, visible: Set<String>, window: PerformanceReport.Window): Triple<List<PerformanceReport.SourceReport>, PerformanceReport.ModelReport, PerformanceReport.Window> {
+    val hide = PerformanceReport.HIDDEN_SUFFIX
+    // a pick a Kryptonite kept off its list is judged under the list's name, flagged as hidden
+    val records = shownMarks.values.map { if (it.source.endsWith(hide)) it.copy(source = it.source.removeSuffix(hide)) else it }
+    val meta = HashMap<String, PerformanceReport.PickMeta>()
+    state.listEntries.forEach { e ->
+        val conf = if (e.backers.isEmpty()) null else e.backers.map { b -> b.second }.average()
+        meta[e.id] = PerformanceReport.PickMeta(
+            e.krypto, conf, e.backers.size, e.modelCount, e.source.endsWith(hide),
+            if (e.source == "Loki") e.backers.map { b -> b.first } else emptyList()
+        )
+    }
+    val today = LocalDate.now()
+    val sources = PerformanceReport.LISTS + PerformanceReport.ALL_LISTS
+    return Triple(
+        PerformanceReport.build(records, meta, visible, window, today, sources),
+        PerformanceReport.models(shownMarks.values, visible, window, today),
+        window
+    )
+}
+
 /**
  * The performance reports of the Reports screen: leagues, confidence and agreement, models compared, markets across
  * leagues, and the Kryptonite effect. All follow the same time window and list chosen on the first card.
@@ -103,24 +124,8 @@ fun PerformanceCards(
     val sources = PerformanceReport.LISTS + PerformanceReport.ALL_LISTS
     val window = windows[windowIdx]
 
-    val reports = com.predictengines.app.ui.components.rememberAsync(shownMarks, state.listEntries, visible, windowIdx) {
-        val hide = PerformanceReport.HIDDEN_SUFFIX
-        // a pick a Kryptonite kept off its list is judged under the list's name, flagged as hidden
-        val records = shownMarks.values.map { if (it.source.endsWith(hide)) it.copy(source = it.source.removeSuffix(hide)) else it }
-        val meta = HashMap<String, PerformanceReport.PickMeta>()
-        state.listEntries.forEach { e ->
-            val conf = if (e.backers.isEmpty()) null else e.backers.map { b -> b.second }.average()
-            meta[e.id] = PerformanceReport.PickMeta(
-                e.krypto, conf, e.backers.size, e.modelCount, e.source.endsWith(hide),
-                if (e.source == "Loki") e.backers.map { b -> b.first } else emptyList()
-            )
-        }
-        val today = LocalDate.now()
-        Triple(
-            PerformanceReport.build(records, meta, visible, window, today, sources),
-            PerformanceReport.models(shownMarks.values, visible, window, today),
-            window
-        )
+    val reports = com.predictengines.app.ui.components.rememberAsync(shownMarks, state.listEntries, visible, windowIdx, cache = "perf") {
+        computePerf(state, shownMarks, visible, window)
     }
     if (reports == null) {
         AppCard(title = "Reports", subtitle = "Working out the reports...", accentColor = IndigoPrimary) {}

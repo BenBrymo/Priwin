@@ -50,13 +50,14 @@ fun HomeScreen(
     val slip = remember(state.trendByList) { Trends.slip(state.trendByList) }
 
     // each list's hit rate over the last 4 weeks, judged the way the Report does
-    val lastFour = remember(state.marks, visible) {
+    val lastFourR = com.predictengines.app.ui.components.rememberAsync(state.marks, visible, cache = "homeLast4") {
         val hide = PerformanceReport.HIDDEN_SUFFIX
         val records = state.marks.values.filter { !it.source.endsWith(hide) }
         val lists = PerformanceReport.LISTS.filter { it != Trends.SOURCE }
         PerformanceReport.build(records, emptyMap(), visible, PerformanceReport.Window.WEEKS4, LocalDate.now(), lists)
             .associate { it.source to it.total }
     }
+    val lastFour = lastFourR ?: emptyMap()
     val lokiComing = remember(state.lokiPicks) { state.lokiPicks.count { !DateUtils.isPlayed(it.date, it.time) } }
 
     Column(

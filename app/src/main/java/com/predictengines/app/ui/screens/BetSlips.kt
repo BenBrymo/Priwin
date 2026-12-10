@@ -76,12 +76,25 @@ internal fun legChance(state: AppUiState, list: String, tp: TopPick): Pair<Doubl
     return null
 }
 
+/** Slips built once and reused while the picks and the hit rates stay the same, so a list redrawing does not rebuild them. */
+private object SlipCache {
+    private val store = HashMap<String, Triple<Any, List<Pair<Int, TopPick>>, List<Slips.Slip>>>()
+
+    fun slips(key: String, ranked: List<Pair<Int, TopPick>>, rates: Any, build: () -> List<Slips.Slip>): List<Slips.Slip> {
+        store[key]?.let { if (it.first === rates && it.second == ranked) return it.third }
+        val built = build()
+        if (store.size > 300) store.clear()
+        store[key] = Triple(rates, ranked, built)
+        return built
+    }
+}
+
 /** One slip card per 8 picks of a week's list (one pick per game). */
 internal fun LazyListScope.slipItems(
     keyBase: String, ranked: List<Pair<Int, TopPick>>, listName: String, source: String,
     state: AppUiState, onOpen: (TopPick) -> Unit, weekTitle: String = "", only: Set<Int>? = null
 ) {
-    val slips = Slips.build(ranked) { legChance(state, listName, it) }.filter { only == null || it.number in only }
+    val slips = SlipCache.slips(keyBase, ranked, state.listRates) { Slips.build(ranked) { legChance(state, listName, it) } }.filter { only == null || it.number in only }
     if (slips.isNotEmpty() && !com.predictengines.app.BuildConfig.LITE) item(key = "share_${keyBase}") {
         val shareTitle = if (source == listName || listName == PerformanceReport.ALL_LISTS) source else listName
         SlipShareRow(if (com.predictengines.app.BuildConfig.LITE) sourceName(shareTitle) else shareTitle, weekTitle, slips, source, state, withText = !com.predictengines.app.BuildConfig.LITE)

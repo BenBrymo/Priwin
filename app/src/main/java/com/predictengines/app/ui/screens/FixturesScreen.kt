@@ -127,7 +127,7 @@ fun FixturesScreen(
     val leagueListState = androidx.compose.runtime.saveable.rememberSaveable(state.selected?.id, saver = androidx.compose.foundation.lazy.LazyListState.Saver) {
         androidx.compose.foundation.lazy.LazyListState()
     }
-    val tabToday = remember(state.fixtures, state.topPicks, state.handicapPicks, state.over15Picks, state.lokiPicks, state.cornerPicks, state.h1u15Picks, state.h1u25Picks, state.h1o05Picks, state.h2o05Picks, state.teamGoalPicks, state.teamCornerPicks, state.totalCornerPicks, state.trendPicks, now) {
+    val tabTodayR = com.predictengines.app.ui.components.rememberAsync(state.fixtures, state.topPicks, state.handicapPicks, state.over15Picks, state.lokiPicks, state.cornerPicks, state.h1u15Picks, state.h1u25Picks, state.h1o05Picks, state.h2o05Picks, state.teamGoalPicks, state.teamCornerPicks, state.totalCornerPicks, state.trendPicks, now) {
         listOf(
             Countdown.anyToday(state.fixtures.map { it.fixture.date to it.fixture.time }, now),
             Countdown.anyToday(state.topPicks.map { it.date to it.time }, now),
@@ -145,6 +145,7 @@ fun FixturesScreen(
             Countdown.anyToday(state.trendPicks.map { it.date to it.time }, now)
         )
     }
+    val tabToday = tabTodayR ?: List(14) { false }
     // lists Captain Planet hid (you approved) lose their tab; their picks are still tracked
     val hiddenLists = remember(state.cpBans) { com.predictengines.app.data.CaptainPlanet.hiddenLists(state.cpBans) }
     val listOfSection = remember { mapOf(2 to "Top 20", 3 to "Handicap", 4 to "Over 1.5", 5 to "Loki", 6 to "Corners", 7 to "1H Under 1.5", 8 to "1H Under 2.5", 9 to "1H Over 0.5", 10 to "2H Over 0.5", 11 to "Team 1-3 goals", 12 to "Team corners U6.5", 13 to "Total corners U11.5") }

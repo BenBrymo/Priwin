@@ -53,7 +53,33 @@ import com.predictengines.app.ui.theme.TextSecondary
 import com.predictengines.app.ui.theme.WinGreen
 import com.predictengines.app.viewmodel.AppUiState
 
-private class ReportData(val visible: Set<String>, val shownMarks: Map<String, com.predictengines.app.data.PredictionRecord>, val weeks: List<WeekReport>, val lists: List<Pair<String, List<ReportBuilder.ListWeek>>>)
+internal fun reportKeys(state: AppUiState): List<Any?> = listOf(state.marks, state.leagues, state.fixtures, state.selected?.id.orEmpty(), state.postponed, state.listEntries)
+
+internal fun computeReportData(state: AppUiState): ReportData {
+    val leagueId = state.selected?.id.orEmpty()
+    val visible = state.leagues.map { it.id }.toSet()
+    val shownMarks = state.marks.filterValues { it.leagueId in visible }
+    val weeks = ReportBuilder.weeks(shownMarks.values, ReportBuilder.pending(state.fixtures, shownMarks, leagueId, postponed = state.postponed))
+    val marked = shownMarks.keys
+    val entries = state.listEntries.filter { it.leagueId in visible }
+    val lists = ListPicksStore.SOURCES.map { src -> src to ReportBuilder.listWeeks(src, shownMarks.values, entries, marked) }
+    return ReportData(visible, shownMarks, weeks, lists)
+}
+
+/** Works out the Report's three heavy parts ahead of time (the app does this in the background after it opens). */
+internal fun warmReport(state: AppUiState) {
+    val data = computeReportData(state)
+    com.predictengines.app.ui.components.ComputeCache.put("report", reportKeys(state), data)
+    val quality = com.predictengines.app.data.SlipQuality.analyse(
+        state.listEntries.filter { it.leagueId in data.visible }, state.marks.filterValues { it.leagueId in data.visible }, ListPicksStore.SOURCES
+    )
+    com.predictengines.app.ui.components.ComputeCache.put("slipcheck", listOf(state.listEntries, state.marks, data.visible), quality)
+    val windows = com.predictengines.app.data.PerformanceReport.Window.entries
+    val idx = windows.indexOf(state.trendConfig.window).coerceAtLeast(0)
+    com.predictengines.app.ui.components.ComputeCache.put("perf", listOf(data.shownMarks, state.listEntries, data.visible, idx), computePerf(state, data.shownMarks, data.visible, windows[idx]))
+}
+
+internal class ReportData(val visible: Set<String>, val shownMarks: Map<String, com.predictengines.app.data.PredictionRecord>, val weeks: List<WeekReport>, val lists: List<Pair<String, List<ReportBuilder.ListWeek>>>)
 
 /** Weekly (Monday to Sunday) summary of the predictions the user ticked or crossed. */
 @Composable
@@ -61,15 +87,7 @@ fun ReportScreen(state: AppUiState, onSetWindow: (com.predictengines.app.data.Pe
     val leagueId = state.selected?.id.orEmpty()
     // Ticks and reports of a hidden league are left out while it is hidden (they come back when it is shown again).
     // Worked out in the background so the screen opens at once and never freezes.
-    val data = com.predictengines.app.ui.components.rememberAsync(state.marks, state.leagues, state.fixtures, leagueId, state.postponed, state.listEntries) {
-        val visible = state.leagues.map { it.id }.toSet()
-        val shownMarks = state.marks.filterValues { it.leagueId in visible }
-        val weeks = ReportBuilder.weeks(shownMarks.values, ReportBuilder.pending(state.fixtures, shownMarks, leagueId, postponed = state.postponed))
-        val marked = shownMarks.keys
-        val entries = state.listEntries.filter { it.leagueId in visible }
-        val lists = ListPicksStore.SOURCES.map { src -> src to ReportBuilder.listWeeks(src, shownMarks.values, entries, marked) }
-        ReportData(visible, shownMarks, weeks, lists)
-    }
+    val data = com.predictengines.app.ui.components.rememberAsync(*reportKeys(state).toTypedArray(), cache = "report") { computeReportData(state) }
     if (data == null) {
         Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) {
             Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
@@ -341,7 +359,7 @@ private fun BreakdownRow(b: Breakdown) {
 /** Which lists have earned a place in Priwin Picks, judged on how their slips behave when 2 or 3 are combined. */
 @Composable
 private fun SlipCheckCard(state: AppUiState, visible: Set<String>) {
-    val quality = com.predictengines.app.ui.components.rememberAsync(state.listEntries, state.marks, visible) {
+    val quality = com.predictengines.app.ui.components.rememberAsync(state.listEntries, state.marks, visible, cache = "slipcheck") {
         com.predictengines.app.data.SlipQuality.analyse(
             state.listEntries.filter { it.leagueId in visible }, state.marks.filterValues { it.leagueId in visible }, ListPicksStore.SOURCES
         )

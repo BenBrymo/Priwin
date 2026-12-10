@@ -98,6 +98,13 @@ fun AppRoot(vm: AppViewModel) {
     val navScope = rememberCoroutineScope()
     var tabIndex by rememberSaveable { mutableIntStateOf(0) }
     val tab = Tab.entries[tabIndex]
+    // each tab keeps its scroll position and folded cards when you leave it and come back
+    val tabHolder = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+    // the Report's heavy parts are worked out in the background soon after the app opens (and again when results change), so opening it is instant
+    LaunchedEffect(state.marks, state.listEntries, state.leagues, state.trendConfig.window, state.fixtures, state.postponed) {
+        kotlinx.coroutines.delay(1500)
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching { com.predictengines.app.ui.screens.warmReport(state) } }
+    }
     val snackbar = remember { SnackbarHostState() }
 
     LaunchedEffect(state.message) {
@@ -349,6 +356,7 @@ fun AppRoot(vm: AppViewModel) {
             }
 
             Box(modifier = Modifier.fillMaxSize()) {
+                tabHolder.SaveableStateProvider(tab.name) {
                 when (tab) {
                     Tab.HOME -> com.predictengines.app.ui.screens.HomeScreen(
                         state = state,
@@ -424,6 +432,7 @@ fun AppRoot(vm: AppViewModel) {
                         onRestore = vm::restoreFrom,
                         onSetAutoSettleFrom = vm::setAutoSettleFrom
                     )
+                }
                 }
             }
         }
