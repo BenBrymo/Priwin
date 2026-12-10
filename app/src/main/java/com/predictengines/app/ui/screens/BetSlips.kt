@@ -82,7 +82,7 @@ internal fun LazyListScope.slipItems(
     state: AppUiState, onOpen: (TopPick) -> Unit, weekTitle: String = "", only: Set<Int>? = null
 ) {
     val slips = Slips.build(ranked) { legChance(state, listName, it) }.filter { only == null || it.number in only }
-    if (slips.isNotEmpty()) item(key = "share_${keyBase}") {
+    if (slips.isNotEmpty() && !com.predictengines.app.BuildConfig.LITE) item(key = "share_${keyBase}") {
         val shareTitle = if (source == listName || listName == PerformanceReport.ALL_LISTS) source else listName
         SlipShareRow(if (com.predictengines.app.BuildConfig.LITE) sourceName(shareTitle) else shareTitle, weekTitle, slips, source, state, withText = !com.predictengines.app.BuildConfig.LITE)
     }

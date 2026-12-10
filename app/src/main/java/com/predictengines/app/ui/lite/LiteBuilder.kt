@@ -1,7 +1,18 @@
 package com.predictengines.app.ui.lite
 
 import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import com.predictengines.app.ui.theme.OutlineSubtle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -135,6 +146,7 @@ private fun asBet(items: List<MixPick>): Bet {
 }
 
 /** Build a Slip: your own slip from this week's picks of every list. Shuffle, lock what you like, swap what you don't. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun LiteBuilderScreen(state: AppUiState, insights: LiteInsights?, mixer: MixerState, onOpenPick: (TopPick) -> Unit) {
     val qualified = insights?.qualified ?: emptyMap()
@@ -160,19 +172,28 @@ fun LiteBuilderScreen(state: AppUiState, insights: LiteInsights?, mixer: MixerSt
             Text("Your own mix of this week's picks, taken from every list.", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
         }
         item {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                items(listOf(3, 5, 8)) { n ->
-                    PillChip(text = "$n picks", selected = mixer.size == n, onClick = {
-                        mixer.size = n
-                        if (cur.size > n) {
-                            // cut from the end, but never a locked pick unless nothing else is left
-                            val keep = cur.filter { it.id in mixer.locked }.take(n)
-                            val rest = cur.filter { it.id !in mixer.locked }
-                            val ids = (keep + rest).take(n).map { it.id }.toSet()
-                            mixer.items = cur.filter { it.id in ids }
-                        } else mixer.items = cur + mixDraw(pool, n, cur)
-                    })
+            val most = minOf(pool.size, 12)
+            if (most >= 3) {
+                val n = mixer.size.coerceIn(2, most)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Picks in your slip", style = MaterialTheme.typography.titleSmall, color = TextSecondary, modifier = Modifier.weight(1f))
+                    Text("$n", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = WinGreen)
                 }
+                androidx.compose.material3.Slider(
+                    value = n.toFloat(), valueRange = 2f..most.toFloat(), steps = (most - 3).coerceAtLeast(0),
+                    onValueChange = { v ->
+                        val k = Math.round(v)
+                        if (k != mixer.size) {
+                            mixer.size = k
+                            if (cur.size > k) {
+                                // cut from the end, keeping locked picks first
+                                val ids = (cur.filter { it.id in mixer.locked } + cur.filter { it.id !in mixer.locked }).take(k).map { it.id }.toSet()
+                                mixer.items = cur.filter { it.id in ids }
+                            } else mixer.items = cur + mixDraw(pool, k, cur)
+                        }
+                    },
+                    colors = androidx.compose.material3.SliderDefaults.colors(thumbColor = WinGreen, activeTrackColor = WinGreen)
+                )
             }
         }
         if (pool.isEmpty()) {
@@ -187,7 +208,7 @@ fun LiteBuilderScreen(state: AppUiState, insights: LiteInsights?, mixer: MixerSt
         }
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                PrimaryButton(text = "Shuffle", onClick = { mixer.shuffle(pool) }, modifier = Modifier.weight(1f))
+                PrimaryButton(text = "Re-mix", onClick = { mixer.shuffle(pool) }, modifier = Modifier.weight(1f))
                 Spacer(Modifier.padding(4.dp))
                 if (mixer.locked.isNotEmpty()) TextButton(onClick = { mixer.locked = emptySet() }) { Text("Unlock all", color = WinGreen) }
             }
@@ -195,30 +216,54 @@ fun LiteBuilderScreen(state: AppUiState, insights: LiteInsights?, mixer: MixerSt
                 "Only ${cur.size} games are available this week.", style = MaterialTheme.typography.labelMedium, color = TextMuted, modifier = Modifier.padding(top = 6.dp)
             )
         }
-        cur.forEachIndexed { index, m ->
-            item(key = "mix_$index") {
-                Crossfade(targetState = m, label = "mixRow") { pick ->
+        item {
+            val pager = androidx.compose.foundation.pager.rememberPagerState(pageCount = { mixer.items.size })
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                androidx.compose.foundation.pager.HorizontalPager(
+                    state = pager, contentPadding = PaddingValues(horizontal = 36.dp), pageSpacing = 12.dp,
+                    modifier = Modifier.fillMaxWidth().height(236.dp)
+                ) { page ->
+                    val pick = mixer.items.getOrNull(page) ?: return@HorizontalPager
                     val tp = pick.tp
                     val on = pick.id in mixer.locked
-                    AppCard(onClick = { onOpenPick(tp) }, accentColor = if (on) WinGreen else IndigoPrimary) {
+                    val dist = Math.abs((pager.currentPage - page) + pager.currentPageOffsetFraction).coerceIn(0f, 1f)
+                    Column(
+                        Modifier.fillMaxSize()
+                            .graphicsLayer { val sc = 1f - 0.08f * dist; scaleX = sc; scaleY = sc; alpha = 1f - 0.4f * dist }
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(Brush.verticalGradient(listOf(Color(0xFF1F3B2C), Color(0xFF16181F))))
+                            .border(if (on) 2.dp else 1.dp, if (on) WinGreen else OutlineSubtle, RoundedCornerShape(24.dp))
+                            .clickable { onOpenPick(tp) }
+                            .padding(18.dp),
+                        verticalArrangement = Arrangement.SpaceBetween
+                    ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text("${tp.homeDisplay} v ${tp.awayDisplay}", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
-                                Text(tp.pick.label.substringBefore(" · "), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = WinGreen)
-                                Text(
-                                    pick.listLabel + " · " + tp.leagueName + " · " + DateUtils.kickoffLabelWithYear(tp.date, tp.time),
-                                    style = MaterialTheme.typography.labelSmall, color = TextMuted
-                                )
-                            }
+                            Text(
+                                "${page + 1} of ${mixer.items.size} · ${pick.listLabel}", style = MaterialTheme.typography.labelMedium,
+                                color = WinGreen, modifier = Modifier.weight(1f)
+                            )
                             IconButton(onClick = { mixer.locked = if (on) mixer.locked - pick.id else mixer.locked + pick.id }) {
                                 Icon(if (on) Icons.Filled.Lock else Icons.Filled.LockOpen, contentDescription = if (on) "Unlock this pick" else "Lock this pick", tint = if (on) WinGreen else TextMuted)
                             }
-                            IconButton(onClick = { mixer.swap(pool, index) }) {
+                            IconButton(onClick = { mixer.swap(pool, page) }) {
                                 Icon(Icons.Filled.Refresh, contentDescription = "Swap this pick", tint = TextSecondary)
                             }
                         }
+                        Column {
+                            Text("${tp.homeDisplay} v ${tp.awayDisplay}", style = MaterialTheme.typography.titleLarge, color = TextPrimary, maxLines = 2)
+                            Spacer(Modifier.height(6.dp))
+                            Text(tp.pick.label.substringBefore(" · "), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = WinGreen)
+                        }
+                        Text(tp.leagueName + " · " + DateUtils.kickoffLabelWithYear(tp.date, tp.time), style = MaterialTheme.typography.labelMedium, color = TextMuted)
                     }
                 }
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    repeat(mixer.items.size) { i ->
+                        Box(Modifier.size(if (i == pager.currentPage) 9.dp else 7.dp).clip(CircleShape).background(if (i == pager.currentPage) WinGreen else OutlineSubtle))
+                    }
+                }
+                Text("Swipe to see every pick", style = MaterialTheme.typography.labelSmall, color = TextMuted, modifier = Modifier.padding(top = 6.dp))
             }
         }
         if (bet != null) item {
@@ -236,10 +281,10 @@ fun LiteBuilderScreen(state: AppUiState, insights: LiteInsights?, mixer: MixerSt
                         )
                     }
                     shareImages(ctx, "Build a Slip", "", listOf(SlipShare.Block("My slip · ${cur.size} picks", "Mixed from this week's lists", legs)))
-                }) { Text("Share picture", color = WinGreen) }
+                }) { Text("Bookmark slip", color = WinGreen) }
             }
             Text(
-                "Tip: lock the games you like, then Shuffle to change the rest.",
+                "Tip: lock the games you like, then Re-mix to change the rest.",
                 style = MaterialTheme.typography.labelMedium, color = TextMuted, modifier = Modifier.padding(top = 4.dp)
             )
         }
