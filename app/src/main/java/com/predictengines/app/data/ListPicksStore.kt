@@ -49,24 +49,61 @@ class ListPicksStore(context: Context) {
         return fresh
     }
 
+    /**
+     * Read piece by piece (not as one big JSON tree) so a large file never fills the phone's memory; text that repeats
+     * (list, league, market names) is shared between entries.
+     */
     private fun readFile(): Map<String, Entry> = try {
         if (!file.exists()) emptyMap() else {
-            val arr = JSONArray(file.readText(Charsets.UTF_8))
             val out = LinkedHashMap<String, Entry>()
-            for (i in 0 until arr.length()) {
-                val o = arr.getJSONObject(i)
-                val e = Entry(
-                    o.getString("s"), o.getString("l"), o.getString("ln"), o.getString("d"),
-                    o.getString("h"), o.getString("a"), o.getString("k"), o.getString("lb"), o.getString("g"),
-                    o.optString("tm", ""),
-                    o.optString("hd", ""), o.optString("ad", ""), o.optDouble("st", 0.0),
-                    o.optJSONArray("bk")?.let { b ->
-                        (0 until b.length()).map { i -> b.getJSONArray(i).let { x -> x.getString(0) to x.getDouble(1) } }
-                    } ?: emptyList(),
-                    o.optInt("mc", 3),
-                    o.optJSONArray("kr")?.let { k -> (0 until k.length()).map { i -> k.getString(i) } }
-                )
-                out[e.id] = e
+            val pool = HashMap<String, String>()
+            fun sh(v: String): String = pool.getOrPut(v) { v }
+            android.util.JsonReader(java.io.InputStreamReader(java.io.FileInputStream(file), Charsets.UTF_8).buffered(64 * 1024)).use { r ->
+                r.beginArray()
+                while (r.hasNext()) {
+                    var s = ""; var l = ""; var ln = ""; var d = ""; var h = ""; var a = ""; var k = ""; var lb = ""; var g = ""
+                    var tm = ""; var hd = ""; var ad = ""; var st = 0.0; var mc = 3
+                    var bk: MutableList<Pair<String, Double>>? = null
+                    var kr: MutableList<String>? = null
+                    r.beginObject()
+                    while (r.hasNext()) {
+                        when (r.nextName()) {
+                            "s" -> s = sh(r.nextString())
+                            "l" -> l = sh(r.nextString())
+                            "ln" -> ln = sh(r.nextString())
+                            "d" -> d = sh(r.nextString())
+                            "h" -> h = sh(r.nextString())
+                            "a" -> a = sh(r.nextString())
+                            "k" -> k = sh(r.nextString())
+                            "lb" -> lb = sh(r.nextString())
+                            "g" -> g = sh(r.nextString())
+                            "tm" -> tm = sh(r.nextString())
+                            "hd" -> hd = sh(r.nextString())
+                            "ad" -> ad = sh(r.nextString())
+                            "st" -> st = r.nextDouble()
+                            "mc" -> mc = r.nextInt()
+                            "bk" -> {
+                                val list = ArrayList<Pair<String, Double>>()
+                                r.beginArray()
+                                while (r.hasNext()) { r.beginArray(); val m = sh(r.nextString()); val c = r.nextDouble(); r.endArray(); list += m to c }
+                                r.endArray()
+                                bk = list
+                            }
+                            "kr" -> {
+                                val list = ArrayList<String>()
+                                r.beginArray()
+                                while (r.hasNext()) list += sh(r.nextString())
+                                r.endArray()
+                                kr = list
+                            }
+                            else -> r.skipValue()
+                        }
+                    }
+                    r.endObject()
+                    val e = Entry(s, l, ln, d, h, a, k, lb, g, tm, hd, ad, st, bk ?: emptyList(), mc, kr)
+                    out[e.id] = e
+                }
+                r.endArray()
             }
             out
         }
@@ -88,18 +125,24 @@ class ListPicksStore(context: Context) {
             }
         }
         if (!changed) return false
-        val arr = JSONArray()
-        for (e in all.values) {
-            arr.put(
-                JSONObject().put("s", e.source).put("l", e.leagueId).put("ln", e.leagueName).put("d", e.date)
-                    .put("h", e.home).put("a", e.away).put("k", e.key).put("lb", e.label).put("g", e.group).put("tm", e.time)
-                    .put("hd", e.homeDisplay).put("ad", e.awayDisplay).put("st", e.strength).put("mc", e.modelCount)
-                    .put("bk", JSONArray().also { b -> e.backers.forEach { (m, c) -> b.put(JSONArray().put(m).put(c)) } })
-                    .also { j -> e.krypto?.let { k -> j.put("kr", JSONArray(k)) } }
-            )
-        }
         try {
-            file.writeText(arr.toString(), Charsets.UTF_8)
+            val tmp = File(file.parentFile, "list_picks.tmp")
+            android.util.JsonWriter(java.io.OutputStreamWriter(java.io.FileOutputStream(tmp), Charsets.UTF_8).buffered(64 * 1024)).use { w ->
+                w.beginArray()
+                for (e in all.values) {
+                    w.beginObject()
+                    w.name("s").value(e.source).name("l").value(e.leagueId).name("ln").value(e.leagueName).name("d").value(e.date)
+                    w.name("h").value(e.home).name("a").value(e.away).name("k").value(e.key).name("lb").value(e.label).name("g").value(e.group)
+                    w.name("tm").value(e.time).name("hd").value(e.homeDisplay).name("ad").value(e.awayDisplay).name("st").value(e.strength).name("mc").value(e.modelCount.toLong())
+                    w.name("bk").beginArray()
+                    e.backers.forEach { (m, c) -> w.beginArray(); w.value(m); w.value(c); w.endArray() }
+                    w.endArray()
+                    e.krypto?.let { k -> w.name("kr").beginArray(); k.forEach { x -> w.value(x) }; w.endArray() }
+                    w.endObject()
+                }
+                w.endArray()
+            }
+            if (!tmp.renameTo(file)) { file.delete(); if (!tmp.renameTo(file)) return false }
         } catch (e: Exception) {
             return false
         }

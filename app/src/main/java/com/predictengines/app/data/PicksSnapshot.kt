@@ -34,7 +34,7 @@ class PicksSnapshot(context: Context) {
             val tmp = File(file.parentFile, "picks_snapshot.tmp")
             tmp.writeText(o.toString(), Charsets.UTF_8)
             if (!tmp.renameTo(file)) tmp.delete()
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             // only a speed-up
         }
     }
@@ -54,13 +54,16 @@ class PicksSnapshot(context: Context) {
             o.optJSONObject("more")?.let { m -> m.keys().forEach { k -> more[k] = read(m.getJSONArray(k)) } }
             Saved(read(o.getJSONArray("top")), read(o.getJSONArray("hcp")), read(o.getJSONArray("cor")), read(o.getJSONArray("trend")), rates, more)
         }
-    } catch (e: Exception) {
+    } catch (e: Throwable) {
+        try { file.delete() } catch (x: Throwable) { }
         null
     }
 
+    /** Only the last two weeks are kept in the snapshot (it is just a quick start), which keeps the file small. */
     private fun picks(list: List<TopPick>): JSONArray {
         val a = JSONArray()
-        list.forEach { t ->
+        val from = java.time.LocalDate.now().minusDays(14)
+        list.filter { t -> DateUtils.parse(t.date)?.let { d -> !d.isBefore(from) } == true }.forEach { t ->
             val p = t.pick
             a.put(
                 JSONObject()
