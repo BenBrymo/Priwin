@@ -31,6 +31,7 @@ import com.predictengines.app.data.DateUtils
 import com.predictengines.app.data.LiteLabels
 import com.predictengines.app.data.PerformanceReport
 import com.predictengines.app.data.ReportBuilder
+import com.predictengines.app.data.Slips
 import com.predictengines.app.data.TopPick
 import com.predictengines.app.data.Trends
 import com.predictengines.app.ui.components.AppCard
@@ -114,7 +115,7 @@ internal fun overallRecord(state: AppUiState, window: PerformanceReport.Window, 
 }
 
 /** What Home and Slips need that is heavy to work out; worked out once, off the main thread, so scrolling never stalls. */
-internal class LiteInsights(val qualified: Map<String, Set<Int>>, val record: Pair<Int, Int>, val won: List<Slips.WonSlip>)
+class LiteInsights(val qualified: Map<String, Set<Int>>, val record: Pair<Int, Int>, val won: List<Slips.WonSlip>)
 
 private fun computeInsights(state: AppUiState): LiteInsights {
     val q = qualifiedSlips(state)
