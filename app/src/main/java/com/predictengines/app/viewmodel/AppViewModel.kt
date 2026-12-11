@@ -575,7 +575,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 tcl = TopPicksEngine.rank(gate(ListPicksStore.TEAMC65, ptc), limit = FIRST_HALF_LIMIT, modes = modes, keep = keepFor(ListPicksStore.TEAMC65))
                 ccl = TopPicksEngine.rank(gate(ListPicksStore.UNDER35, pcc), limit = FIRST_HALF_LIMIT, modes = modes, keep = keepFor(ListPicksStore.UNDER35))
                 capHeld = dropped.distinctBy { "${it.leagueId}|${it.date}|${it.home}|${it.away}|${it.pick.key}" }
-                trendAll = listOf("Top 20" to all, "Handicap" to hcp, "Over 1.5" to o15, "Loki" to lk, "Corners" to cr, ListPicksStore.H1U15 to u15, ListPicksStore.H1U25 to u25, ListPicksStore.H1O05 to po1, ListPicksStore.H2O05 to po2, ListPicksStore.TEAM13 to ptg, ListPicksStore.TEAMC65 to ptc, ListPicksStore.UNDER35 to pcc, null to tr)
+                trendAll = listOf("Top 20" to all, "Handicap" to hcp, "Over 1.5" to o15, "Loki" to lk, "Corners" to cr, ListPicksStore.H1U15 to u15, ListPicksStore.H1U25 to u25, ListPicksStore.H1O05 to po1, ListPicksStore.H2O05 to po2, ListPicksStore.TEAM13 to ptg, ListPicksStore.TEAMC65 to ptc, ListPicksStore.UNDER35 to pcc, null to tr).map { (n, l) -> n to gate(n ?: ListPicksStore.TOP, l) }
                 shown
             }
             val trends = withContext(Dispatchers.IO) {

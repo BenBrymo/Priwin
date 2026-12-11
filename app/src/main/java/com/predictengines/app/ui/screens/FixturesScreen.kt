@@ -150,6 +150,8 @@ fun FixturesScreen(
     val hiddenLists = remember(state.cpBans) { com.predictengines.app.data.CaptainPlanet.hiddenLists(state.cpBans) }
     val listOfSection = remember { mapOf(2 to "Top 20", 3 to "Handicap", 4 to "Over 1.5", 5 to "Loki", 6 to "Corners", 7 to "1H Under 1.5", 8 to "1H Under 2.5", 9 to "1H Over 0.5", 10 to "2H Over 0.5", 11 to "Team 1-3 goals", 12 to "Corners Over", 13 to "Under 3.5") }
     val shownSections = remember(hiddenLists) { (0..14).filter { listOfSection[it] !in hiddenLists } }
+    val crumbCtx = androidx.compose.ui.platform.LocalContext.current
+    androidx.compose.runtime.LaunchedEffect(section) { com.predictengines.app.CrashLog.crumb(crumbCtx, "Fixtures list ${listOfSection[section] ?: if (section == 14) "Trends" else section.toString()}") }
     androidx.compose.runtime.LaunchedEffect(shownSections) { if (section !in shownSections) section = 0 }
     val waitingResults = remember(state.fixtures, state.scores, state.postponed, now) { missingResults(state).size }
     // The "games need results" prompt asks for the Results sub-tab.
@@ -384,13 +386,21 @@ private fun TopPicksList(
     }
     val slipHistory = com.predictengines.app.ui.components.rememberAsync(state.listEntries, state.marks, source) { com.predictengines.app.data.Slips.history(state.listEntries, state.marks, source) }
     // each list's picks split by week once, not on every redraw
-    val sectionWeeks = remember(bySection) {
+    val sectionWeeksR = com.predictengines.app.ui.components.rememberAsync(bySection, cache = "weeks_sec_$prefix") {
         bySection?.mapValues { (_, l) -> l.groupBy { ReportBuilder.weekStartOf(it.date) } }
     }
-    val groups = remember(picks) {
+    val groupsR = com.predictengines.app.ui.components.rememberAsync(picks, cache = "weeks_$prefix") {
         picks.groupBy { ReportBuilder.weekStartOf(it.date) }
             .map { (week, picks) -> week to picks.mapIndexed { i, tp -> (i + 1) to tp } }
     }
+    if (groupsR == null) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            com.predictengines.app.ui.components.ThinkingLoader(step = "")
+        }
+        return
+    }
+    val groups = groupsR
+    val sectionWeeks = sectionWeeksR
     // Only the last 2 played weeks are listed with this week and the coming ones; older weeks wait behind a button.
     var showOlder by rememberSaveable(prefix) { mutableStateOf(false) }
     val thisWeekStart = remember { ReportBuilder.weekStartOf(LocalDate.now().toString()) }

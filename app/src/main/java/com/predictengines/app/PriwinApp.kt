@@ -10,22 +10,79 @@ import java.io.StringWriter
 object CrashLog {
     private fun file(ctx: Context) = File(ctx.applicationContext.filesDir, "last_crash.txt")
 
+    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences("crash", Context.MODE_PRIVATE)
+
+    /** Remembers where the user was (tab / list), so a crash report can say what screen it happened on. */
+    fun crumb(ctx: Context, where: String) {
+        try { prefs(ctx).edit().putString("where", where).putLong("at", System.currentTimeMillis()).apply() } catch (e: Throwable) { }
+    }
+
     fun install(app: Application) {
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             try {
-                val sw = StringWriter()
-                error.printStackTrace(PrintWriter(sw))
-                val rt = Runtime.getRuntime()
-                val text = "Priwin ${BuildConfig.VERSION_NAME} (${BuildConfig.APPLICATION_ID})\n" +
-                    "Time: ${java.util.Date()}\nThread: ${thread.name}\n" +
-                    "Android ${android.os.Build.VERSION.RELEASE}, ${android.os.Build.MODEL}\n" +
-                    "Memory: ${(rt.totalMemory() - rt.freeMemory()) / 1048576} MB used of ${rt.maxMemory() / 1048576} MB\n\n" + sw.toString()
-                file(app).writeText(text.take(20000))
+                // streamed straight to the file (no big strings), so it still works when the memory is full
+                java.io.FileWriter(file(app)).use { fw ->
+                    val rt = Runtime.getRuntime()
+                    fw.write("Priwin ${BuildConfig.VERSION_NAME} (${BuildConfig.APPLICATION_ID})\n")
+                    fw.write("Time: ${java.util.Date()}\nThread: ${thread.name}\n")
+                    fw.write("Screen: ${prefs(app).getString("where", "?")}\n")
+                    fw.write("Android ${android.os.Build.VERSION.RELEASE}, ${android.os.Build.MODEL}\n")
+                    fw.write("Memory: ${(rt.totalMemory() - rt.freeMemory()) / 1048576} MB used of ${rt.maxMemory() / 1048576} MB\n\n")
+                    fw.flush()
+                    val pw = PrintWriter(fw)
+                    error.printStackTrace(pw)
+                    pw.flush()
+                }
             } catch (e: Throwable) {
                 // nothing more can be done
             }
             previous?.uncaughtException(thread, error)
+        }
+    }
+
+    /**
+     * When the app was stopped without a crash message (Android killed it: out of memory, not responding, a native crash),
+     * Android's own record of why is turned into a message for the next start. Only reasons not seen before are reported.
+     */
+    fun checkLastExit(ctx: Context) {
+        if (android.os.Build.VERSION.SDK_INT < 30) return
+        try {
+            if (file(ctx).exists()) return // a normal crash message is already waiting
+            val am = ctx.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+            val last = am.getHistoricalProcessExitReasons(ctx.packageName, 0, 1).firstOrNull() ?: return
+            val seen = prefs(ctx).getLong("exitSeen", 0L)
+            if (last.timestamp <= seen) return
+            prefs(ctx).edit().putLong("exitSeen", last.timestamp).apply()
+            val r = last.reason
+            val interesting = r == android.app.ApplicationExitInfo.REASON_LOW_MEMORY || r == android.app.ApplicationExitInfo.REASON_ANR ||
+                r == android.app.ApplicationExitInfo.REASON_CRASH || r == android.app.ApplicationExitInfo.REASON_CRASH_NATIVE ||
+                r == android.app.ApplicationExitInfo.REASON_SIGNAL || r == android.app.ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE ||
+                r == android.app.ApplicationExitInfo.REASON_INITIALIZATION_FAILURE
+            // "other" and "dependency died" are only interesting while the app was on screen
+            if (!interesting && !(r == android.app.ApplicationExitInfo.REASON_OTHER && last.importance <= 200)) return
+            val name = when (r) {
+                android.app.ApplicationExitInfo.REASON_LOW_MEMORY -> "LOW MEMORY (Android closed the app to free memory)"
+                android.app.ApplicationExitInfo.REASON_ANR -> "NOT RESPONDING (the app froze)"
+                android.app.ApplicationExitInfo.REASON_CRASH -> "CRASH"
+                android.app.ApplicationExitInfo.REASON_CRASH_NATIVE -> "NATIVE CRASH"
+                android.app.ApplicationExitInfo.REASON_SIGNAL -> "KILLED BY SIGNAL"
+                android.app.ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE -> "TOO MUCH RESOURCE USE"
+                else -> "OTHER ($r)"
+            }
+            val sb = StringBuilder()
+            sb.append("Priwin ${BuildConfig.VERSION_NAME} \u00b7 Android's record of the last close\n")
+            sb.append("Reason: $name\nWhen: ${java.util.Date(last.timestamp)}\n")
+            sb.append("Details: ${last.description ?: "-"}\nStatus: ${last.status}\n")
+            sb.append("Memory when closed: ${last.pss / 1024} MB (pss), ${last.rss / 1024} MB (rss)\n")
+            sb.append("Screen: ${prefs(ctx).getString("where", "?")}\n")
+            sb.append("Android ${android.os.Build.VERSION.RELEASE}, ${android.os.Build.MODEL}\n")
+            if (r == android.app.ApplicationExitInfo.REASON_ANR) {
+                try { last.traceInputStream?.bufferedReader()?.use { sb.append("\n").append(it.readText().take(4000)) } } catch (e: Throwable) { }
+            }
+            file(ctx).writeText(sb.toString())
+        } catch (e: Throwable) {
+            // best effort only
         }
     }
 
@@ -38,5 +95,6 @@ class PriwinApp : Application() {
     override fun onCreate() {
         super.onCreate()
         CrashLog.install(this)
+        CrashLog.checkLastExit(this)
     }
 }

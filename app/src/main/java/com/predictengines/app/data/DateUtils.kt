@@ -16,9 +16,20 @@ object DateUtils {
         "dd.MM.yyyy", "d.M.yyyy", "dd.MM.yy"
     ).map { DateTimeFormatter.ofPattern(it, Locale.ROOT) }
 
+    // Every format that does not fit throws, which is slow; dates repeat a lot, so each text is parsed once.
+    private val memo = java.util.concurrent.ConcurrentHashMap<String, java.util.Optional<LocalDate>>()
+
     fun parse(raw: String): LocalDate? {
         val s = raw.trim().take(10)
         if (s.isEmpty()) return null
+        memo[s]?.let { return it.orElse(null) }
+        val r = parseSlow(s)
+        if (memo.size > 20000) memo.clear()
+        memo[s] = java.util.Optional.ofNullable(r)
+        return r
+    }
+
+    private fun parseSlow(s: String): LocalDate? {
         for (f in formatters) {
             try {
                 return LocalDate.parse(s, f)

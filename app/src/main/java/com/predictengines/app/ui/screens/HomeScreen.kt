@@ -42,12 +42,13 @@ fun HomeScreen(
     val visible = remember(state.leagues) { state.leagues.map { it.id }.toSet() }
 
     // the strongest Trend picks of the first week that still has games coming
-    val best = remember(state.trendPicks) {
+    val bestR = com.predictengines.app.ui.components.rememberAsync(state.trendPicks, cache = "homeBest") {
         val coming = state.trendPicks.filter { !DateUtils.isPlayed(it.date, it.time) }
         val week = coming.mapNotNull { ReportBuilder.weekStartOf(it.date) }.minOrNull()
         coming.filter { ReportBuilder.weekStartOf(it.date) == week }.sortedByDescending { it.pick.strength }.take(5)
     }
-    val slip = remember(state.trendByList) { Trends.slip(state.trendByList) }
+    val best = bestR ?: emptyList()
+    val slip = com.predictengines.app.ui.components.rememberAsync(state.trendByList, cache = "homeSlip") { Trends.slip(state.trendByList) }
 
     // each list's hit rate over the last 4 weeks, judged the way the Report does
     val lastFourR = com.predictengines.app.ui.components.rememberAsync(state.marks, visible, cache = "homeLast4") {
@@ -58,7 +59,7 @@ fun HomeScreen(
             .associate { it.source to it.total }
     }
     val lastFour = lastFourR ?: emptyMap()
-    val lokiComing = remember(state.lokiPicks) { state.lokiPicks.count { !DateUtils.isPlayed(it.date, it.time) } }
+    val lokiComing = com.predictengines.app.ui.components.rememberAsync(state.lokiPicks, cache = "homeLoki") { state.lokiPicks.count { !DateUtils.isPlayed(it.date, it.time) } } ?: 0
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),

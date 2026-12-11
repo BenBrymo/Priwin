@@ -98,6 +98,8 @@ fun AppRoot(vm: AppViewModel) {
     val navScope = rememberCoroutineScope()
     var tabIndex by rememberSaveable { mutableIntStateOf(0) }
     val tab = Tab.entries[tabIndex]
+    val crashCtx = androidx.compose.ui.platform.LocalContext.current
+    androidx.compose.runtime.LaunchedEffect(tab) { com.predictengines.app.CrashLog.crumb(crashCtx, "tab ${tab.name}") }
     // each tab keeps its scroll position and folded cards when you leave it and come back
     val tabHolder = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     // the Report's heavy parts are worked out in the background soon after the app opens (and again when results change), so opening it is instant
