@@ -416,19 +416,26 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     /** Re-scores every league's fixtures in the background and keeps the 20 strongest picks. */
     @Volatile private var strongMap: Map<String, Set<String>> = emptyMap()
 
-    /** Picks of a league that is at 80% or more in [list] stay in that list even past its limit. */
+    /** Picks of a qualifying league of [list] stay in that list even past its limit. */
     private fun keepFor(list: String): (TopPick) -> Boolean {
         val s = strongMap[list].orEmpty()
         return { it.leagueId in s }
     }
 
     /**
-     * A list shows only picks of its 80%+ leagues. While no league of that list is at 80% yet, it keeps all its normal picks.
+     * A list shows only picks of its best leagues (80%+, at most 4 lost, the 90%+ ones alone when there are any), and the best
+     * league's picks come first: each pick's strength gets a bonus that is larger for a better league, so every list, slip and
+     * report that sorts by strength follows that order. While no league of the list qualifies yet, it keeps all its normal picks.
      */
     private fun gate(list: String, picks: List<TopPick>): List<TopPick> {
         val s = strongMap[list].orEmpty()
         // the Best mix is built from trend spots, not leagues, so it is left as it is
-        return if (s.isEmpty() || list == ListPicksStore.TRENDS) picks else picks.filter { it.leagueId in s }
+        if (s.isEmpty() || list == ListPicksStore.TRENDS) return picks
+        val place = s.withIndex().associate { (i, id) -> id to i }
+        return picks.filter { it.leagueId in place }.map {
+            val bonus = (s.size - place.getValue(it.leagueId)) * 1000.0
+            it.copy(pick = it.pick.copy(strength = it.pick.strength + bonus))
+        }
     }
 
     private fun refreshTopPicks() {

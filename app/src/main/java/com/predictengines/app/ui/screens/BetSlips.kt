@@ -145,7 +145,7 @@ private fun BetSlipCard(slip: Slips.Slip, source: String, state: AppUiState, onO
                     Text("${tp.homeDisplay} v ${tp.awayDisplay}", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
                     Text(tp.pick.label.substringBefore(" · "), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = WinGreen)
                     Text(tp.leagueName + " · " + DateUtils.kickoffLabelWithYear(tp.date, tp.time), style = MaterialTheme.typography.labelSmall, color = TextMuted)
-                    if (!com.predictengines.app.BuildConfig.LITE && tp.leagueId in strongHere) Text("80%+ league", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = WinGreen)
+                    if (!com.predictengines.app.BuildConfig.LITE && tp.leagueId in strongHere) Text("Top league", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = WinGreen)
                 }
                 when {
                     c == true -> Text("✓", style = MaterialTheme.typography.titleLarge, color = WinGreen)

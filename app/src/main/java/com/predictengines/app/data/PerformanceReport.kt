@@ -149,18 +149,28 @@ object PerformanceReport {
     /** A league counts as strong in a list at this plain hit rate (all-time, as the Report's league rows show it). */
     const val STRONG_LEAGUE_RATE = 80.0
 
+    /** A league also needs no more than this many lost picks in the list (all-time). */
+    const val MAX_LOST_IN_LEAGUE = 4
+
+    /** When a list has leagues at this rate or more, only those leagues are used and the 80-89% ones are ignored. */
+    const val TOP_LEAGUE_RATE = 90.0
+
     /**
-     * For each list, the leagues whose settled picks in that list hit [STRONG_LEAGUE_RATE] or more over all time, ignoring
-     * leagues with too few picks (the Report's "Not enough picks"). Hidden (Captain-dropped) picks are not counted, as in the Report.
+     * For each list, the leagues it is built from, best first:
+     *  1. at least [MIN_LEAGUE] settled picks, a hit rate of [STRONG_LEAGUE_RATE] or more, and at most [MAX_LOST_IN_LEAGUE] lost (all-time);
+     *  2. if any of those are at [TOP_LEAGUE_RATE] or more, only those stay (the 80-89% ones are ignored);
+     *  3. ordered by hit rate, highest first (fewer lost, then more picks, break ties).
+     * The set keeps that order. Hidden (Captain-dropped) picks are not counted, as in the Report.
      */
     fun strongLeagues(records: Collection<PredictionRecord>, visible: Set<String>): Map<String, Set<String>> {
         val out = HashMap<String, Set<String>>()
         records.filter { it.leagueId in visible && !it.source.endsWith(HIDDEN_SUFFIX) && it.source in LISTS }.groupBy { it.source }.forEach { (src, rs) ->
-            val strong = rs.groupBy { it.leagueId }.filter { (_, x) ->
-                val t = tally(x)
-                t.total >= MIN_LEAGUE && t.rate >= STRONG_LEAGUE_RATE
-            }.keys
-            if (strong.isNotEmpty()) out[src] = strong
+            val ok = rs.groupBy { it.leagueId }.map { (id, x) -> id to tally(x) }
+                .filter { (_, t) -> t.total >= MIN_LEAGUE && t.rate >= STRONG_LEAGUE_RATE && t.wrong <= MAX_LOST_IN_LEAGUE }
+            val top = ok.filter { (_, t) -> t.rate >= TOP_LEAGUE_RATE }
+            val chosen = (if (top.isNotEmpty()) top else ok)
+                .sortedWith(compareByDescending<Pair<String, Tally>> { it.second.rate }.thenBy { it.second.wrong }.thenByDescending { it.second.total })
+            if (chosen.isNotEmpty()) out[src] = LinkedHashSet(chosen.map { it.first })
         }
         return out
     }
