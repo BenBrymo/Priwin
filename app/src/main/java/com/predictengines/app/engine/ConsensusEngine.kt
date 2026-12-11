@@ -157,6 +157,18 @@ object ConsensusEngine {
         return out
     }
 
+    /** Minimum chance (%) a model must give "Under 3.5 goals" to back it on the Under 3.5 list. */
+    const val UNDER35_MIN = 75.0
+
+    /** Poisson and/or Stats backing "Under 3.5 goals" at [UNDER35_MIN] or more. */
+    fun under35Backers(home: String, away: String, poisson: PoissonResult?, stats: StatsResult?): List<ConsensusVote> {
+        val out = ArrayList<ConsensusVote>()
+        poisson?.let { 100 - it.over35Percent }?.takeIf { it >= UNDER35_MIN }?.let { out.add(ConsensusVote("Poisson", it)) }
+        stats?.takeIf { it.hasPrediction }?.let { statsOpinions(home, away, it)["U3.5"] }
+            ?.takeIf { it.confidence >= UNDER35_MIN }?.let { out.add(ConsensusVote("Stats", it.confidence)) }
+        return out
+    }
+
     /**
      * The best corner line for the Corners list: every corner selection Poisson (58%+) and/or Stats backs, the one with
      * the most backers first, then the highest average confidence. Lines of one market and direction (Under 9.5 / 10.5)

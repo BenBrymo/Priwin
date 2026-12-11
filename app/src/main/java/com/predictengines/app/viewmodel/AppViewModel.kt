@@ -158,6 +158,10 @@ data class AppUiState(
     val canUndoBets: Boolean = false,
     /** Per list: the leagues at 80% or more in that list (Report, all time, enough picks). Their picks are always included. */
     val strongLeagues: Map<String, Set<String>> = emptyMap(),
+    /** "Settle all leagues now" (Data tab): true while it runs, the line showing where it is, and the summary when it ends. */
+    val settleAllBusy: Boolean = false,
+    val settleAllNote: String = "",
+    val settleAllSummary: List<String> = emptyList(),
     /** Priwin Picks: a data pack check is running, and when the installed pack was made (0 = built-in data only). */
     val packChecking: Boolean = false,
     val packAt: Long = 0L,
@@ -322,7 +326,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     topPicks = saved.top, handicapPicks = saved.handicap, cornerPicks = saved.corners, trendPicks = saved.trend, listRates = saved.rates,
                     over15Picks = mo["o15"].orEmpty(), lokiPicks = mo["loki"].orEmpty(), h1u15Picks = mo["h15"].orEmpty(), h1u25Picks = mo["h25"].orEmpty(),
                     h1o05Picks = mo["o1"].orEmpty(), h2o05Picks = mo["o2"].orEmpty(), teamGoalPicks = mo["tg"].orEmpty(),
-                    teamCornerPicks = mo["tc"].orEmpty(), totalCornerPicks = mo["cc"].orEmpty(),
+                    teamCornerPicks = mo["tc"].orEmpty(), totalCornerPicks = mo["u35"].orEmpty(),
                     topPicksLoading = false
                 )
             }
@@ -454,7 +458,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 val o2 = composeFirstHalf(ListPicksStore.H2O05, o2Cache)
                 val tg = composeFirstHalf(ListPicksStore.TEAM13, tgCache)
                 val tc = composeFirstHalf(ListPicksStore.TEAMC65, tcCache)
-                val cc = composeFirstHalf(ListPicksStore.TOTC115, ccCache)
+                val cc = composeFirstHalf(ListPicksStore.UNDER35, ccCache)
                 val trends = buildTrends(trendCands)
                 val cfg = repo.loadTrendConfig()
                 val bans = repo.captainBans()
@@ -546,7 +550,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         po2 += keep(TopPicksEngine.firstHalfCandidates(league, live, FirstHalfEngine.KEY_2H_O05))
                         ptg += keep(TopPicksEngine.teamGoalsCandidates(league, live))
                         ptc += keep(TopPicksEngine.cornerLineCandidates(league, live, team = true))
-                        pcc += keep(TopPicksEngine.cornerLineCandidates(league, live, team = false))
+                        pcc += keep(TopPicksEngine.under35Candidates(league, live))
                         tr += TopPicksEngine.trendCandidates(league, live).filter { !com.predictengines.app.data.CaptainPlanet.isBanned(it.pick.key, it.pick.group, banned, it.leagueId) }
                     } catch (e: Exception) {
                         // one unreadable league must not hide the others
@@ -568,9 +572,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 o2 = TopPicksEngine.rank(gate(ListPicksStore.H2O05, po2), limit = FIRST_HALF_LIMIT, modes = modes, keep = keepFor(ListPicksStore.H2O05))
                 tgl = TopPicksEngine.rank(gate(ListPicksStore.TEAM13, ptg), limit = FIRST_HALF_LIMIT, modes = modes, keep = keepFor(ListPicksStore.TEAM13))
                 tcl = TopPicksEngine.rank(gate(ListPicksStore.TEAMC65, ptc), limit = FIRST_HALF_LIMIT, modes = modes, keep = keepFor(ListPicksStore.TEAMC65))
-                ccl = TopPicksEngine.rank(gate(ListPicksStore.TOTC115, pcc), limit = FIRST_HALF_LIMIT, modes = modes, keep = keepFor(ListPicksStore.TOTC115))
+                ccl = TopPicksEngine.rank(gate(ListPicksStore.UNDER35, pcc), limit = FIRST_HALF_LIMIT, modes = modes, keep = keepFor(ListPicksStore.UNDER35))
                 capHeld = dropped.distinctBy { "${it.leagueId}|${it.date}|${it.home}|${it.away}|${it.pick.key}" }
-                trendAll = listOf("Top 20" to all, "Handicap" to hcp, "Over 1.5" to o15, "Loki" to lk, "Corners" to cr, ListPicksStore.H1U15 to u15, ListPicksStore.H1U25 to u25, ListPicksStore.H1O05 to po1, ListPicksStore.H2O05 to po2, ListPicksStore.TEAM13 to ptg, ListPicksStore.TEAMC65 to ptc, ListPicksStore.TOTC115 to pcc, null to tr)
+                trendAll = listOf("Top 20" to all, "Handicap" to hcp, "Over 1.5" to o15, "Loki" to lk, "Corners" to cr, ListPicksStore.H1U15 to u15, ListPicksStore.H1U25 to u25, ListPicksStore.H1O05 to po1, ListPicksStore.H2O05 to po2, ListPicksStore.TEAM13 to ptg, ListPicksStore.TEAMC65 to ptc, ListPicksStore.UNDER35 to pcc, null to tr)
                 shown
             }
             val trends = withContext(Dispatchers.IO) {
@@ -591,7 +595,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             val o2Shown = withContext(Dispatchers.IO) { composeFirstHalf(ListPicksStore.H2O05, o2) }
             val tgShown = withContext(Dispatchers.IO) { composeFirstHalf(ListPicksStore.TEAM13, tgl) }
             val tcShown = withContext(Dispatchers.IO) { composeFirstHalf(ListPicksStore.TEAMC65, tcl) }
-            val ccShown = withContext(Dispatchers.IO) { composeFirstHalf(ListPicksStore.TOTC115, ccl) }
+            val ccShown = withContext(Dispatchers.IO) { composeFirstHalf(ListPicksStore.UNDER35, ccl) }
             _state.update {
                 it.copy(
                     strongLeagues = strongMap,
@@ -604,7 +608,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             withContext(Dispatchers.IO) {
                 snapshot.save(
                     lists.first, lists.second, cornersShown, trends.shown, trends.rates,
-                    mapOf("o15" to lists.third, "loki" to lokiShown, "h15" to h15Shown, "h25" to h25Shown, "o1" to o1Shown, "o2" to o2Shown, "tg" to tgShown, "tc" to tcShown, "cc" to ccShown)
+                    mapOf("o15" to lists.third, "loki" to lokiShown, "h15" to h15Shown, "h25" to h25Shown, "o1" to o1Shown, "o2" to o2Shown, "tg" to tgShown, "tc" to tcShown, "u35" to ccShown)
                 )
             }
             withContext(Dispatchers.Default) { checkCaptain() }
@@ -811,7 +815,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         listPicks.add(
             entries(ListPicksStore.TOP, top) + entries(ListPicksStore.HANDICAP, hcp) + entries(ListPicksStore.OVER15, o15) +
                 entries(ListPicksStore.TOP + hide, held.first) + entries(ListPicksStore.HANDICAP + hide, held.second) +
-                entries(ListPicksStore.OVER15 + hide, held.third) + entries(ListPicksStore.LOKI, loki) + entries(ListPicksStore.CORNERS, corners) + entries(ListPicksStore.H1U15, h15) + entries(ListPicksStore.H1U25, h25) + entries(ListPicksStore.H1O05, o1) + entries(ListPicksStore.H2O05, o2) + entries(ListPicksStore.TEAM13, tg) + entries(ListPicksStore.TEAMC65, tc) + entries(ListPicksStore.TOTC115, cc) + entries(ListPicksStore.TRENDS, trends) +
+                entries(ListPicksStore.OVER15 + hide, held.third) + entries(ListPicksStore.LOKI, loki) + entries(ListPicksStore.CORNERS, corners) + entries(ListPicksStore.H1U15, h15) + entries(ListPicksStore.H1U25, h25) + entries(ListPicksStore.H1O05, o1) + entries(ListPicksStore.H2O05, o2) + entries(ListPicksStore.TEAM13, tg) + entries(ListPicksStore.TEAMC65, tc) + entries(ListPicksStore.UNDER35, cc) + entries(ListPicksStore.TRENDS, trends) +
                 entries(com.predictengines.app.data.CaptainPlanet.HIDDEN_SOURCE, captain)
         )
         _state.update { it.copy(listEntries = listPicks.load().values.toList(), cpBans = repo.captainBans(), cpConfig = repo.loadCaptainConfig()) }
@@ -876,7 +880,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     h1?.o05h2?.takeIf { it >= FirstHalfEngine.BAR_2H_O05 },
                     tg?.first, tg?.second,
                     ConsensusEngine.cornerOver(home, away, poisson, stats),
-                    null
+                    null,
+                    ConsensusEngine.under35Backers(home, away, poisson, stats)
                 )
             } else null
             FixtureItem(index, f, home, away, summary)
@@ -1839,6 +1844,58 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 }
             } finally {
                 settling.set(false)
+            }
+        }
+    }
+
+    /**
+     * Settles the played games of EVERY league from its matches file (what opening each league does), one after another,
+     * then says how many were settled and which played games still wait, and why.
+     */
+    fun settleAllLeagues() {
+        if (_state.value.settleAllBusy) return
+        val original = _state.value.selected
+        val leagues = _state.value.leagues
+        _state.update { it.copy(settleAllBusy = true, settleAllNote = "Starting…", settleAllSummary = emptyList()) }
+        viewModelScope.launch {
+            var total = 0
+            val lines = ArrayList<String>()
+            var noScore = 0; var noName = 0; var tooOld = 0
+            val since = _state.value.autoSettleFrom.ifBlank { repo.autoSettleFrom() }
+            try {
+                for ((i, league) in leagues.withIndex()) {
+                    _state.update { it.copy(settleAllNote = "${league.name} · settling… (${i + 1} of ${leagues.size})", selected = league, openFixtureId = null, fixtureAnalysis = null, manualAnalysis = null, manualError = null) }
+                    lastSettledCount = 0
+                    load(league, resetTeams = false, fresh = true, awaitSettle = true).join()
+                    val did = lastSettledCount
+                    total += did
+                    val st = _state.value
+                    if (st.selected?.id != league.id) continue
+                    val settled = withContext(Dispatchers.IO) { extrasStore.loadSettled() }
+                    val now = java.time.LocalDateTime.now()
+                    var a = 0; var b = 0; var c = 0
+                    for (fx in st.fixtures) {
+                        if (fx.fixture.date.isBlank() || !DateUtils.isPlayed(fx.fixture.date, fx.fixture.time, now)) continue
+                        if (fx.fixture.date < since) { c++; continue }
+                        val h = fx.home; val aw = fx.away
+                        if (h == null || aw == null) { b++; continue }
+                        val m = st.scores[scoreKey(fx.fixture.date, h, aw)]
+                        if (m == null) { a++; continue }
+                        val key = fixtureKey(league.id, fx.fixture.date, h, aw)
+                        val sig = settleSignature(m.homeGoals, m.awayGoals, effectiveExtras(st.extras[key], m))
+                        if (settled[key] != sig) a++ // has a score but did not settle: counted as waiting
+                    }
+                    noScore += a; noName += b; tooOld += c
+                    if (did > 0 || a > 0 || b > 0) lines += "${league.name}: $did settled" + (if (a + b > 0) " · ${a + b} waiting" else "")
+                }
+            } finally {
+                original?.let { o -> _state.update { it.copy(selected = o) }; load(o, resetTeams = false) }
+                val head = "$total played ${if (total == 1) "game" else "games"} settled in ${leagues.size} leagues"
+                val wait = ArrayList<String>()
+                if (noScore > 0) wait += "$noScore waiting for a score (not in the matches file yet)"
+                if (noName > 0) wait += "$noName with a team name that doesn't match the matches file (link the names in Data)"
+                if (tooOld > 0) wait += "$tooOld before the counting date $since (left alone on purpose)"
+                _state.update { it.copy(settleAllBusy = false, settleAllNote = "", settleAllSummary = listOf(head) + wait + lines) }
             }
         }
     }

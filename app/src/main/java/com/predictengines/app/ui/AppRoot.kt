@@ -430,7 +430,8 @@ fun AppRoot(vm: AppViewModel) {
                         onExportMatches = vm::exportMatches,
                         onBackup = vm::backupTo,
                         onRestore = vm::restoreFrom,
-                        onSetAutoSettleFrom = vm::setAutoSettleFrom
+                        onSetAutoSettleFrom = vm::setAutoSettleFrom,
+                        onSettleAll = vm::settleAllLeagues
                     )
                 }
                 }

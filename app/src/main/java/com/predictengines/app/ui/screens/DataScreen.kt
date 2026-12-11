@@ -38,6 +38,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.Button
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -102,7 +103,8 @@ fun DataScreen(
     onExportMatches: (Uri) -> Unit,
     onBackup: (Uri) -> Unit,
     onRestore: (Uri) -> Unit,
-    onSetAutoSettleFrom: (String) -> Unit
+    onSetAutoSettleFrom: (String) -> Unit,
+    onSettleAll: () -> Unit = {}
 ) {
     val league = state.selected
     val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri: Uri? ->
@@ -300,6 +302,16 @@ fun DataScreen(
                 style = MaterialTheme.typography.bodyMedium, color = TextSecondary
             )
             TextButton(onClick = { editingSettleDate = true }) { Text("Change start date", color = IndigoPrimary) }
+            Button(onClick = onSettleAll, enabled = !state.settleAllBusy, modifier = Modifier.fillMaxWidth()) {
+                Text(if (state.settleAllBusy) "Settling…" else "Settle all leagues now")
+            }
+            if (state.settleAllNote.isNotBlank()) Text(state.settleAllNote, style = MaterialTheme.typography.bodyMedium, color = TextSecondary, modifier = Modifier.padding(top = 6.dp))
+            state.settleAllSummary.forEachIndexed { i, line ->
+                Text(
+                    if (i == 0) line else "• $line", style = if (i == 0) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium,
+                    color = if (i == 0) TextPrimary else TextSecondary, modifier = Modifier.padding(top = 4.dp)
+                )
+            }
         }
 
         AppCard(

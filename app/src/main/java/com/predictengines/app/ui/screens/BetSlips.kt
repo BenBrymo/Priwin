@@ -146,6 +146,7 @@ private fun BetSlipCard(slip: Slips.Slip, source: String, state: AppUiState, onO
                     Text(tp.pick.label.substringBefore(" · "), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = WinGreen)
                     Text(tp.leagueName + " · " + DateUtils.kickoffLabelWithYear(tp.date, tp.time), style = MaterialTheme.typography.labelSmall, color = TextMuted)
                     if (!com.predictengines.app.BuildConfig.LITE && tp.leagueId in strongHere) Text("Top league", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = WinGreen)
+                    else if (!com.predictengines.app.BuildConfig.LITE && listName in com.predictengines.app.data.ListPicksStore.GROUPS) Text("Not proven yet · league doesn't meet the rule", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = DrawAmber)
                 }
                 when {
                     c == true -> Text("✓", style = MaterialTheme.typography.titleLarge, color = WinGreen)

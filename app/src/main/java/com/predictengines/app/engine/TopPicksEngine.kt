@@ -100,6 +100,18 @@ object TopPicksEngine {
             )
         }
 
+    /** "Under 3.5 goals" where Poisson and/or Stats give it 75%+. Two backers rank above one; then average confidence. */
+    fun under35Candidates(league: League, items: List<FixtureItem>, now: LocalDateTime = LocalDateTime.now()): List<TopPick> =
+        upcoming(league, items, now) { fx ->
+            val votes = fx.summary?.under35?.takeIf { it.isNotEmpty() } ?: return@upcoming null
+            val avg = votes.map { it.confidence }.average()
+            ConsensusPick(
+                key = "U3.5", label = "Under 3.5 goals", group = "Over/Under",
+                backers = votes, against = emptyList(), abstain = emptyList(), modelCount = 3,
+                strength = avg + 100.0 * (votes.size - 1)
+            )
+        }
+
     /**
      * Everything a game could be picked for, for the Trends list: its consensus picks, Over 1.5 where backed, and its best
      * corner line. The Trends list keeps the ones that fall in a league-and-market spot the data backs.
@@ -117,6 +129,7 @@ object TopPicksEngine {
             }
         }
         over15Candidates(league, items, now).forEach { add(it) }
+        under35Candidates(league, items, now).forEach { add(it) }
         cornerCandidates(league, items, now).forEach { add(it) }
         return out
     }

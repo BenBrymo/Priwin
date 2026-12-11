@@ -161,7 +161,9 @@ data class FixtureSummary(
     val tgPct: Double? = null,
     /** The lifted corner lists: a team's corners under 6.5 (the likelier side) and total corners under 11.5. */
     val cornerTeam: CornerListPick? = null,
-    val cornerTotal: CornerListPick? = null
+    val cornerTotal: CornerListPick? = null,
+    /** Poisson and/or Stats backing "Under 3.5 goals" at 75%+. Empty when neither does. */
+    val under35: List<ConsensusVote> = emptyList()
 )
 
 /** One corner selection on the Corners list: [key] is e.g. "C_U10.5" or "TC_H_O5.5", [votes] who backs it. */

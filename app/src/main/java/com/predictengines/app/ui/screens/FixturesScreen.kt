@@ -148,8 +148,8 @@ fun FixturesScreen(
     val tabToday = tabTodayR ?: List(14) { false }
     // lists Captain Planet hid (you approved) lose their tab; their picks are still tracked
     val hiddenLists = remember(state.cpBans) { com.predictengines.app.data.CaptainPlanet.hiddenLists(state.cpBans) }
-    val listOfSection = remember { mapOf(2 to "Top 20", 3 to "Handicap", 4 to "Over 1.5", 5 to "Loki", 6 to "Corners", 7 to "1H Under 1.5", 8 to "1H Under 2.5", 9 to "1H Over 0.5", 10 to "2H Over 0.5", 11 to "Team 1-3 goals", 12 to "Corners Over") }
-    val shownSections = remember(hiddenLists) { (0..14).filter { it != 13 && listOfSection[it] !in hiddenLists } }
+    val listOfSection = remember { mapOf(2 to "Top 20", 3 to "Handicap", 4 to "Over 1.5", 5 to "Loki", 6 to "Corners", 7 to "1H Under 1.5", 8 to "1H Under 2.5", 9 to "1H Over 0.5", 10 to "2H Over 0.5", 11 to "Team 1-3 goals", 12 to "Corners Over", 13 to "Under 3.5") }
+    val shownSections = remember(hiddenLists) { (0..14).filter { listOfSection[it] !in hiddenLists } }
     androidx.compose.runtime.LaunchedEffect(shownSections) { if (section !in shownSections) section = 0 }
     val waitingResults = remember(state.fixtures, state.scores, state.postponed, now) { missingResults(state).size }
     // The "games need results" prompt asks for the Results sub-tab.
@@ -209,6 +209,9 @@ fun FixturesScreen(
             })
             if ("Corners Over" !in hiddenLists) Tab(selected = section == 12, onClick = { section = 12 }, text = {
                 TabLabel("Corners Over", tabToday[11])
+            })
+            if ("Under 3.5" !in hiddenLists) Tab(selected = section == 13, onClick = { section = 13 }, text = {
+                TabLabel("Under 3.5", tabToday[12])
             })
             Tab(selected = section == 14, onClick = { section = 14 }, text = {
                 TabLabel("Trends", tabToday[13])
@@ -291,6 +294,12 @@ fun FixturesScreen(
                 title = "Corners Over, each week",
                 subtitle = "each game's best OVER corner line (the game's total or one team's own, any line) where Poisson and/or Stats back it · both models backing it first, then the higher percentage · tap a card to open the analysis",
                 emptyText = "No upcoming games have an over-corners pick yet (needs corner counts in the matches file)."
+            )
+            else if (section == 13) TopPicksList(
+                state, onOpenTopPick, onDecide = onDecide, onBestOnly = onBestOnly, allPicks = state.totalCornerPicks, prefix = "u35", source = "Under 3.5", showBest = false,
+                title = "Under 3.5 goals, each week",
+                subtitle = "every game where Poisson and/or Stats give Under 3.5 goals 75%+ · both models backing it first, then the higher percentage · tap a card to open the analysis",
+                emptyText = "No upcoming games have an Under 3.5 pick at 75%+ yet."
             )
             else if (section == 14) TopPicksList(
                 state, onOpenTopPick, onDecide = onDecide, onBestOnly = onBestOnly, allPicks = state.trendPicks, prefix = "tr", source = "Trends", showBest = false,
