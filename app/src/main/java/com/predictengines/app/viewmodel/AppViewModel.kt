@@ -161,6 +161,7 @@ data class AppUiState(
     /** "Settle all leagues now" (Data tab): true while it runs, the line showing where it is, and the summary when it ends. */
     val settleAllBusy: Boolean = false,
     val settleAllNote: String = "",
+    val settleProgress: Float = 0f,
     val settleAllSummary: List<String> = emptyList(),
     /** Priwin Picks: a data pack check is running, and when the installed pack was made (0 = built-in data only). */
     val packChecking: Boolean = false,
@@ -1852,11 +1853,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
      * Settles the played games of EVERY league from its matches file (what opening each league does), one after another,
      * then says how many were settled and which played games still wait, and why.
      */
-    fun settleAllLeagues() {
+    fun settleAllLeagues(onlyId: String? = null) {
         if (_state.value.settleAllBusy) return
         val original = _state.value.selected
-        val leagues = _state.value.leagues
-        _state.update { it.copy(settleAllBusy = true, settleAllNote = "Starting…", settleAllSummary = emptyList()) }
+        val leagues = _state.value.leagues.filter { onlyId == null || it.id == onlyId }
+        if (leagues.isEmpty()) return
+        _state.update { it.copy(settleAllBusy = true, settleProgress = 0f, settleAllNote = "Starting…", settleAllSummary = emptyList()) }
         viewModelScope.launch {
             var total = 0
             val lines = ArrayList<String>()
@@ -1864,7 +1866,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             val since = _state.value.autoSettleFrom.ifBlank { repo.autoSettleFrom() }
             try {
                 for ((i, league) in leagues.withIndex()) {
-                    _state.update { it.copy(settleAllNote = "${league.name} · settling… (${i + 1} of ${leagues.size})", selected = league, openFixtureId = null, fixtureAnalysis = null, manualAnalysis = null, manualError = null) }
+                    _state.update { it.copy(settleProgress = if (leagues.size == 1) -1f else i.toFloat() / leagues.size, settleAllNote = "${league.name} · settling… (${i + 1} of ${leagues.size})", selected = league, openFixtureId = null, fixtureAnalysis = null, manualAnalysis = null, manualError = null) }
                     lastSettledCount = 0
                     load(league, resetTeams = false, fresh = true, awaitSettle = true).join()
                     val did = lastSettledCount
@@ -1890,12 +1892,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 }
             } finally {
                 original?.let { o -> _state.update { it.copy(selected = o) }; load(o, resetTeams = false) }
-                val head = "$total played ${if (total == 1) "game" else "games"} settled in ${leagues.size} leagues"
+                val head = "$total played ${if (total == 1) "game" else "games"} settled in " + (if (leagues.size == 1) leagues[0].name else "${leagues.size} leagues")
                 val wait = ArrayList<String>()
                 if (noScore > 0) wait += "$noScore waiting for a score (not in the matches file yet)"
                 if (noName > 0) wait += "$noName with a team name that doesn't match the matches file (link the names in Data)"
                 if (tooOld > 0) wait += "$tooOld before the counting date $since (left alone on purpose)"
-                _state.update { it.copy(settleAllBusy = false, settleAllNote = "", settleAllSummary = listOf(head) + wait + lines) }
+                _state.update { it.copy(settleAllBusy = false, settleProgress = 1f, settleAllNote = "", settleAllSummary = listOf(head) + wait + lines) }
             }
         }
     }

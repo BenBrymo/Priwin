@@ -104,7 +104,7 @@ fun DataScreen(
     onBackup: (Uri) -> Unit,
     onRestore: (Uri) -> Unit,
     onSetAutoSettleFrom: (String) -> Unit,
-    onSettleAll: () -> Unit = {}
+    onSettleAll: (String?) -> Unit = {}
 ) {
     val league = state.selected
     val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri: Uri? ->
@@ -302,10 +302,30 @@ fun DataScreen(
                 style = MaterialTheme.typography.bodyMedium, color = TextSecondary
             )
             TextButton(onClick = { editingSettleDate = true }) { Text("Change start date", color = IndigoPrimary) }
-            Button(onClick = onSettleAll, enabled = !state.settleAllBusy, modifier = Modifier.fillMaxWidth()) {
+            Button(onClick = { onSettleAll(null) }, enabled = !state.settleAllBusy, modifier = Modifier.fillMaxWidth()) {
                 Text(if (state.settleAllBusy) "Settling…" else "Settle all leagues now")
             }
-            if (state.settleAllNote.isNotBlank()) Text(state.settleAllNote, style = MaterialTheme.typography.bodyMedium, color = TextSecondary, modifier = Modifier.padding(top = 6.dp))
+            var pickedId by remember { mutableStateOf(state.selected?.id ?: state.leagues.firstOrNull()?.id) }
+            var menuOpen by remember { mutableStateOf(false) }
+            val pickedLeague = state.leagues.firstOrNull { it.id == pickedId }
+            androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                androidx.compose.foundation.layout.Box(Modifier.weight(1f)) {
+                    androidx.compose.material3.OutlinedButton(onClick = { menuOpen = true }, enabled = !state.settleAllBusy, modifier = Modifier.fillMaxWidth()) {
+                        Text(pickedLeague?.name ?: "Pick a league", maxLines = 1)
+                    }
+                    androidx.compose.material3.DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        state.leagues.forEach { l ->
+                            androidx.compose.material3.DropdownMenuItem(text = { Text(l.name) }, onClick = { pickedId = l.id; menuOpen = false })
+                        }
+                    }
+                }
+                Button(onClick = { pickedId?.let { onSettleAll(it) } }, enabled = !state.settleAllBusy && pickedId != null) { Text("Settle this league") }
+            }
+            if (state.settleAllBusy) {
+                if (state.settleProgress < 0f) androidx.compose.material3.LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(top = 10.dp), color = IndigoPrimary)
+                else androidx.compose.material3.LinearProgressIndicator(progress = { state.settleProgress }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp), color = IndigoPrimary)
+                Text((if (state.settleProgress < 0f) "" else "${(state.settleProgress * 100).toInt()}% · ") + state.settleAllNote, style = MaterialTheme.typography.bodyMedium, color = TextSecondary, modifier = Modifier.padding(top = 4.dp))
+            }
             state.settleAllSummary.forEachIndexed { i, line ->
                 Text(
                     if (i == 0) line else "• $line", style = if (i == 0) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium,
