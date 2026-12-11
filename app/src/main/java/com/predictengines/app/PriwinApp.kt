@@ -57,7 +57,7 @@ object CrashLog {
             val r = last.reason
             val interesting = r == android.app.ApplicationExitInfo.REASON_LOW_MEMORY || r == android.app.ApplicationExitInfo.REASON_ANR ||
                 r == android.app.ApplicationExitInfo.REASON_CRASH || r == android.app.ApplicationExitInfo.REASON_CRASH_NATIVE ||
-                r == android.app.ApplicationExitInfo.REASON_SIGNAL || r == android.app.ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE ||
+                r == android.app.ApplicationExitInfo.REASON_SIGNALED || r == android.app.ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE ||
                 r == android.app.ApplicationExitInfo.REASON_INITIALIZATION_FAILURE
             // "other" and "dependency died" are only interesting while the app was on screen
             if (!interesting && !(r == android.app.ApplicationExitInfo.REASON_OTHER && last.importance <= 200)) return
@@ -66,7 +66,7 @@ object CrashLog {
                 android.app.ApplicationExitInfo.REASON_ANR -> "NOT RESPONDING (the app froze)"
                 android.app.ApplicationExitInfo.REASON_CRASH -> "CRASH"
                 android.app.ApplicationExitInfo.REASON_CRASH_NATIVE -> "NATIVE CRASH"
-                android.app.ApplicationExitInfo.REASON_SIGNAL -> "KILLED BY SIGNAL"
+                android.app.ApplicationExitInfo.REASON_SIGNALED -> "KILLED BY SIGNAL"
                 android.app.ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE -> "TOO MUCH RESOURCE USE"
                 else -> "OTHER ($r)"
             }
