@@ -76,8 +76,8 @@ internal fun KornerOptions(tp: TopPick) {
     fun pct(o: KornersEngine.Option) = "${Math.round(o.rate)}%"
     @Composable fun optionRow(o: KornersEngine.Option, first: KornersEngine.Option?, isFirst: Boolean) {
         Column(Modifier.padding(top = 6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
+            Column {
+                Column {
                     Text(o.label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = if (isFirst) WinGreen else TextPrimary)
                     o.trends.forEach {
                         Text("${it.note} (${it.k}/${it.n})", style = MaterialTheme.typography.labelSmall, color = DrawAmber)

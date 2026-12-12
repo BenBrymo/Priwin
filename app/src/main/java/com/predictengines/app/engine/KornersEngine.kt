@@ -110,9 +110,15 @@ object KornersEngine {
                 if (hi <= lo || hi - lo > 2.0) continue
                 val width = (hi - lo).toInt()
                 val first = (lo + 0.5).toInt()
-                val window = if (width == 1) "exactly $first" else "only $first or ${first + 1}"
-                val other = groups.getValue(o.key).first()
-                conflict = "risky: ${other.label} (${rec(groups.getValue(o.key))}) leaves $window corners"
+                val window = if (width == 1) "exactly $first" else "$first or ${first + 1}"
+                val others = groups.getValue(o.key)
+                val other = others.first()
+                // the opposite trend sets a floor (it went over a line) or a ceiling (it went under a line) for the usual corners
+                val subject = other.label.substringBefore(if (o.over) " over" else " under")
+                val usual = if (o.over) "usually reach ${(o.line + 0.5).toInt()} or more" else "usually stay at ${(o.line - 0.5).toInt()} or fewer"
+                val mine = if (p.over) "Over ${fmt(p.line)}" else "Under ${fmt(p.line)}"
+                conflict = "RISKY, very little room. ${others.joinToString(" and ") { "${it.note} (${it.k}/${it.n})" }}, so $subject $usual. " +
+                    "$mine only wins with ${if (width == 1) window else window} corners."
                 break
             }
             Option(key, l.first().label, l, l.map { it.k * 100.0 / it.n }.average() + 100.0 * (l.size - 1), l.any { it.near }, conflict)
