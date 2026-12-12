@@ -358,7 +358,14 @@ private fun TopPicksList(
         if (bestOn) allSections?.mapValues { (name, l) -> bestOfWeeks(l) { tp -> tp.leagueId in state.strongLeagues[name].orEmpty() } } else allSections
     }
     // every week card starts folded; the keys here are the ones the user has opened
-    var unfolded by rememberSaveable { mutableStateOf(emptySet<String>()) }
+    var unfolded by remember(prefix) { mutableStateOf(ListUiMemory.unfolded[prefix] ?: emptySet()) }
+    androidx.compose.runtime.LaunchedEffect(unfolded) { ListUiMemory.unfolded[prefix] = unfolded }
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState(
+        ListUiMemory.scroll[prefix]?.first ?: 0, ListUiMemory.scroll[prefix]?.second ?: 0
+    )
+    androidx.compose.runtime.DisposableEffect(prefix) {
+        onDispose { ListUiMemory.scroll[prefix] = listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
+    }
     // Cards on the other lists say when their league and market is a strong or cold spot in your data.
     val spotTags = remember(state.trendStrong, state.trendCold, source) {
         if (source == "Trends") emptyMap() else {
@@ -412,13 +419,15 @@ private fun TopPicksList(
     val groups = groupsR
     val sectionWeeks = sectionWeeksR
     // Only the last 2 played weeks are listed with this week and the coming ones; older weeks wait behind a button.
-    var showOlder by rememberSaveable(prefix) { mutableStateOf(false) }
+    var showOlder by remember(prefix) { mutableStateOf(ListUiMemory.older[prefix] ?: false) }
+    androidx.compose.runtime.LaunchedEffect(showOlder) { ListUiMemory.older[prefix] = showOlder }
     val thisWeekStart = remember { ReportBuilder.weekStartOf(LocalDate.now().toString()) }
     val olderWeeks = remember(groups, thisWeekStart) {
         val past = groups.mapNotNull { it.first }.filter { thisWeekStart != null && it < thisWeekStart }.sorted()
         past.dropLast(2).toSet()
     }
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -532,6 +541,13 @@ private fun TopPicksList(
             }
         }
     }
+}
+
+/** What each list remembers while the app is open: its opened week cards, "older weeks" switch and scroll position. */
+internal object ListUiMemory {
+    val unfolded = HashMap<String, Set<String>>()
+    val older = HashMap<String, Boolean>()
+    val scroll = HashMap<String, Pair<Int, Int>>()
 }
 
 /** Each week's 30 strongest upcoming picks, plus every pick already played; the order stays strongest first. */

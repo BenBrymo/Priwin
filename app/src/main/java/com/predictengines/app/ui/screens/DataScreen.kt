@@ -44,6 +44,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -145,10 +148,13 @@ fun DataScreen(
     var toDelete by remember { mutableStateOf<League?>(null) }
     var toReset by remember { mutableStateOf<League?>(null) }
 
+    val pageScroll = rememberScrollState()
+    val pageScope = androidx.compose.runtime.rememberCoroutineScope()
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(pageScroll)
             .padding(horizontal = 16.dp)
             .padding(top = 8.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -497,6 +503,14 @@ fun DataScreen(
                 modifier = Modifier.fillMaxWidth()
             )
         }
+    }
+    // jumps to the bottom, and back to the top once you are down there
+    val nearBottom = pageScroll.maxValue > 0 && pageScroll.value > pageScroll.maxValue / 2
+    androidx.compose.material3.SmallFloatingActionButton(
+        onClick = { pageScope.launch { if (nearBottom) pageScroll.animateScrollTo(0) else pageScroll.animateScrollTo(pageScroll.maxValue) } },
+        modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+        containerColor = CardSurface, contentColor = IndigoPrimary
+    ) { Icon(if (nearBottom) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, contentDescription = if (nearBottom) "Jump to top" else "Jump to bottom") }
     }
 
     if (showAdd) {
