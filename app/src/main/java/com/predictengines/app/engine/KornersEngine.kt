@@ -117,8 +117,7 @@ object KornersEngine {
                 val subject = other.label.substringBefore(if (o.over) " over" else " under")
                 val usual = if (o.over) "usually reach ${(o.line + 0.5).toInt()} or more" else "usually stay at ${(o.line - 0.5).toInt()} or fewer"
                 val mine = if (p.over) "Over ${fmt(p.line)}" else "Under ${fmt(p.line)}"
-                conflict = "RISKY, very little room. ${others.joinToString(" and ") { "${it.note} (${it.k}/${it.n})" }}, so $subject $usual. " +
-                    "$mine only wins with ${if (width == 1) window else window} corners."
+                conflict = "RISKY, very little room. ${others.joinToString(" and ") { "${it.note} (${it.k}/${it.n})" }}, so $subject $usual."
                 break
             }
             Option(key, l.first().label, l, l.map { it.k * 100.0 / it.n }.average() + 100.0 * (l.size - 1), l.any { it.near }, conflict)
