@@ -18,7 +18,9 @@ data class ConsensusPick(
     val strength: Double,
     /** Trend picks: how often the strongest place behind the pick has hit (0-100, 0 = unknown), and that rate corrected for few picks. */
     val hit: Double = 0.0,
-    val hitSafe: Double = 0.0
+    val hitSafe: Double = 0.0,
+    /** Korners picks: every corner line of the game that passed (more than half of 5+ games), for the options shown on the card. */
+    val trends: List<KornerTrend> = emptyList()
 ) {
     val averageConfidence: Double get() = backers.map { it.confidence }.average()
     val isSingleModel: Boolean get() = backers.size == 1
@@ -52,3 +54,6 @@ data class TopPick(
     val pick: ConsensusPick,
     val flags: List<KryptoFlag> = emptyList()
 )
+
+/** One corner line that held in more than half of a team's recorded games at its venue ([k] of [n]); [near] = the line sits near the team's average. */
+data class KornerTrend(val key: String, val label: String, val k: Int, val n: Int, val note: String, val near: Boolean)

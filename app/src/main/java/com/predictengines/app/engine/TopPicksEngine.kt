@@ -154,7 +154,8 @@ object TopPicksEngine {
             ConsensusPick(
                 key = cp.key, label = cp.label, group = com.predictengines.app.engine.ConsensusEngine.category(cp.key),
                 backers = cp.votes, against = emptyList(), abstain = emptyList(), modelCount = 3,
-                strength = avg + 100.0 * (cp.votes.size - 1)
+                strength = avg + 100.0 * (cp.votes.size - 1),
+                trends = if (team) emptyList() else fx.summary?.kornerTrends.orEmpty()
             )
         }
 

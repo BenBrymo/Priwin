@@ -891,7 +891,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     tg?.first, tg?.second,
                     ConsensusEngine.cornerOver(home, away, poisson, stats),
                     com.predictengines.app.engine.KornersEngine.best(home, away, before),
-                    ConsensusEngine.under35Backers(home, away, poisson, stats)
+                    ConsensusEngine.under35Backers(home, away, poisson, stats),
+                    com.predictengines.app.engine.KornersEngine.trendList(home, away, before)
                 )
             } else null
             FixtureItem(index, f, home, away, summary)
