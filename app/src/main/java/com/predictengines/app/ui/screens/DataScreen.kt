@@ -107,7 +107,8 @@ fun DataScreen(
     onBackup: (Uri) -> Unit,
     onRestore: (Uri) -> Unit,
     onSetAutoSettleFrom: (String) -> Unit,
-    onSettleAll: (String?) -> Unit = {}
+    onSettleAll: (String?) -> Unit = {},
+    onSetLiteList: (String, com.predictengines.app.data.LiteLists.Mode) -> Unit = { _, _ -> }
 ) {
     val league = state.selected
     val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri: Uri? ->
@@ -362,6 +363,22 @@ fun DataScreen(
             accentColor = IndigoPrimary
         ) {
             LokiSettings(state, onSetLokiOn, onSetLokiParam)
+        }
+
+        AppCard(
+            title = "Lists in Priwin Picks",
+            subtitle = "Choose which lists Priwin Picks shows. Automatic = only when the list's slips have earned a place. Always show = the list appears even before it has proven itself, with a \"${com.predictengines.app.data.LiteLists.TAG}\" tag. Never show = kept out. Your choices reach Priwin Picks with the next data pack.",
+            accentColor = IndigoPrimary
+        ) {
+            com.predictengines.app.data.LiteLists.ALL.forEach { (label, source) ->
+                val mode = com.predictengines.app.data.LiteLists.mode(state, source)
+                Text(label, style = MaterialTheme.typography.bodyMedium, color = TextPrimary, modifier = Modifier.padding(top = 8.dp))
+                androidx.compose.foundation.layout.Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    com.predictengines.app.data.LiteLists.Mode.entries.forEach { m ->
+                        com.predictengines.app.ui.components.PillChip(text = m.label, selected = mode == m, onClick = { onSetLiteList(source, m) })
+                    }
+                }
+            }
         }
 
         AppCard(

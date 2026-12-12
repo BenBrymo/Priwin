@@ -138,6 +138,15 @@ class LeagueRepository(context: Context) {
         return out
     }
 
+    /** The choice made for each list in Priwin Picks (list source -> mode name); lists with no choice are automatic. */
+    fun liteListModes(): Map<String, String> =
+        prefs.all.filter { (k, v) -> k.startsWith("lite_list_") && v is String }.map { (k, v) -> k.removePrefix("lite_list_") to (v as String) }.toMap()
+
+    fun setLiteListMode(source: String, mode: LiteLists.Mode) {
+        if (mode == LiteLists.Mode.AUTO) prefs.edit().remove("lite_list_$source").apply()
+        else prefs.edit().putString("lite_list_$source", mode.name).apply()
+    }
+
     /** [ruleId] is a rule's id, or "rule@leagueId" for one league's own setting ([KryptoMode.FOLLOW] removes it). */
     fun setKryptoMode(ruleId: String, mode: KryptoMode) {
         if (mode == KryptoMode.FOLLOW) prefs.edit().remove("krypto_$ruleId").apply()

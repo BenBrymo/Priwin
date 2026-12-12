@@ -64,10 +64,27 @@ private fun packDate(ms: Long): String = SimpleDateFormat("d MMM yyyy, HH:mm", L
 /** The slip numbers each list may show: only those whose record has earned a place (see SlipQuality). */
 internal fun qualifiedSlips(state: AppUiState): Map<String, Set<Int>> {
     val visible = state.leagues.map { it.id }.toSet()
-    return com.predictengines.app.data.SlipQuality.analyse(
-        state.listEntries.filter { it.leagueId in visible }, state.marks.filterValues { it.leagueId in visible }, listOf(Trends.SOURCE, "Handicap", "Corners")
+    val sources = com.predictengines.app.data.LiteLists.candidates(state)
+    val earned = com.predictengines.app.data.SlipQuality.analyse(
+        state.listEntries.filter { it.leagueId in visible }, state.marks.filterValues { it.leagueId in visible }, sources
     ).mapValues { it.value.qualified }.filterValues { it.isNotEmpty() }
+    // a list set to Always show appears even when no slip has earned a place yet: all its slips, marked "Small stake only"
+    val out = LinkedHashMap<String, Set<Int>>()
+    for (s in sources) {
+        val q = earned[s]
+        if (q != null) out[s] = q
+        else if (com.predictengines.app.data.LiteLists.mode(state, s) == com.predictengines.app.data.LiteLists.Mode.ALWAYS) out[s] = (1..ALL_SLIPS).toSet()
+    }
+    return out
 }
+
+private const val ALL_SLIPS = 60
+
+/** Lists shown only because they were set to Always show, with no slip that has earned a place yet. */
+internal fun unprovenLists(state: AppUiState, qualified: Map<String, Set<Int>>): Set<String> =
+    qualified.filterValues { it.size == ALL_SLIPS }.keys.filter {
+        com.predictengines.app.data.LiteLists.mode(state, it) == com.predictengines.app.data.LiteLists.Mode.ALWAYS
+    }.toSet()
 
 /** This week's picks of a list, strongest first for the Best mix, each with its place in the list. */
 internal fun weekRanked(picks: List<TopPick>, source: String): List<Pair<Int, TopPick>> {
@@ -115,20 +132,21 @@ internal fun overallRecord(state: AppUiState, window: PerformanceReport.Window, 
 }
 
 /** What Home and Slips need that is heavy to work out; worked out once, off the main thread, so scrolling never stalls. */
-class LiteInsights(val qualified: Map<String, Set<Int>>, val record: Pair<Int, Int>, val won: List<Slips.WonSlip>)
+class LiteInsights(val qualified: Map<String, Set<Int>>, val record: Pair<Int, Int>, val won: List<Slips.WonSlip>, val unproven: Set<String> = emptySet())
 
 private fun computeInsights(state: AppUiState): LiteInsights {
     val q = qualifiedSlips(state)
     return LiteInsights(
         q, overallRecord(state, PerformanceReport.Window.WEEKS4, q),
-        Slips.won(state.listEntries, state.marks, listOf(Trends.SOURCE, "Handicap", "Corners")).take(12)
+        Slips.won(state.listEntries, state.marks, com.predictengines.app.data.LiteLists.candidates(state)).take(12),
+        unprovenLists(state, q)
     )
 }
 
 /** Null until the first result is ready; it is kept while a newer one is worked out. */
 @Composable
 internal fun rememberLiteInsights(state: AppUiState): LiteInsights? {
-    val result by androidx.compose.runtime.produceState<LiteInsights?>(null, state.listEntries, state.marks, state.leagues) {
+    val result by androidx.compose.runtime.produceState<LiteInsights?>(null, state.listEntries, state.marks, state.leagues, state.liteListModes) {
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { computeInsights(state) }
     }
     return result
@@ -146,15 +164,11 @@ internal fun packStale(state: AppUiState): Int? {
 @Composable
 fun LiteSlipsScreen(state: AppUiState, insights: LiteInsights?, onOpenPick: (TopPick) -> Unit) {
     val qualified = insights?.qualified ?: emptyMap()
-    val all = listOf("Best mix" to Trends.SOURCE, "Handicap" to "Handicap", "Corners Under" to "Corners")
-    val lists = all.filter { it.second in qualified }
+    val lists = com.predictengines.app.data.LiteLists.ALL.filter { it.second in qualified }
     var sel by rememberSaveable { mutableIntStateOf(0) }
     val source = lists.getOrNull(sel.coerceIn(0, (lists.size - 1).coerceAtLeast(0)))?.second ?: Trends.SOURCE
-    val picks = when (source) {
-        Trends.SOURCE -> state.trendPicks
-        "Handicap" -> state.handicapPicks
-        else -> state.cornerPicks
-    }
+    val picks = com.predictengines.app.data.LiteLists.picksOf(state, source)
+    val unproven = source in (insights?.unproven ?: emptySet())
     val ranked = remember(picks, source) { weekRanked(picks, source) }
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
@@ -187,6 +201,12 @@ fun LiteSlipsScreen(state: AppUiState, insights: LiteInsights?, onOpenPick: (Top
                 ) {}
             }
         } else {
+            if (unproven) item {
+                AppCard(
+                    title = com.predictengines.app.data.LiteLists.TAG, subtitle = com.predictengines.app.data.LiteLists.TAG_NOTE,
+                    accentColor = DrawAmber
+                ) {}
+            }
             slipItems("lite_$source", ranked, source, source, state, onOpenPick, only = qualified[source])
         }
     }

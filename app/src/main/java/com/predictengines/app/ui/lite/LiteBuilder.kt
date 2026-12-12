@@ -86,15 +86,15 @@ class MixerState {
     var poolKey by mutableStateOf<Any?>(null)
 }
 
-private val LISTS = listOf("Best mix" to Trends.SOURCE, "Handicap" to "Handicap", "Corners Under" to "Corners")
 
 /** This week's picks from every list that qualifies: the picks inside its qualifying slips, one pick per game. */
-internal fun mixPool(state: AppUiState, qualified: Map<String, Set<Int>>): List<MixPick> {
+internal fun mixPool(state: AppUiState, qualified: Map<String, Set<Int>>, skip: Set<String> = emptySet()): List<MixPick> {
     val seen = HashSet<String>()
     val out = ArrayList<MixPick>()
-    for ((label, source) in LISTS) {
+    for ((label, source) in com.predictengines.app.data.LiteLists.ALL) {
+        if (source in skip) continue // lists not proven yet stay out of the mix
         val only = qualified[source] ?: continue
-        val picks = when (source) { Trends.SOURCE -> state.trendPicks; "Handicap" -> state.handicapPicks; else -> state.cornerPicks }
+        val picks = com.predictengines.app.data.LiteLists.picksOf(state, source)
         Slips.build(weekRanked(picks, source)) { legChance(state, source, it) }.filter { it.number in only }.forEach { s ->
             s.legs.forEach { l -> val m = MixPick(source, label, l.pick); if (seen.add(m.game)) out += m }
         }
@@ -153,7 +153,7 @@ private fun asBet(items: List<MixPick>): Bet {
 @Composable
 fun LiteBuilderScreen(state: AppUiState, insights: LiteInsights?, mixer: MixerState, onOpenPick: (TopPick) -> Unit) {
     val qualified = insights?.qualified ?: emptyMap()
-    val pool = remember(state.trendPicks, state.handicapPicks, state.cornerPicks, state.listRates, qualified) { mixPool(state, qualified) }
+    val pool = remember(state.trendPicks, state.handicapPicks, state.cornerPicks, state.listRates, qualified, state.liteListModes, state.topPicks, state.over15Picks, state.kornerPicks) { mixPool(state, qualified, insights?.unproven ?: emptySet()) }
     // a new week or a data update gives a new pool: start over; otherwise keep what the user built
     LaunchedEffect(pool) {
         val key = pool.map { it.id }

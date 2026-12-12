@@ -250,11 +250,12 @@ fun LiteHomeScreen(
     val singles = remember(state.trendPicks, state.topPicks, today) { singlesFor(state.trendPicks, state.topPicks, today) }
     val qualified = insights?.qualified ?: emptyMap()
     // this week's slips from every list that qualifies, the same ones as the Slips tab
-    val slips = remember(state.trendPicks, state.handicapPicks, state.cornerPicks, state.listRates, qualified) {
-        listOf("Best mix" to Trends.SOURCE, "Handicap" to "Handicap", "Corners Under" to "Corners").flatMap { (label, source) ->
+    val slips = remember(state.trendPicks, state.handicapPicks, state.cornerPicks, state.listRates, qualified, state.liteListModes, state.topPicks, state.over15Picks, state.kornerPicks) {
+        com.predictengines.app.data.LiteLists.ALL.flatMap { (label, source) ->
             val only = qualified[source] ?: return@flatMap emptyList()
-            val picks = when (source) { Trends.SOURCE -> state.trendPicks; "Handicap" -> state.handicapPicks; else -> state.cornerPicks }
-            Slips.build(weekRanked(picks, source)) { legChance(state, source, it) }.filter { it.number in only }.map { label to it }
+            val picks = com.predictengines.app.data.LiteLists.picksOf(state, source)
+            val tag = if (source in (insights?.unproven ?: emptySet())) " · ${com.predictengines.app.data.LiteLists.TAG}" else ""
+            Slips.build(weekRanked(picks, source)) { legChance(state, source, it) }.filter { it.number in only }.map { (label + tag) to it }
         }.take(6)
     }
     val won = insights?.won.orEmpty()

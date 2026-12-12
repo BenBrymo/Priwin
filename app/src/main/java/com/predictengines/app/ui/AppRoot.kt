@@ -433,7 +433,8 @@ fun AppRoot(vm: AppViewModel) {
                         onBackup = vm::backupTo,
                         onRestore = vm::restoreFrom,
                         onSetAutoSettleFrom = vm::setAutoSettleFrom,
-                        onSettleAll = { id -> vm.settleAllLeagues(id) }
+                        onSettleAll = { id -> vm.settleAllLeagues(id) },
+                        onSetLiteList = { s, m -> vm.setLiteListMode(s, m) }
                     )
                 }
                 }
