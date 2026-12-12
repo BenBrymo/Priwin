@@ -4,7 +4,11 @@ package com.predictengines.app.data
 enum class KryptoMode(val label: String) {
     WARN("Warn only"),
     BOTTOM("Push to bottom"),
-    HIDE("Hide")
+    HIDE("Hide"),
+    /** Ignore the rule completely: no flag, no effect. */
+    OFF("Off"),
+    /** Only for a league's own setting: it has none and follows the rule's main setting. */
+    FOLLOW("Main setting")
 }
 
 /** A warning raised by one Kryptonite for one team. */
@@ -552,6 +556,18 @@ object Kryptonites {
      * The strongest effect among the flags, given the mode chosen for each rule (default: warn only). With a pick type
      * given, only the flags that apply to that type count.
      */
-    fun effect(flags: List<KryptoFlag>, modes: Map<String, KryptoMode>, group: String? = null): KryptoMode =
-        relevant(flags, group).map { modes[it.ruleId] ?: KryptoMode.WARN }.maxByOrNull { it.ordinal } ?: KryptoMode.WARN
+    fun effect(flags: List<KryptoFlag>, modes: Map<String, KryptoMode>, group: String? = null, leagueId: String? = null): KryptoMode =
+        relevant(flags, group).map { modeOf(it.ruleId, modes, leagueId) }.filter { it != KryptoMode.OFF }
+            .maxByOrNull { it.ordinal } ?: KryptoMode.WARN
+
+    /** A rule's mode for a league: the league's own setting ("rule@league") when it has one, else the rule's main setting. */
+    fun modeOf(ruleId: String, modes: Map<String, KryptoMode>, leagueId: String?): KryptoMode =
+        leagueId?.let { modes["$ruleId@$it"] } ?: modes[ruleId] ?: KryptoMode.WARN
+
+    /** The modes last read from the settings, so a flag shown on screen can follow its league's setting. */
+    @Volatile var currentModes: Map<String, KryptoMode> = emptyMap()
+
+    /** The flags to show for a league: the ones whose rule is not switched off there. */
+    fun shown(flags: List<KryptoFlag>, leagueId: String?): List<KryptoFlag> =
+        flags.filter { modeOf(it.ruleId, currentModes, leagueId) != KryptoMode.OFF }
 }

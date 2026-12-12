@@ -197,7 +197,7 @@ object TopPicksEngine {
         upcoming: List<TopPick>, played: List<TopPick>, limit: Int = DEFAULT_LIMIT,
         modes: Map<String, KryptoMode> = emptyMap(), keep: (TopPick) -> Boolean = { false }
     ): List<TopPick> {
-        val strongestFirst = compareBy<TopPick> { Kryptonites.effect(it.flags, modes, it.pick.group) == KryptoMode.BOTTOM }
+        val strongestFirst = compareBy<TopPick> { Kryptonites.effect(it.flags, modes, it.pick.group, it.leagueId) == KryptoMode.BOTTOM }
             .thenByDescending { it.pick.strength }
             .thenByDescending { it.pick.backers.size }
             .thenBy { DateUtils.sortKey(it.date, it.time) }
@@ -229,11 +229,11 @@ object TopPicksEngine {
      * inside a week the strongest comes first (more backers, then earlier kickoff, break ties).
      */
     fun rank(all: List<TopPick>, limit: Int = DEFAULT_LIMIT, modes: Map<String, KryptoMode> = emptyMap(), keep: (TopPick) -> Boolean = { false }): List<TopPick> {
-        val strongestFirst = compareBy<TopPick> { Kryptonites.effect(it.flags, modes, it.pick.group) == KryptoMode.BOTTOM }
+        val strongestFirst = compareBy<TopPick> { Kryptonites.effect(it.flags, modes, it.pick.group, it.leagueId) == KryptoMode.BOTTOM }
             .thenByDescending { it.pick.strength }
             .thenByDescending { it.pick.backers.size }
             .thenBy { DateUtils.sortKey(it.date, it.time) }
-        return all.filter { Kryptonites.effect(it.flags, modes, it.pick.group) != KryptoMode.HIDE }.groupBy { ReportBuilder.weekStartOf(it.date) }
+        return all.filter { Kryptonites.effect(it.flags, modes, it.pick.group, it.leagueId) != KryptoMode.HIDE }.groupBy { ReportBuilder.weekStartOf(it.date) }
             .entries.sortedBy { it.key?.toEpochDay() ?: Long.MAX_VALUE }
             .flatMap { (_, picks) ->
                 // picks of a league above 80% in that list's Report stay in even past the limit

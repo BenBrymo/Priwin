@@ -605,7 +605,7 @@ private fun TopPickCard(
             }
         } else {
             CountdownChip(tp.date, tp.time)
-            KryptoBadges(Kryptonites.relevant(tp.flags, tp.pick.group), Modifier.padding(top = 6.dp))
+            KryptoBadges(Kryptonites.shown(Kryptonites.relevant(tp.flags, tp.pick.group), tp.leagueId), Modifier.padding(top = 6.dp))
         }
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -974,7 +974,7 @@ private fun rememberLeagueParts(state: AppUiState, now: LocalDateTime): LeaguePa
         val it = up.iterator()
         while (it.hasNext()) {
             val fx = it.next()
-            when (Kryptonites.effect(fx.summary?.flags.orEmpty(), state.kryptoModes)) {
+            when (Kryptonites.effect(fx.summary?.flags.orEmpty(), state.kryptoModes, null, lid)) {
                 KryptoMode.HIDE -> { hidden++; it.remove() }
                 KryptoMode.BOTTOM -> bottom.add(fx.id)
                 else -> {}
@@ -1123,7 +1123,7 @@ private fun FixtureCard(
             CountdownChip(item.fixture.date, item.fixture.time)
         }
         if (summary != null && Countdown.of(item.fixture.date, item.fixture.time) != null) {
-            KryptoBadges(summary.flags, Modifier.padding(top = 6.dp))
+            KryptoBadges(Kryptonites.shown(summary.flags, leagueId), Modifier.padding(top = 6.dp))
         }
 
         if (showMarks && item.home != null && item.away != null) {
@@ -1269,7 +1269,7 @@ private fun FixtureDetail(
                     .padding(horizontal = 16.dp)
                     .padding(bottom = 24.dp)
             ) {
-                state.fixtures.firstOrNull { it.id == state.openFixtureId }?.summary?.flags?.let { KryptoBadges(it, Modifier.padding(bottom = 8.dp)) }
+                state.fixtures.firstOrNull { it.id == state.openFixtureId }?.summary?.flags?.let { KryptoBadges(Kryptonites.shown(it, state.selected?.id), Modifier.padding(bottom = 8.dp)) }
                 AnalysisContent(
                     analysis,
                     marks = state.marks,

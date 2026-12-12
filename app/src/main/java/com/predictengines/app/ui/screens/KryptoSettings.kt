@@ -105,12 +105,31 @@ private fun RuleSettings(
         Spacer(Modifier.height(6.dp))
         Text("What it does to a flagged pick", style = MaterialTheme.typography.bodySmall, color = TextMuted)
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            KryptoMode.entries.forEach { m ->
+            KryptoMode.entries.filter { it != KryptoMode.FOLLOW }.forEach { m ->
                 PillChip(
                     text = m.label, selected = (state.kryptoModes[rule.id] ?: KryptoMode.WARN) == m,
                     onClick = { onSetMode(rule.id, m) }
                 )
             }
+        }
+        // each league can have its own setting for this rule
+        var showLeagues by rememberSaveable(rule.id) { mutableStateOf(false) }
+        val own = state.leagues.count { state.kryptoModes.containsKey("${rule.id}@${it.id}") }
+        TextButton(onClick = { showLeagues = !showLeagues }) {
+            Text(
+                (if (showLeagues) "Hide" else "Set per league") + if (own > 0) " ($own ${if (own == 1) "league has" else "leagues have"} its own)" else "",
+                color = IndigoPrimary
+            )
+        }
+        if (showLeagues) state.leagues.forEach { l ->
+            val mine = state.kryptoModes["${rule.id}@${l.id}"] ?: KryptoMode.FOLLOW
+            Text(l.name, style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                KryptoMode.entries.forEach { m ->
+                    PillChip(text = m.label, selected = mine == m, onClick = { onSetMode("${rule.id}@${l.id}", m) })
+                }
+            }
+            Spacer(Modifier.height(4.dp))
         }
         if (changed) TextButton(onClick = { onReset(rule) }) { Text("Reset to defaults", color = IndigoPrimary) }
     }

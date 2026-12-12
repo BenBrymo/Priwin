@@ -122,13 +122,26 @@ class LeagueRepository(context: Context) {
 
     // ---- Kryptonite switches ---------------------------------------------------------------
 
-    fun kryptoModes(): Map<String, KryptoMode> =
-        Kryptonites.RULES.associate { r ->
-            r.id to (runCatching { KryptoMode.valueOf(prefs.getString("krypto_${r.id}", "WARN").orEmpty()) }.getOrDefault(KryptoMode.WARN))
+    /** Each rule's main mode (key = rule id) and each league's own mode for a rule (key = "rule@leagueId"). */
+    fun kryptoModes(): Map<String, KryptoMode> {
+        val out = LinkedHashMap<String, KryptoMode>()
+        Kryptonites.RULES.forEach { r ->
+            out[r.id] = runCatching { KryptoMode.valueOf(prefs.getString("krypto_${r.id}", "WARN").orEmpty()) }.getOrDefault(KryptoMode.WARN)
+                .let { if (it == KryptoMode.FOLLOW) KryptoMode.WARN else it }
         }
+        for ((k, v) in prefs.all) {
+            if (!k.startsWith("krypto_") || !k.contains('@') || v !is String) continue
+            val m = runCatching { KryptoMode.valueOf(v) }.getOrNull() ?: continue
+            if (m != KryptoMode.FOLLOW) out[k.removePrefix("krypto_")] = m
+        }
+        Kryptonites.currentModes = out
+        return out
+    }
 
+    /** [ruleId] is a rule's id, or "rule@leagueId" for one league's own setting ([KryptoMode.FOLLOW] removes it). */
     fun setKryptoMode(ruleId: String, mode: KryptoMode) {
-        prefs.edit().putString("krypto_$ruleId", mode.name).apply()
+        if (mode == KryptoMode.FOLLOW) prefs.edit().remove("krypto_$ruleId").apply()
+        else prefs.edit().putString("krypto_$ruleId", mode.name).apply()
     }
 
     /** The user's changed numbers and pick types (anything not changed uses the default in [Kryptonites.RULES]). */
