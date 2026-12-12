@@ -144,6 +144,12 @@ private fun BetSlipCard(slip: Slips.Slip, source: String, state: AppUiState, onO
                 Column(Modifier.weight(1f)) {
                     Text("${tp.homeDisplay} v ${tp.awayDisplay}", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
                     Text(tp.pick.label.substringBefore(" · "), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = WinGreen)
+                    // Korners: the record behind the pick (e.g. 7/10), so it can be checked against the team's past games
+                    if (!com.predictengines.app.BuildConfig.LITE && source == com.predictengines.app.data.ListPicksStore.KORNERS) {
+                        tp.pick.label.substringAfter(" · ", "").split("; ").filter { it.isNotBlank() }.forEach { why ->
+                            Text("\uD83D\uDCCA $why", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = DrawAmber)
+                        }
+                    }
                     Text(tp.leagueName + " · " + DateUtils.kickoffLabelWithYear(tp.date, tp.time), style = MaterialTheme.typography.labelSmall, color = TextMuted)
                     if (!com.predictengines.app.BuildConfig.LITE && tp.leagueId in strongHere) Text("Top league", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = WinGreen)
                     else if (!com.predictengines.app.BuildConfig.LITE && listName in com.predictengines.app.data.ListPicksStore.GROUPS) Text("Not proven yet · league doesn't meet the rule", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = DrawAmber)
