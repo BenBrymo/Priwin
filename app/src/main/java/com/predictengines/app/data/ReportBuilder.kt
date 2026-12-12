@@ -34,7 +34,7 @@ object ReportBuilder {
     private val SOURCE_ORDER = listOf("Consensus", "Brymo", "Poisson", "Stats")
 
     /** The weekly lists repeat picks that are already counted under the models, so they stay out of the totals. */
-    private val LIST_SOURCES = setOf("Top 20", "Handicap", "Over 1.5", "Loki", "Corners", "1H Under 1.5", "1H Under 2.5", "1H Over 0.5", "2H Over 0.5", "Team 1-3 goals", "Corners Over", "Under 3.5", "Team corners U6.5", "Trends")
+    private val LIST_SOURCES = setOf("Top 20", "Handicap", "Over 1.5", "Loki", "Corners", "1H Under 1.5", "1H Under 2.5", "1H Over 0.5", "2H Over 0.5", "Team 1-3 goals", "Corners Over", "Under 3.5", "Korners", "Team corners U6.5", "Trends")
 
     fun weekStartOf(date: String): LocalDate? =
         DateUtils.parse(date)?.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))

@@ -136,6 +136,7 @@ data class AppUiState(
     val teamGoalPicks: List<TopPick> = emptyList(),
     val teamCornerPicks: List<TopPick> = emptyList(),
     val totalCornerPicks: List<TopPick> = emptyList(),
+    val kornerPicks: List<TopPick> = emptyList(),
     /** Trend picks (picks in league-and-market spots the data backs), the spots themselves, and the two limits that define "strong". */
     val trendPicks: List<TopPick> = emptyList(),
     /** Trend picks grouped by the list whose Report rows back them (Top 20, Handicap, Over 1.5, Loki, Corners). */
@@ -251,6 +252,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private var tgCache: List<TopPick> = emptyList()
     private var tcCache: List<TopPick> = emptyList()
     private var ccCache: List<TopPick> = emptyList()
+    private var korCache: List<TopPick> = emptyList()
     private var trendCands: List<Pair<String?, List<TopPick>>> = emptyList()
     private var cachedJob: Job? = null
     private var missingCache: Map<String, Int> = emptyMap()
@@ -327,7 +329,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     topPicks = saved.top, handicapPicks = saved.handicap, cornerPicks = saved.corners, trendPicks = saved.trend, listRates = saved.rates,
                     over15Picks = mo["o15"].orEmpty(), lokiPicks = mo["loki"].orEmpty(), h1u15Picks = mo["h15"].orEmpty(), h1u25Picks = mo["h25"].orEmpty(),
                     h1o05Picks = mo["o1"].orEmpty(), h2o05Picks = mo["o2"].orEmpty(), teamGoalPicks = mo["tg"].orEmpty(),
-                    teamCornerPicks = mo["tc"].orEmpty(), totalCornerPicks = mo["u35"].orEmpty(),
+                    teamCornerPicks = mo["tc"].orEmpty(), totalCornerPicks = mo["u35"].orEmpty(), kornerPicks = mo["kor"].orEmpty(),
                     topPicksLoading = false
                 )
             }
@@ -460,6 +462,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 val tg = composeFirstHalf(ListPicksStore.TEAM13, tgCache)
                 val tc = composeFirstHalf(ListPicksStore.TEAMC65, tcCache)
                 val cc = composeFirstHalf(ListPicksStore.UNDER35, ccCache)
+                val kor = composeFirstHalf(ListPicksStore.KORNERS, korCache)
                 val trends = buildTrends(trendCands)
                 val cfg = repo.loadTrendConfig()
                 val bans = repo.captainBans()
@@ -471,7 +474,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         handicapPicks = lists.second, over15Picks = lists.third,
                         lokiPicks = loki,
                         cornerPicks = corners,
-                        h1u15Picks = h15, h1u25Picks = h25, h1o05Picks = o1, h2o05Picks = o2, teamGoalPicks = tg, teamCornerPicks = tc, totalCornerPicks = cc,
+                        h1u15Picks = h15, h1u25Picks = h25, h1o05Picks = o1, h2o05Picks = o2, teamGoalPicks = tg, teamCornerPicks = tc, totalCornerPicks = cc, kornerPicks = kor,
                         trendPicks = trends.shown, trendByList = trends.byList, listRates = trends.rates, trendStrong = trends.found.strong, trendCold = trends.found.cold,
                         trendConfig = cfg, trendBacktest = trends.backtest, cpBans = bans, cpConfig = capCfg,
                         missingByLeague = missingCache
@@ -495,6 +498,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             var tgl = emptyList<TopPick>()
             var tcl = emptyList<TopPick>()
             var ccl = emptyList<TopPick>()
+            var korl = emptyList<TopPick>()
             var trendAll = emptyList<Pair<String?, List<TopPick>>>()
             var capHeld = emptyList<TopPick>()
             val banned = repo.captainBans()
@@ -512,6 +516,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 val ptg = ArrayList<TopPick>()
                 val ptc = ArrayList<TopPick>()
                 val pcc = ArrayList<TopPick>()
+                val pkor = ArrayList<TopPick>()
                 val tr = ArrayList<TopPick>()
                 val dropped = ArrayList<TopPick>()
                 // picks of a market Captain Planet dropped are set aside (and still tracked), not listed
@@ -552,6 +557,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         ptg += keep(TopPicksEngine.teamGoalsCandidates(league, live))
                         ptc += keep(TopPicksEngine.cornerLineCandidates(league, live, team = true))
                         pcc += keep(TopPicksEngine.under35Candidates(league, live))
+                        pkor += keep(TopPicksEngine.cornerLineCandidates(league, live, team = false))
                         tr += TopPicksEngine.trendCandidates(league, live).filter { !com.predictengines.app.data.CaptainPlanet.isBanned(it.pick.key, it.pick.group, banned, it.leagueId) }
                     } catch (e: Exception) {
                         // one unreadable league must not hide the others
@@ -574,6 +580,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 tgl = TopPicksEngine.rank(gate(ListPicksStore.TEAM13, ptg), limit = FIRST_HALF_LIMIT, modes = modes, keep = keepFor(ListPicksStore.TEAM13))
                 tcl = TopPicksEngine.rank(gate(ListPicksStore.TEAMC65, ptc), limit = FIRST_HALF_LIMIT, modes = modes, keep = keepFor(ListPicksStore.TEAMC65))
                 ccl = TopPicksEngine.rank(gate(ListPicksStore.UNDER35, pcc), limit = FIRST_HALF_LIMIT, modes = modes, keep = keepFor(ListPicksStore.UNDER35))
+                korl = TopPicksEngine.rank(gate(ListPicksStore.KORNERS, pkor), limit = FIRST_HALF_LIMIT, modes = modes, keep = keepFor(ListPicksStore.KORNERS))
                 capHeld = dropped.distinctBy { "${it.leagueId}|${it.date}|${it.home}|${it.away}|${it.pick.key}" }
                 trendAll = listOf("Top 20" to all, "Handicap" to hcp, "Over 1.5" to o15, "Loki" to lk, "Corners" to cr, ListPicksStore.H1U15 to u15, ListPicksStore.H1U25 to u25, ListPicksStore.H1O05 to po1, ListPicksStore.H2O05 to po2, ListPicksStore.TEAM13 to ptg, ListPicksStore.TEAMC65 to ptc, ListPicksStore.UNDER35 to pcc, null to tr).map { (n, l) -> n to gate(n ?: ListPicksStore.TOP, l) }
                 shown
@@ -581,10 +588,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             val trends = withContext(Dispatchers.IO) {
                 trendCands = trendAll
                 // built once: the same result is written down and shown below
-                buildTrends(trendAll).also { recordListPicks(top.first, top.second, top.third, held, loki, corners, it.ranked, capHeld, h15, h25, o1, o2, tgl, tcl, ccl) }
+                buildTrends(trendAll).also { recordListPicks(top.first, top.second, top.third, held, loki, corners, it.ranked, capHeld, h15, h25, o1, o2, tgl, tcl, ccl, korl) }
             }
             if (gen == cacheGen.get()) {
-                topCache = top.first; handicapCache = top.second; over15Cache = top.third; lokiCache = loki; cornerCache = corners; h15Cache = h15; h25Cache = h25; o1Cache = o1; o2Cache = o2; tgCache = tgl; tcCache = tcl; ccCache = ccl
+                topCache = top.first; handicapCache = top.second; over15Cache = top.third; lokiCache = loki; cornerCache = corners; h15Cache = h15; h25Cache = h25; o1Cache = o1; o2Cache = o2; tgCache = tgl; tcCache = tcl; ccCache = ccl; korCache = korl
             }
             if (post != _state.value.postponed) { repo.savePostponed(post); _state.update { it.copy(postponed = post) } }
             val lists = withContext(Dispatchers.IO) { composeLists(top.first, top.second, top.third) }
@@ -597,10 +604,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             val tgShown = withContext(Dispatchers.IO) { composeFirstHalf(ListPicksStore.TEAM13, tgl) }
             val tcShown = withContext(Dispatchers.IO) { composeFirstHalf(ListPicksStore.TEAMC65, tcl) }
             val ccShown = withContext(Dispatchers.IO) { composeFirstHalf(ListPicksStore.UNDER35, ccl) }
+            val korShown = withContext(Dispatchers.IO) { composeFirstHalf(ListPicksStore.KORNERS, korl) }
             _state.update {
                 it.copy(
                     strongLeagues = strongMap,
-                    topPicks = lists.first, handicapPicks = lists.second, over15Picks = lists.third, lokiPicks = lokiShown, cornerPicks = cornersShown, h1u15Picks = h15Shown, h1u25Picks = h25Shown, h1o05Picks = o1Shown, h2o05Picks = o2Shown, teamGoalPicks = tgShown, teamCornerPicks = tcShown, totalCornerPicks = ccShown,
+                    topPicks = lists.first, handicapPicks = lists.second, over15Picks = lists.third, lokiPicks = lokiShown, cornerPicks = cornersShown, h1u15Picks = h15Shown, h1u25Picks = h25Shown, h1o05Picks = o1Shown, h2o05Picks = o2Shown, teamGoalPicks = tgShown, teamCornerPicks = tcShown, totalCornerPicks = ccShown, kornerPicks = korShown,
                     trendPicks = trends.shown, trendByList = trends.byList, listRates = trends.rates, trendStrong = trends.found.strong, trendCold = trends.found.cold,
                     trendConfig = repo.loadTrendConfig(), trendBacktest = trends.backtest, cpBans = repo.captainBans(), cpConfig = repo.loadCaptainConfig(),
                     missingByLeague = missingCache, topPicksLoading = false
@@ -609,7 +617,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             withContext(Dispatchers.IO) {
                 snapshot.save(
                     lists.first, lists.second, cornersShown, trends.shown, trends.rates,
-                    mapOf("o15" to lists.third, "loki" to lokiShown, "h15" to h15Shown, "h25" to h25Shown, "o1" to o1Shown, "o2" to o2Shown, "tg" to tgShown, "tc" to tcShown, "u35" to ccShown)
+                    mapOf("o15" to lists.third, "loki" to lokiShown, "h15" to h15Shown, "h25" to h25Shown, "o1" to o1Shown, "o2" to o2Shown, "tg" to tgShown, "tc" to tcShown, "u35" to ccShown, "kor" to korShown)
                 )
             }
             withContext(Dispatchers.Default) { checkCaptain() }
@@ -801,7 +809,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         o2: List<TopPick> = emptyList(),
         tg: List<TopPick> = emptyList(),
         tc: List<TopPick> = emptyList(),
-        cc: List<TopPick> = emptyList()
+        cc: List<TopPick> = emptyList(),
+        kor: List<TopPick> = emptyList()
     ) {
         fun entries(source: String, list: List<TopPick>) = list.map { tp ->
             ListPicksStore.Entry(
@@ -816,7 +825,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         listPicks.add(
             entries(ListPicksStore.TOP, top) + entries(ListPicksStore.HANDICAP, hcp) + entries(ListPicksStore.OVER15, o15) +
                 entries(ListPicksStore.TOP + hide, held.first) + entries(ListPicksStore.HANDICAP + hide, held.second) +
-                entries(ListPicksStore.OVER15 + hide, held.third) + entries(ListPicksStore.LOKI, loki) + entries(ListPicksStore.CORNERS, corners) + entries(ListPicksStore.H1U15, h15) + entries(ListPicksStore.H1U25, h25) + entries(ListPicksStore.H1O05, o1) + entries(ListPicksStore.H2O05, o2) + entries(ListPicksStore.TEAM13, tg) + entries(ListPicksStore.TEAMC65, tc) + entries(ListPicksStore.UNDER35, cc) + entries(ListPicksStore.TRENDS, trends) +
+                entries(ListPicksStore.OVER15 + hide, held.third) + entries(ListPicksStore.LOKI, loki) + entries(ListPicksStore.CORNERS, corners) + entries(ListPicksStore.H1U15, h15) + entries(ListPicksStore.H1U25, h25) + entries(ListPicksStore.H1O05, o1) + entries(ListPicksStore.H2O05, o2) + entries(ListPicksStore.TEAM13, tg) + entries(ListPicksStore.TEAMC65, tc) + entries(ListPicksStore.UNDER35, cc) + entries(ListPicksStore.KORNERS, kor) + entries(ListPicksStore.TRENDS, trends) +
                 entries(com.predictengines.app.data.CaptainPlanet.HIDDEN_SOURCE, captain)
         )
         _state.update { it.copy(listEntries = listPicks.load().values.toList(), cpBans = repo.captainBans(), cpConfig = repo.loadCaptainConfig()) }
@@ -881,7 +890,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     h1?.o05h2?.takeIf { it >= FirstHalfEngine.BAR_2H_O05 },
                     tg?.first, tg?.second,
                     ConsensusEngine.cornerOver(home, away, poisson, stats),
-                    null,
+                    com.predictengines.app.engine.KornersEngine.best(home, away, before),
                     ConsensusEngine.under35Backers(home, away, poisson, stats)
                 )
             } else null

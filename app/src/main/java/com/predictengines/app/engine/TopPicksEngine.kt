@@ -146,7 +146,7 @@ object TopPicksEngine {
             )
         }
 
-    /** One of the lifted corner lists ([team] true: a team's corners under 6.5, else total corners under 11.5): every game whose line a model backs. */
+    /** One of the lifted corner lists ([team] true: Corners Over; false: Korners, the venue-trend model). */
     fun cornerLineCandidates(league: League, items: List<FixtureItem>, team: Boolean, now: LocalDateTime = LocalDateTime.now()): List<TopPick> =
         upcoming(league, items, now) { fx ->
             val cp = (if (team) fx.summary?.cornerTeam else fx.summary?.cornerTotal) ?: return@upcoming null
