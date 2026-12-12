@@ -170,6 +170,8 @@ fun LiteSlipsScreen(state: AppUiState, insights: LiteInsights?, onOpenPick: (Top
     val picks = com.predictengines.app.data.LiteLists.picksOf(state, source)
     val unproven = source in (insights?.unproven ?: emptySet())
     val ranked = remember(picks, source) { weekRanked(picks, source) }
+    val rest = (1..ALL_SLIPS).toSet() - (qualified[source] ?: emptySet())
+    val restCount = remember(ranked, source, rest, state.listRates) { Slips.build(ranked) { legChance(state, source, it) }.count { it.number in rest } }
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -208,6 +210,18 @@ fun LiteSlipsScreen(state: AppUiState, insights: LiteInsights?, onOpenPick: (Top
                 ) {}
             }
             slipItems("lite_$source", ranked, source, source, state, onOpenPick, only = qualified[source])
+            if (!unproven) {
+                // the rest of the list's weekly slips, below the proven ones, marked as not proven yet
+                if (restCount > 0) {
+                    item {
+                        AppCard(
+                            title = com.predictengines.app.data.LiteLists.TAG, subtitle = "The slips below have not earned their place yet.",
+                            accentColor = DrawAmber
+                        ) {}
+                    }
+                    slipItems("lite_${source}_rest", ranked, source, source, state, onOpenPick, only = rest)
+                }
+            }
         }
     }
 }
@@ -315,9 +329,13 @@ fun LiteAboutScreen(state: AppUiState, onCheck: () -> Unit, onReplayIntro: () ->
             if (BuildConfig.PACK_URL.isNotBlank()) {
                 Spacer(Modifier.height(8.dp))
                 PrimaryButton(text = if (state.packChecking) "Checking..." else "Check for updates", onClick = onCheck, enabled = !state.packChecking)
+                if (state.packChecking) {
+                    Spacer(Modifier.height(10.dp))
+                    androidx.compose.material3.LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = IndigoPrimary)
+                    Text("Checking for the latest picks…", style = MaterialTheme.typography.labelMedium, color = TextMuted, modifier = Modifier.padding(top = 4.dp))
+                }
             }
         }
-        androidx.compose.material3.TextButton(onClick = onReplayIntro) { Text("Replay the intro", color = WinGreen) }
         Text("Version ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.labelSmall, color = TextMuted)
     }
 }

@@ -247,7 +247,6 @@ fun LiteHomeScreen(
     onSlips: () -> Unit, onSingles: () -> Unit, onAbout: () -> Unit, onBuild: () -> Unit = {}
 ) {
     val today = LocalDate.now()
-    val singles = remember(state.trendPicks, state.topPicks, today) { singlesFor(state.trendPicks, state.topPicks, today) }
     val qualified = insights?.qualified ?: emptyMap()
     // this week's slips from every list that qualifies, the same ones as the Slips tab
     val slips = remember(state.trendPicks, state.handicapPicks, state.cornerPicks, state.listRates, qualified, state.liteListModes, state.topPicks, state.over15Picks, state.kornerPicks) {
@@ -294,22 +293,6 @@ fun LiteHomeScreen(
                     }
                     LazyRow(state = ls, horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(end = 16.dp)) {
                         itemsIndexed(won, key = { _, w -> "${w.source}|${w.week}|${w.number}" }) { i, w -> WonTile(w, state.marks, i) }
-                    }
-                }
-            }
-        }
-        item { Appear(2) { SectionHeader("Today's best", "See all", onSingles) } }
-        item {
-            Appear(3) {
-                if (singles.isEmpty()) {
-                    AppCard(
-                        title = if (state.topPicksLoading) "Getting today's picks ready..." else "No picks for today or tomorrow",
-                        subtitle = if (state.topPicksLoading) "One moment..." else "Check this week's slips below.",
-                        accentColor = IndigoPrimary
-                    ) {}
-                } else {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(end = 16.dp)) {
-                        items(singles.take(8), key = { "${it.leagueId}|${it.date}|${it.home}|${it.away}|${it.pick.key}" }) { p -> PickTile(p) { onOpenPick(p) } }
                     }
                 }
             }

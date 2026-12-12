@@ -81,7 +81,6 @@ import com.predictengines.app.viewmodel.AppViewModel
 private enum class LiteTab(val label: String, val icon: ImageVector, val iconOff: ImageVector) {
     HOME("Home", Icons.Filled.Home, Icons.Outlined.Home),
     SLIPS("Slips", Icons.Filled.ConfirmationNumber, Icons.Outlined.ConfirmationNumber),
-    TODAY("Singles", Icons.Filled.Bolt, Icons.Outlined.Bolt),
     BUILD("Build", Icons.Filled.Shuffle, Icons.Outlined.Shuffle),
     BETS("Bets", Icons.Filled.Bookmarks, Icons.Outlined.Bookmarks),
     LEAGUES("Leagues", Icons.Filled.SportsSoccer, Icons.Outlined.SportsSoccer),
@@ -132,7 +131,7 @@ fun LiteRoot(vm: AppViewModel) {
     var backTab by rememberSaveable { mutableIntStateOf(LiteTab.HOME.ordinal) }
     fun openAnalysis(p: com.predictengines.app.data.TopPick) { backTab = tabIndex; vm.openTopPick(p); tabIndex = LiteTab.LEAGUES.ordinal }
     fun closeAnalysis() { vm.closeFixture(); tabIndex = backTab }
-    val tab = LiteTab.entries[tabIndex]
+    val tab = LiteTab.entries[tabIndex.coerceIn(0, LiteTab.entries.size - 1)]
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(state.message) {
         val msg = state.message
@@ -196,12 +195,11 @@ fun LiteRoot(vm: AppViewModel) {
                                     state, insights,
                                     onOpenPick = { openAnalysis(it) },
                                     onSlips = { tabIndex = LiteTab.SLIPS.ordinal },
-                                    onSingles = { tabIndex = LiteTab.TODAY.ordinal },
+                                    onSingles = {},
                                     onAbout = { tabIndex = LiteTab.ABOUT.ordinal },
                                     onBuild = { tabIndex = LiteTab.BUILD.ordinal }
                                 )
                                 LiteTab.SLIPS -> LiteSlipsScreen(state, insights, onOpenPick = { openAnalysis(it) })
-                                LiteTab.TODAY -> LiteTodayScreen(state, onOpenPick = { openAnalysis(it) })
                                 LiteTab.BUILD -> LiteBuilderScreen(state, insights, mixer, onOpenPick = { openAnalysis(it) })
                                 LiteTab.BETS -> LiteBetsScreen(state, onMoney = vm::setBetMoney, onRemove = vm::removeBet, onRemoveLeg = vm::removeBetLeg, onCombine = vm::combineBets, onUndo = vm::undoBets, onOpenSlips = { tabIndex = LiteTab.SLIPS.ordinal })
                                 LiteTab.LEAGUES -> FixturesScreen(
@@ -217,7 +215,7 @@ fun LiteRoot(vm: AppViewModel) {
                                     onSaveScores = vm::saveScores,
                                     scoreHints = vm::scoreHints
                                 )
-                                LiteTab.ABOUT -> LiteAboutScreen(state, onCheck = { vm.updatePack(force = true) }, onReplayIntro = { intro = true })
+                                LiteTab.ABOUT -> LiteAboutScreen(state, onCheck = { vm.updatePack(force = true) })
                             }
                         }
                     }

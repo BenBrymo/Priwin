@@ -66,6 +66,8 @@ fun LiteLoader(ready: Boolean, title: String = "Priwin Picks", note: String = ""
                 CircleLoader()
                 Spacer(Modifier.height(20.dp))
                 Text(title, style = MaterialTheme.typography.titleLarge, color = TextPrimary)
+                Spacer(Modifier.height(4.dp))
+                Text("v${com.predictengines.app.BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.labelSmall, color = com.predictengines.app.ui.theme.TextMuted)
                 if (note.isNotBlank()) {
                     Spacer(Modifier.height(8.dp))
                     Text(note, style = MaterialTheme.typography.labelMedium, color = com.predictengines.app.ui.theme.TextMuted)
