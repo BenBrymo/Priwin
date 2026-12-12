@@ -19,7 +19,7 @@ object KornersEngine {
     private val OWN_LINES = listOf(5.5, 6.5)
     private val OPP_LINES = listOf(4.5, 5.5, 6.5)
     private val WIDE_TOTAL = listOf(7.5, 8.5, 9.5, 10.5, 11.5, 12.5)
-    private val WIDE_SIDE = listOf(2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5)
+    private val WIDE_SIDE = listOf(1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5)
 
     private fun fmt(v: Double) = String.format(Locale.US, "%.1f", v)
 
