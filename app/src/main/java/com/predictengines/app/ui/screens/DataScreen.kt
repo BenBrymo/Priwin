@@ -366,6 +366,19 @@ fun DataScreen(
         }
 
         run {
+            var showTracker by remember { mutableStateOf(false) }
+            if (showTracker) KryptoTrackerDialog(state) { showTracker = false }
+            AppCard(
+                title = "Kryptonite tracker",
+                subtitle = "Every flagged game with the model's pick and the result, by league and team. Turn a rule off in a league or remove a team's tag.",
+                accentColor = LossRed,
+                onClick = { showTracker = true }
+            ) {
+                Text("Tap to open", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+            }
+        }
+
+        run {
             var showChoices by remember { mutableStateOf(false) }
             if (showChoices) ChoicesDialog(state) { showChoices = false }
             AppCard(

@@ -30,7 +30,9 @@ class ListPicksStore(context: Context) {
         val backers: List<Pair<String, Double>> = emptyList(),
         val modelCount: Int = 3,
         /** Ids of the Kryptonite rules that flagged the fixture when the pick was written down; null = not recorded (older picks). */
-        val krypto: List<String>? = null
+        val krypto: List<String>? = null,
+        /** The flagged teams behind [krypto], as "ruleId|team"; null = not recorded. */
+        val kryptoTeams: List<String>? = null
     ) {
         val id: String get() = PredictionRecord.idOf(leagueId, date, home, away, source, key)
     }
@@ -65,6 +67,7 @@ class ListPicksStore(context: Context) {
                     var tm = ""; var hd = ""; var ad = ""; var st = 0.0; var mc = 3
                     var bk: MutableList<Pair<String, Double>>? = null
                     var kr: MutableList<String>? = null
+                    var kt: MutableList<String>? = null
                     r.beginObject()
                     while (r.hasNext()) {
                         when (r.nextName()) {
@@ -96,11 +99,18 @@ class ListPicksStore(context: Context) {
                                 r.endArray()
                                 kr = list
                             }
+                            "kt" -> {
+                                val list = ArrayList<String>()
+                                r.beginArray()
+                                while (r.hasNext()) list += sh(r.nextString())
+                                r.endArray()
+                                kt = list
+                            }
                             else -> r.skipValue()
                         }
                     }
                     r.endObject()
-                    val e = Entry(s, l, ln, d, h, a, k, lb, g, tm, hd, ad, st, bk ?: emptyList(), mc, kr)
+                    val e = Entry(s, l, ln, d, h, a, k, lb, g, tm, hd, ad, st, bk ?: emptyList(), mc, kr, kt)
                     out[e.id] = e
                 }
                 r.endArray()
@@ -119,7 +129,7 @@ class ListPicksStore(context: Context) {
             val old = all[e.id]
             // A pick already written down is only filled in (time, names, strength) and never moved or removed.
             if (old == null || (old.time.isBlank() && e.time.isNotBlank()) || (old.backers.isEmpty() && e.backers.isNotEmpty()) ||
-                (old.krypto == null && e.krypto != null)
+                (old.krypto == null && e.krypto != null) || (old.kryptoTeams == null && e.kryptoTeams != null)
             ) {
                 all[e.id] = e; changed = true
             }
@@ -142,6 +152,7 @@ class ListPicksStore(context: Context) {
                     e.backers.forEach { (m, c) -> w.beginArray(); w.value(m); w.value(c); w.endArray() }
                     w.endArray()
                     e.krypto?.let { k -> w.name("kr").beginArray(); k.forEach { x -> w.value(x) }; w.endArray() }
+                    e.kryptoTeams?.let { k -> w.name("kt").beginArray(); k.forEach { x -> w.value(x) }; w.endArray() }
                     w.endObject()
                 }
                 w.endArray()

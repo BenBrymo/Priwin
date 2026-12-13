@@ -172,12 +172,18 @@ class LeagueRepository(context: Context) {
             }
         }
         val dismissed = prefs.getString("krypto_dismissed", "").orEmpty().split('\n').filter { it.isNotBlank() }.toSet()
-        return KryptoConfig(params, markets, dismissed).also { Kryptonites.config = it }
+        val muted = prefs.getString("krypto_muted", "").orEmpty().split('\n').filter { it.isNotBlank() }.toSet()
+        return KryptoConfig(params, markets, dismissed, muted).also { Kryptonites.config = it }
     }
 
     fun dismissKryptoFlag(key: String) {
         val now = prefs.getString("krypto_dismissed", "").orEmpty().split('\n').filter { it.isNotBlank() }.toSet()
         prefs.edit().putString("krypto_dismissed", (now + key).joinToString("\n")).apply()
+    }
+
+    fun setKryptoMuted(key: String, on: Boolean) {
+        val now = prefs.getString("krypto_muted", "").orEmpty().split('\n').filter { it.isNotBlank() }.toSet()
+        prefs.edit().putString("krypto_muted", (if (on) now + key else now - key).joinToString("\n")).apply()
     }
 
     fun clearDismissedFlags() {

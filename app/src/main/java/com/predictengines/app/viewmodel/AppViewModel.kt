@@ -312,6 +312,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         com.predictengines.app.data.ListChoices.onChoose = { source, tp, key -> chooseOption(source, tp, key) }
+        com.predictengines.app.data.KryptoTracker.scores = { id -> trackerScores(id) }
+        com.predictengines.app.data.KryptoTracker.mute = { rule, team, on -> muteKryptoTeam(rule, team, on) }
+        com.predictengines.app.data.KryptoTracker.leagueRule = { rule, league, on ->
+            setKryptoMode("$rule@$league", if (on) com.predictengines.app.data.KryptoMode.FOLLOW else com.predictengines.app.data.KryptoMode.OFF)
+        }
         // Captain Planet re-reads the results whenever a pick is settled or ticked (after a short pause, so a burst counts once)
         viewModelScope.launch {
             _state.map { it.marks }.distinctUntilChanged().collectLatest {
@@ -842,7 +847,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 tp.pick.key, tp.pick.label, tp.pick.group, tp.time,
                 tp.homeDisplay, tp.awayDisplay, tp.pick.strength,
                 tp.pick.backers.map { it.model to it.confidence }, tp.pick.modelCount,
-                com.predictengines.app.data.Kryptonites.relevant(tp.flags, tp.pick.group).map { f -> f.ruleId }.distinct()
+                com.predictengines.app.data.Kryptonites.relevant(tp.flags, tp.pick.group).map { f -> f.ruleId }.distinct(),
+                com.predictengines.app.data.Kryptonites.relevant(tp.flags, tp.pick.group).map { f -> "${f.ruleId}|${f.team}" }.distinct()
             )
         }
         val hide = PerformanceReport.HIDDEN_SUFFIX
@@ -1578,6 +1584,17 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         kryptoConfigChanged(true)
         postMessage("Flag dismissed")
     }
+
+    /** Removes (or brings back) one rule's tag on one team, everywhere. */
+    fun muteKryptoTeam(ruleId: String, team: String, on: Boolean) {
+        repo.setKryptoMuted("$ruleId|$team", on)
+        kryptoConfigChanged(true)
+        postMessage(if (on) "Tag removed from $team" else "Tag is back on $team")
+    }
+
+    /** Scores of one league, for the Kryptonite tracker. */
+    private fun trackerScores(leagueId: String): List<com.predictengines.app.data.Match> =
+        _state.value.leagues.firstOrNull { it.id == leagueId }?.let { runCatching { repo.loadMatches(it) }.getOrDefault(emptyList()) } ?: emptyList()
 
     fun restoreDismissedFlags() {
         repo.clearDismissedFlags()

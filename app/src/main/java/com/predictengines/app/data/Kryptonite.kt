@@ -45,14 +45,16 @@ class KryptoRule(
 class KryptoConfig(
     val params: Map<String, Int> = emptyMap(), val markets: Map<String, Set<String>> = emptyMap(),
     /** Flags the user dismissed (see [KryptoFlag.dismissKey]). */
-    val dismissed: Set<String> = emptySet()
+    val dismissed: Set<String> = emptySet(),
+    /** Teams whose tag the user removed, as "ruleId|team". */
+    val muted: Set<String> = emptySet()
 ) {
     fun param(ruleId: String, key: String): Int =
         params["$ruleId.$key"] ?: Kryptonites.RULES.firstOrNull { it.id == ruleId }?.params?.firstOrNull { it.key == key }?.default ?: 0
     fun marketsOf(ruleId: String): Set<String> =
         markets[ruleId] ?: Kryptonites.RULES.firstOrNull { it.id == ruleId }?.markets ?: emptySet()
     /** Changes when a number changes (flags depend on the numbers, not on the pick types). */
-    fun paramStamp(): String = (params.toSortedMap().toString() + dismissed.sorted().joinToString("|")).hashCode().toString()
+    fun paramStamp(): String = (params.toSortedMap().toString() + dismissed.sorted().joinToString("|") + "#" + muted.sorted().joinToString("|")).hashCode().toString()
 }
 
 /**
@@ -316,7 +318,9 @@ object Kryptonites {
         losingBroken(team, matches, fixtureDate)?.let { out.add(it) }
         // flags the user dismissed stay off until the rule triggers again (a new occurrence has a new date)
         val dismissed = config.dismissed
-        return if (dismissed.isEmpty()) out else out.filter { it.dismissKey.isEmpty() || it.dismissKey !in dismissed }
+        val muted = config.muted
+        val kept = if (dismissed.isEmpty()) out else out.filter { it.dismissKey.isEmpty() || it.dismissKey !in dismissed }
+        return if (muted.isEmpty()) kept else kept.filter { "${it.ruleId}|${it.team}" !in muted }
     }
 
     /** The flags of a fixture: those of its home and away team. */
