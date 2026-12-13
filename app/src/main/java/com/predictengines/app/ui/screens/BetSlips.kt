@@ -58,7 +58,7 @@ private fun slipBet(slip: Slips.Slip, source: String): Bet {
         source = source, addedAt = System.currentTimeMillis(),
         legs = slip.legs.map { l ->
             val tp = l.pick
-            Bet.Leg(tp.leagueId, tp.leagueName, tp.date, tp.time, tp.home, tp.away, tp.homeDisplay, tp.awayDisplay, tp.pick.key, tp.pick.label.substringBefore(" · "))
+            Bet.Leg(tp.leagueId, tp.leagueName, tp.date, tp.time, tp.home, tp.away, tp.homeDisplay, tp.awayDisplay, tp.pick.key, com.predictengines.app.data.LiteLabels.clean(tp.pick.label.substringBefore(" · ")))
         }
     )
 }
@@ -184,7 +184,7 @@ private fun BetSlipCard(slip: Slips.Slip, source: String, state: AppUiState, onO
                 Text("#${leg.rank}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = TextMuted, modifier = Modifier.width(40.dp))
                 Column(Modifier.weight(1f)) {
                     Text("${tp.homeDisplay} v ${tp.awayDisplay}", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
-                    Text(tp.pick.label.substringBefore(" · "), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = WinGreen)
+                    Text(com.predictengines.app.data.LiteLabels.clean(tp.pick.label.substringBefore(" · ")), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = WinGreen)
                     // Korners: the record behind the pick (e.g. 7/10), so it can be checked against the team's past games
                     if (!com.predictengines.app.BuildConfig.LITE && source == com.predictengines.app.data.ListPicksStore.KORNERS) {
                         tp.pick.label.substringAfter(" · ", "").split("; ").filter { it.isNotBlank() }.forEach { why ->

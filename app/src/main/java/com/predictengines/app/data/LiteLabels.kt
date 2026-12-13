@@ -18,7 +18,9 @@ object LiteLabels {
     }
 
     /** The pick's name without the technical reasons. */
-    fun pickName(tp: TopPick): String = tp.pick.label.substringBefore(" · ")
+    /** Priwin Picks shows "Man United +2" instead of "Man United +2 Handicap Likely". */
+    fun clean(s: String): String = if (com.predictengines.app.BuildConfig.LITE) s.replace(" +2 Handicap Likely", " +2").replace(" Handicap Likely", "") else s
+    fun pickName(tp: TopPick): String = clean(tp.pick.label.substringBefore(" · "))
 
     /** One short plain line under a pick, no numbers. */
     fun why(tp: TopPick): String = when (grade(tp)) {

@@ -199,7 +199,7 @@ private fun WonTile(w: Slips.WonSlip, marks: Map<String, com.predictengines.app.
                     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text("$home v $away", style = MaterialTheme.typography.labelLarge, color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(e.label.substringBefore(" · "), style = MaterialTheme.typography.labelSmall, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(com.predictengines.app.data.LiteLabels.clean(e.label.substringBefore(" · ")), style = MaterialTheme.typography.labelSmall, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         Text(if (ok == true) "✓" else if (ok == false) "✗" else "–", style = MaterialTheme.typography.titleMedium, color = if (ok == true) WinGreen else if (ok == false) LossRed else TextMuted)
                     }

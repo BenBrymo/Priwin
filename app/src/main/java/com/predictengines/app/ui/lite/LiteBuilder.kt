@@ -72,6 +72,9 @@ import com.predictengines.app.ui.theme.WinGreen
 import com.predictengines.app.viewmodel.AppUiState
 import kotlin.random.Random
 
+/** The most picks a built slip can hold. */
+private const val MAX_PICKS = 35
+
 /** One pick in the mix, with the list it came from. */
 class MixPick(val source: String, val listLabel: String, val tp: TopPick) {
     val game: String get() = "${tp.leagueId}|${tp.date}|${tp.home}|${tp.away}"
@@ -140,7 +143,7 @@ private fun MixerState.swap(pool: List<MixPick>, index: Int) {
 private fun asBet(items: List<MixPick>): Bet {
     val legs = items.map { m ->
         val tp = m.tp
-        Bet.Leg(tp.leagueId, tp.leagueName, tp.date, tp.time, tp.home, tp.away, tp.homeDisplay, tp.awayDisplay, tp.pick.key, tp.pick.label.substringBefore(" · "), m.source)
+        Bet.Leg(tp.leagueId, tp.leagueName, tp.date, tp.time, tp.home, tp.away, tp.homeDisplay, tp.awayDisplay, tp.pick.key, com.predictengines.app.data.LiteLabels.clean(tp.pick.label.substringBefore(" · ")), m.source)
     }
     return Bet(
         id = "mix#" + items.joinToString(",") { it.id }.hashCode(), title = "Build a Slip · ${items.size} picks",
@@ -174,7 +177,7 @@ fun LiteBuilderScreen(state: AppUiState, insights: LiteInsights?, mixer: MixerSt
             Text("Your own mix of this week's picks, taken from every list.", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
         }
         item {
-            val most = pool.size
+            val most = pool.size.coerceAtMost(MAX_PICKS)
             if (most >= 3) {
                 val n = mixer.size.coerceIn(2, most)
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -254,7 +257,7 @@ fun LiteBuilderScreen(state: AppUiState, insights: LiteInsights?, mixer: MixerSt
                     fun result(m: MixPick) = state.marks[PredictionRecord.idOf(m.tp.leagueId, m.tp.date, m.tp.home, m.tp.away, m.source, m.tp.pick.key)]?.correct
                     val legs = cur.mapIndexed { i, m ->
                         SlipShare.LegLine(
-                            i + 1, "${m.tp.homeDisplay} v ${m.tp.awayDisplay}", m.tp.pick.label.substringBefore(" · "),
+                            i + 1, "${m.tp.homeDisplay} v ${m.tp.awayDisplay}", com.predictengines.app.data.LiteLabels.clean(m.tp.pick.label.substringBefore(" · ")),
                             m.listLabel + " · " + m.tp.leagueName + " · " + DateUtils.kickoffLabelWithYear(m.tp.date, m.tp.time), result(m)
                         )
                     }
@@ -324,7 +327,7 @@ private fun StackCard(pick: MixPick, depth: Int, locked: Boolean, onOpen: () -> 
         Column {
             Text("${tp.homeDisplay} v ${tp.awayDisplay}", style = MaterialTheme.typography.titleLarge, color = TextPrimary, maxLines = 2)
             Spacer(Modifier.height(6.dp))
-            Text(tp.pick.label.substringBefore(" · "), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = WinGreen)
+            Text(com.predictengines.app.data.LiteLabels.clean(tp.pick.label.substringBefore(" · ")), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = WinGreen)
         }
         Text(tp.leagueName + " · " + DateUtils.kickoffLabelWithYear(tp.date, tp.time), style = MaterialTheme.typography.labelMedium, color = TextMuted)
     }

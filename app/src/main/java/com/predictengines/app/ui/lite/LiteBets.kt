@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -195,7 +196,7 @@ private fun BetCard(
                     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text("${l.homeDisplay} v ${l.awayDisplay}", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
-                            Text(l.label, style = MaterialTheme.typography.bodyMedium, color = WinGreen)
+                            Text(com.predictengines.app.data.LiteLabels.clean(l.label), style = MaterialTheme.typography.bodyMedium, color = WinGreen)
                             Text(l.leagueName + " · " + DateUtils.kickoffLabelWithYear(l.date, l.time), style = MaterialTheme.typography.labelSmall, color = TextMuted)
                         }
                         when {
@@ -214,7 +215,17 @@ private fun BetCard(
                 val ctx = androidx.compose.ui.platform.LocalContext.current
                 Row {
                     TextButton(onClick = { com.predictengines.app.ui.screens.shareBet(ctx, bet, state.marks) }) { Text("Bookmark slip", color = WinGreen) }
-                    TextButton(onClick = { onRemove(bet.id) }) { Text("Remove bet", color = LossRed) }
+                    var confirmRemove by remember { mutableStateOf(false) }
+                    androidx.compose.material3.IconButton(onClick = { confirmRemove = true }) {
+                        androidx.compose.material3.Icon(Icons.Filled.Delete, contentDescription = "Remove bet", tint = LossRed)
+                    }
+                    if (confirmRemove) androidx.compose.material3.AlertDialog(
+                        onDismissRequest = { confirmRemove = false },
+                        title = { Text("Remove this bet?") },
+                        text = { Text("The bet and its stake will be deleted. You can undo it right after.") },
+                        confirmButton = { TextButton(onClick = { confirmRemove = false; onRemove(bet.id) }) { Text("Remove", color = LossRed) } },
+                        dismissButton = { TextButton(onClick = { confirmRemove = false }) { Text("Keep it") } }
+                    )
                 }
             }
         }

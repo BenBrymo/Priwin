@@ -28,7 +28,7 @@ object SlipShare {
             s.legs.mapIndexed { i, leg ->
                 val tp = leg.pick
                 LegLine(
-                    i + 1, "${tp.homeDisplay} v ${tp.awayDisplay}", tp.pick.label.substringBefore(" · "),
+                    i + 1, "${tp.homeDisplay} v ${tp.awayDisplay}", com.predictengines.app.data.LiteLabels.clean(tp.pick.label.substringBefore(" · ")),
                     tp.leagueName + " · " + DateUtils.kickoffLabelWithYear(tp.date, tp.time), marks[i]
                 )
             }
