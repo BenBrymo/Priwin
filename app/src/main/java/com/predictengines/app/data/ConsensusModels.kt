@@ -56,4 +56,8 @@ data class TopPick(
 )
 
 /** One corner line that held in more than half of a team's recorded games at its venue ([k] of [n]); [near] = the line sits near the team's average. */
-data class KornerTrend(val key: String, val label: String, val k: Int, val n: Int, val note: String, val near: Boolean)
+data class KornerTrend(
+    val key: String, val label: String, val k: Int, val n: Int, val note: String, val near: Boolean,
+    /** The metric's average over the n games, its average in the last [recentN] games and in the games before them ([recentN] = 0: too few games to tell). */
+    val avg: Double = 0.0, val recent: Double = 0.0, val early: Double = 0.0, val recentN: Int = 0
+)

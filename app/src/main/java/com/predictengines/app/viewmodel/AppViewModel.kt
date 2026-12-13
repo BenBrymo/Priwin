@@ -164,6 +164,8 @@ data class AppUiState(
     /** "Settle all leagues now" (Data tab): true while it runs, the line showing where it is, and the summary when it ends. */
     /** Which lists Priwin Picks shows: list source -> LiteLists.Mode name (missing = automatic). */
     val liteListModes: Map<String, String> = emptyMap(),
+    /** Lines the user picked for a game in place of the model's pick (see [com.predictengines.app.data.ListChoices]). */
+    val listChoices: Map<String, String> = emptyMap(),
     val settleAllBusy: Boolean = false,
     val settleAllNote: String = "",
     val settleProgress: Float = 0f,
@@ -309,6 +311,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     init {
+        com.predictengines.app.data.ListChoices.onChoose = { source, tp, key -> chooseOption(source, tp, key) }
         // Captain Planet re-reads the results whenever a pick is settled or ticked (after a short pause, so a burst counts once)
         viewModelScope.launch {
             _state.map { it.marks }.distinctUntilChanged().collectLatest {
@@ -320,7 +323,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         // The user's name links must be in place before any file is read, so every file sees the same names.
         val links = linksStore.load()
         TeamMatcher.setUserLinks(links.map { it.a to it.b })
-        _state.update { it.copy(players = savedPlayers.players, answeredReds = savedPlayers.answered, news = savedPlayers.news, leagues = leagues, kryptoModes = repo.kryptoModes(), liteListModes = repo.liteListModes(), kryptoConfig = repo.loadKryptoConfig(), lokiConfig = repo.loadLokiConfig(), hiddenLeagues = repo.hiddenLeagues(), duplicateLeagues = repo.duplicateLeagues(), marks = results.load(), nameLinks = links, extras = extrasStore.loadExtras(), autoSettleFrom = repo.autoSettleFrom(), listEntries = listPicks.load().values.toList(), cpBans = repo.captainBans(), cpConfig = repo.loadCaptainConfig(), postponed = repo.postponed(), bestOnly = repo.bestOnlyLists(), packAt = backup.packTime(), bets = betStore.load()) }
+        _state.update { it.copy(players = savedPlayers.players, answeredReds = savedPlayers.answered, news = savedPlayers.news, leagues = leagues, kryptoModes = repo.kryptoModes(), liteListModes = repo.liteListModes(), listChoices = repo.listChoices(), kryptoConfig = repo.loadKryptoConfig(), lokiConfig = repo.loadLokiConfig(), hiddenLeagues = repo.hiddenLeagues(), duplicateLeagues = repo.duplicateLeagues(), marks = results.load(), nameLinks = links, extras = extrasStore.loadExtras(), autoSettleFrom = repo.autoSettleFrom(), listEntries = listPicks.load().values.toList(), cpBans = repo.captainBans(), cpConfig = repo.loadCaptainConfig(), postponed = repo.postponed(), bestOnly = repo.bestOnlyLists(), packAt = backup.packTime(), bets = betStore.load()) }
         // the last known counts show at once; they are refreshed straight away, without scoring anything
         _state.update { it.copy(missingByLeague = repo.loadMissingCounts().filterKeys { id -> leagues.any { l -> l.id == id } }) }
         val start = leagues.firstOrNull { it.id == repo.lastLeagueId() } ?: leagues.first()
@@ -594,9 +597,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 tgl = TopPicksEngine.rank(gate(ListPicksStore.TEAM13, ptg), limit = FIRST_HALF_LIMIT, modes = modes, keep = keepFor(ListPicksStore.TEAM13))
                 tcl = TopPicksEngine.rank(gate(ListPicksStore.TEAMC65, ptc), limit = FIRST_HALF_LIMIT, modes = modes, keep = keepFor(ListPicksStore.TEAMC65))
                 ccl = TopPicksEngine.rank(gate(ListPicksStore.UNDER35, pcc), limit = FIRST_HALF_LIMIT, modes = modes, keep = keepFor(ListPicksStore.UNDER35))
-                korl = TopPicksEngine.rank(gate(ListPicksStore.KORNERS, pkor), limit = FIRST_HALF_LIMIT, modes = modes, keep = keepFor(ListPicksStore.KORNERS))
-                cdl = TopPicksEngine.rank(gate(ListPicksStore.CARDS, pcd), limit = FIRST_HALF_LIMIT, modes = modes, keep = keepFor(ListPicksStore.CARDS))
-                bpl = TopPicksEngine.rank(gate(ListPicksStore.BOOKINGS, pbp), limit = FIRST_HALF_LIMIT, modes = modes, keep = keepFor(ListPicksStore.BOOKINGS))
+                korl = TopPicksEngine.rank(gate(ListPicksStore.KORNERS, applyChoices(ListPicksStore.KORNERS, pkor)), limit = FIRST_HALF_LIMIT, modes = modes, keep = keepFor(ListPicksStore.KORNERS))
+                cdl = TopPicksEngine.rank(gate(ListPicksStore.CARDS, applyChoices(ListPicksStore.CARDS, pcd)), limit = FIRST_HALF_LIMIT, modes = modes, keep = keepFor(ListPicksStore.CARDS))
+                bpl = TopPicksEngine.rank(gate(ListPicksStore.BOOKINGS, applyChoices(ListPicksStore.BOOKINGS, pbp)), limit = FIRST_HALF_LIMIT, modes = modes, keep = keepFor(ListPicksStore.BOOKINGS))
                 capHeld = dropped.distinctBy { "${it.leagueId}|${it.date}|${it.home}|${it.away}|${it.pick.key}" }
                 trendAll = listOf("Top 20" to all, "Handicap" to hcp, "Over 1.5" to o15, "Loki" to lk, "Corners" to cr, ListPicksStore.H1U15 to u15, ListPicksStore.H1U25 to u25, ListPicksStore.H1O05 to po1, ListPicksStore.H2O05 to po2, ListPicksStore.TEAM13 to ptg, ListPicksStore.TEAMC65 to ptc, ListPicksStore.UNDER35 to pcc, null to tr).map { (n, l) -> n to gate(n ?: ListPicksStore.TOP, l) }
                 shown
@@ -604,7 +607,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             val trends = withContext(Dispatchers.IO) {
                 trendCands = trendAll
                 // built once: the same result is written down and shown below
-                buildTrends(trendAll).also { recordListPicks(top.first, top.second, top.third, held, loki, corners, it.ranked, capHeld, h15, h25, o1, o2, tgl, tcl, ccl, korl, cdl, bpl) }
+                buildTrends(trendAll).also { recordListPicks(top.first, top.second, top.third, held, loki, corners, it.ranked, capHeld, h15, h25, o1, o2, tgl, tcl, ccl, korl, cdl, bpl, replacedByChoice.toList()) }
             }
             if (gen == cacheGen.get()) {
                 topCache = top.first; handicapCache = top.second; over15Cache = top.third; lokiCache = loki; cornerCache = corners; h15Cache = h15; h25Cache = h25; o1Cache = o1; o2Cache = o2; tgCache = tgl; tcCache = tcl; ccCache = ccl; korCache = korl; cdCache = cdl; bpCache = bpl
@@ -830,7 +833,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         cc: List<TopPick> = emptyList(),
         kor: List<TopPick> = emptyList(),
         cds: List<TopPick> = emptyList(),
-        bkp: List<TopPick> = emptyList()
+        bkp: List<TopPick> = emptyList(),
+        replaced: List<Pair<String, List<TopPick>>> = emptyList()
     ) {
         fun entries(source: String, list: List<TopPick>) = list.map { tp ->
             ListPicksStore.Entry(
@@ -845,7 +849,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         listPicks.add(
             entries(ListPicksStore.TOP, top) + entries(ListPicksStore.HANDICAP, hcp) + entries(ListPicksStore.OVER15, o15) +
                 entries(ListPicksStore.TOP + hide, held.first) + entries(ListPicksStore.HANDICAP + hide, held.second) +
-                entries(ListPicksStore.OVER15 + hide, held.third) + entries(ListPicksStore.LOKI, loki) + entries(ListPicksStore.CORNERS, corners) + entries(ListPicksStore.H1U15, h15) + entries(ListPicksStore.H1U25, h25) + entries(ListPicksStore.H1O05, o1) + entries(ListPicksStore.H2O05, o2) + entries(ListPicksStore.TEAM13, tg) + entries(ListPicksStore.TEAMC65, tc) + entries(ListPicksStore.UNDER35, cc) + entries(ListPicksStore.KORNERS, kor) + entries(ListPicksStore.CARDS, cds) + entries(ListPicksStore.BOOKINGS, bkp) + entries(ListPicksStore.TRENDS, trends) +
+                entries(ListPicksStore.OVER15 + hide, held.third) + entries(ListPicksStore.LOKI, loki) + entries(ListPicksStore.CORNERS, corners) + entries(ListPicksStore.H1U15, h15) + entries(ListPicksStore.H1U25, h25) + entries(ListPicksStore.H1O05, o1) + entries(ListPicksStore.H2O05, o2) + entries(ListPicksStore.TEAM13, tg) + entries(ListPicksStore.TEAMC65, tc) + entries(ListPicksStore.UNDER35, cc) + entries(ListPicksStore.KORNERS, kor) + replaced.flatMap { (src, l) -> entries(src, l) } + entries(ListPicksStore.CARDS, cds) + entries(ListPicksStore.BOOKINGS, bkp) + entries(ListPicksStore.TRENDS, trends) +
                 entries(com.predictengines.app.data.CaptainPlanet.HIDDEN_SOURCE, captain)
         )
         _state.update { it.copy(listEntries = listPicks.load().values.toList(), cpBans = repo.captainBans(), cpConfig = repo.loadCaptainConfig()) }
@@ -1418,13 +1422,56 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     /** Chooses whether Priwin Picks shows a list: automatic, always or never. */
     fun setLiteListMode(source: String, mode: com.predictengines.app.data.LiteLists.Mode) {
         repo.setLiteListMode(source, mode)
-        _state.update { it.copy(liteListModes = repo.liteListModes()) }
+        _state.update { it.copy(liteListModes = repo.liteListModes(), listChoices = repo.listChoices()) }
+    }
+
+    /** Model picks replaced by the user's own choice during the current list build; they are recorded as "<list> · model". */
+    private val replacedByChoice = java.util.concurrent.CopyOnWriteArrayList<Pair<String, List<TopPick>>>()
+
+    /** Swaps in the line the user chose for each game of [source]; the model's own pick goes to [replacedByChoice]. */
+    private fun applyChoices(source: String, picks: List<TopPick>): List<TopPick> {
+        replacedByChoice.removeAll { it.first == source + com.predictengines.app.data.ListChoices.MODEL }
+        val choices = repo.listChoices()
+        if (choices.isEmpty()) return picks
+        val originals = ArrayList<TopPick>()
+        val out = picks.map { tp ->
+            val key = choices[com.predictengines.app.data.ListChoices.id(source, tp)] ?: return@map tp
+            val chosen = com.predictengines.app.data.ListChoices.apply(source, tp, key)
+            if (chosen == null) tp else { originals += tp; chosen }
+        }
+        if (originals.isNotEmpty()) replacedByChoice += (source + com.predictengines.app.data.ListChoices.MODEL) to originals
+        return out
+    }
+
+    /**
+     * The user picks [key] for a game of [source] (their app does not offer the model's pick), or null to go back to the model's pick.
+     * The model's pick stays recorded under "<list> · model" next to the user's choice.
+     */
+    fun chooseOption(source: String, tp: TopPick, key: String?) {
+        val gameId = com.predictengines.app.data.ListChoices.id(source, tp)
+        val old = repo.listChoices()[gameId]
+        val model = source + com.predictengines.app.data.ListChoices.MODEL
+        viewModelScope.launch(Dispatchers.IO) {
+            repo.setListChoice(gameId, key)
+            if (key != null) {
+                // the model's recorded pick (anything but the chosen line) moves aside
+                listPicks.relabel(tp.leagueId, tp.date, tp.home, tp.away, source, model) { it != key }
+            } else {
+                // back to the model: the user's line moves aside, the model's pick returns
+                if (old != null) listPicks.relabel(tp.leagueId, tp.date, tp.home, tp.away, source, "$source · yours") { it == old }
+                listPicks.relabel(tp.leagueId, tp.date, tp.home, tp.away, model, source) { true }
+            }
+            _state.update { it.copy(listChoices = repo.listChoices(), listEntries = listPicks.load().values.toList()) }
+            topCache = null
+            refreshTopPicks()
+        }
+        postMessage(if (key != null) "Your pick is now the pick for ${tp.homeDisplay} v ${tp.awayDisplay}." else "Back to the model's pick.")
     }
 
     /** Chooses what a Kryptonite does: warn only, push flagged picks to the bottom of their week, or hide them. */
     fun setKryptoMode(ruleId: String, mode: KryptoMode) {
         repo.setKryptoMode(ruleId, mode)
-        _state.update { it.copy(kryptoModes = repo.kryptoModes(), liteListModes = repo.liteListModes()) }
+        _state.update { it.copy(kryptoModes = repo.kryptoModes(), liteListModes = repo.liteListModes(), listChoices = repo.listChoices()) }
         topCache = null
         refreshTopPicks()
         postMessage("Kryptonite set to: ${mode.label}")
@@ -1519,7 +1566,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Re-reads the Kryptonite numbers and pick types, and rebuilds the flags when numbers changed. */
     private fun kryptoConfigChanged(numbersChanged: Boolean) {
-        _state.update { it.copy(kryptoModes = repo.kryptoModes(), liteListModes = repo.liteListModes(), kryptoConfig = repo.loadKryptoConfig()) }
+        _state.update { it.copy(kryptoModes = repo.kryptoModes(), liteListModes = repo.liteListModes(), listChoices = repo.listChoices(), kryptoConfig = repo.loadKryptoConfig()) }
         if (numbersChanged) afterPlayersChanged() else { topCache = null; refreshTopPicks() }
     }
 
@@ -1973,7 +2020,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     val extras = withContext(Dispatchers.IO) { extrasStore.loadExtras() }
                     savedPlayers = withContext(Dispatchers.IO) { playersStore.load() }
                     invalidateCache()
-                    _state.update { it.copy(players = savedPlayers.players, answeredReds = savedPlayers.answered, news = savedPlayers.news, leagues = leagues, kryptoModes = repo.kryptoModes(), liteListModes = repo.liteListModes(), kryptoConfig = repo.loadKryptoConfig(), lokiConfig = repo.loadLokiConfig(), hiddenLeagues = repo.hiddenLeagues(), duplicateLeagues = repo.duplicateLeagues(), marks = marks, nameLinks = links, extras = extras, autoSettleFrom = repo.autoSettleFrom(), listEntries = listPicks.load().values.toList(), cpBans = repo.captainBans(), cpConfig = repo.loadCaptainConfig(), trendConfig = repo.loadTrendConfig(), postponed = repo.postponed(), bestOnly = repo.bestOnlyLists(), packAt = backup.packTime()) }
+                    _state.update { it.copy(players = savedPlayers.players, answeredReds = savedPlayers.answered, news = savedPlayers.news, leagues = leagues, kryptoModes = repo.kryptoModes(), liteListModes = repo.liteListModes(), listChoices = repo.listChoices(), kryptoConfig = repo.loadKryptoConfig(), lokiConfig = repo.loadLokiConfig(), hiddenLeagues = repo.hiddenLeagues(), duplicateLeagues = repo.duplicateLeagues(), marks = marks, nameLinks = links, extras = extras, autoSettleFrom = repo.autoSettleFrom(), listEntries = listPicks.load().values.toList(), cpBans = repo.captainBans(), cpConfig = repo.loadCaptainConfig(), trendConfig = repo.loadTrendConfig(), postponed = repo.postponed(), bestOnly = repo.bestOnlyLists(), packAt = backup.packTime()) }
                     val start = leagues.firstOrNull { it.id == repo.lastLeagueId() } ?: leagues.first()
                     selectLeague(start.id)
     }

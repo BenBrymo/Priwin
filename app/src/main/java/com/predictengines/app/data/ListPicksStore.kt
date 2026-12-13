@@ -125,6 +125,10 @@ class ListPicksStore(context: Context) {
             }
         }
         if (!changed) return false
+        return save(all)
+    }
+
+    private fun save(all: Map<String, Entry>): Boolean {
         try {
             val tmp = File(file.parentFile, "list_picks.tmp")
             android.util.JsonWriter(java.io.OutputStreamWriter(java.io.FileOutputStream(tmp), Charsets.UTF_8).buffered(64 * 1024)).use { w ->
@@ -148,6 +152,19 @@ class ListPicksStore(context: Context) {
         }
         memo = (file.lastModified() to file.length()) to all
         return true
+    }
+
+    /**
+     * Moves one game's recorded picks of [from] to [to] (those whose key passes [only]). Used when the user picks another line
+     * for a game: the model's own pick is kept under "<list> · model" so both can be compared. Returns true when something moved.
+     */
+    fun relabel(leagueId: String, date: String, home: String, away: String, from: String, to: String, only: (String) -> Boolean): Boolean {
+        val all = LinkedHashMap(load())
+        val prefix = "$leagueId|$date|$home|$away|$from|"
+        val moving = all.values.filter { it.id.startsWith(prefix) && only(it.key) }
+        if (moving.isEmpty()) return false
+        for (e in moving) { all.remove(e.id); val m = e.copy(source = to); all[m.id] = m }
+        return save(all)
     }
 
     /** The recorded list picks of one game. */

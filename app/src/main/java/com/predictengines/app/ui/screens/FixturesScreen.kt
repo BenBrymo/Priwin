@@ -483,6 +483,16 @@ private fun TopPicksList(
                 accentColor = if (slipHistory.badWeeks > 0) LossRed else WinGreen
             ) {}
         }
+        if (source in com.predictengines.app.data.ListChoices.SOURCES) item(key = "choices_$prefix") {
+            val rec = remember(state.listChoices, state.listEntries, state.marks, source) { com.predictengines.app.data.ListChoices.record(source, state.listChoices, state.listEntries, state.marks) }
+            if (state.listChoices.keys.any { it.startsWith("$source|") }) AppCard(
+                title = "Your choices",
+                subtitle = "games where you picked another line than the model's first pick",
+                accentColor = IndigoPrimary
+            ) {
+                Text("Your choices: ${rec.first.first} of ${rec.first.second} right · the model's first picks in those games: ${rec.second.first} of ${rec.second.second} right", style = MaterialTheme.typography.labelMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = TextPrimary)
+            }
+        }
         item(key = "flexrec_$prefix") {
             // how a flex would have done in the past weeks (a week's games cut into slips of about 25 to 30)
             val fh = remember(state.listEntries, state.marks, state.leagues, source) { com.predictengines.app.data.FlexPlan.history(state, source) }

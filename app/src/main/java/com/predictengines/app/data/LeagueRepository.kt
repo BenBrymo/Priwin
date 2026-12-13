@@ -142,6 +142,14 @@ class LeagueRepository(context: Context) {
     fun liteListModes(): Map<String, String> =
         prefs.all.filter { (k, v) -> k.startsWith("lite_list_") && v is String }.map { (k, v) -> k.removePrefix("lite_list_") to (v as String) }.toMap()
 
+    /** The lines the user picked in place of the model's pick: "list|league|date|home|away" -> selection key. */
+    fun listChoices(): Map<String, String> =
+        prefs.all.filter { (k, v) -> k.startsWith("choice_") && v is String }.map { (k, v) -> k.removePrefix("choice_") to (v as String) }.toMap()
+
+    fun setListChoice(id: String, key: String?) {
+        if (key == null) prefs.edit().remove("choice_$id").apply() else prefs.edit().putString("choice_$id", key).apply()
+    }
+
     fun setLiteListMode(source: String, mode: LiteLists.Mode) {
         if (mode == LiteLists.Mode.AUTO) prefs.edit().remove("lite_list_$source").apply()
         else prefs.edit().putString("lite_list_$source", mode.name).apply()

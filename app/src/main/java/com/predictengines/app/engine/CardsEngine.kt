@@ -44,7 +44,7 @@ object CardsEngine {
     private fun fmt(v: Double) = String.format(Locale.US, "%.1f", v)
 
     /** One (own, opponent) pair per past game the team played at the venue; null counts are skipped. */
-    private fun samples(mode: Mode, team: String, atHome: Boolean, matches: List<Match>): List<Pair<Int, Int>> = matches.mapNotNull { m ->
+    private fun samples(mode: Mode, team: String, atHome: Boolean, matches: List<Match>): List<Pair<Int, Int>> = matches.sortedBy { com.predictengines.app.data.DateUtils.parse(it.date)?.toEpochDay() ?: 0L }.mapNotNull { m ->
         val x = m.extras ?: return@mapNotNull null
         val hc = x.homeCards ?: return@mapNotNull null
         val ac = x.awayCards ?: return@mapNotNull null
@@ -62,23 +62,27 @@ object CardsEngine {
         val out = ArrayList<KornerTrend>()
         val ownKey = if (homeSide) mode.home else mode.away
         val oppKey = if (homeSide) mode.away else mode.home
+        val tot = { p: Pair<Int, Int> -> p.first + p.second }
+        val own = { p: Pair<Int, Int> -> p.first }
+        val opp = { p: Pair<Int, Int> -> p.second }
         val avgTotal = s.map { it.first + it.second }.average()
         val avgOwn = s.map { it.first }.average()
         val avgOpp = s.map { it.second }.average()
         val matchName = if (mode == Mode.CARDS) "Match cards" else "Match booking points"
-        fun add(key: String, label: String, note: String, avg: Double, line: Double, reach: Double, test: (Pair<Int, Int>) -> Boolean) {
+        fun add(key: String, label: String, note: String, avg: Double, line: Double, reach: Double, value: (Pair<Int, Int>) -> Int, test: (Pair<Int, Int>) -> Boolean) {
             val k = s.count(test)
-            if (k * 2 > n) out.add(KornerTrend(key, label, k, n, note, Math.abs(line - avg) <= reach))
+            val mo = KornersEngine.momentum(s.map(value))
+            if (k * 2 > n) out.add(KornerTrend(key, label, k, n, note, Math.abs(line - avg) <= reach, avg, mo?.second ?: 0.0, mo?.third ?: 0.0, if (mo != null) 3 else 0))
         }
         for (line in if (wide) mode.totalWide else mode.totalNarrow) {
-            add("${mode.total}O${fmt(line)}", "$matchName over ${fmt(line)}", "$team $where: ${matchName.lowercase()} over ${fmt(line)}", avgTotal, line, mode.reachTotal * 2) { it.first + it.second > line }
-            add("${mode.total}U${fmt(line)}", "$matchName under ${fmt(line)}", "$team $where: ${matchName.lowercase()} under ${fmt(line)}", avgTotal, line, mode.reachTotal * 2) { it.first + it.second < line }
+            add("${mode.total}O${fmt(line)}", "$matchName over ${fmt(line)}", "$team $where: ${matchName.lowercase()} over ${fmt(line)}", avgTotal, line, mode.reachTotal * 2, tot) { it.first + it.second > line }
+            add("${mode.total}U${fmt(line)}", "$matchName under ${fmt(line)}", "$team $where: ${matchName.lowercase()} under ${fmt(line)}", avgTotal, line, mode.reachTotal * 2, tot) { it.first + it.second < line }
         }
         for (line in if (wide) mode.sideWide else mode.sideNarrow) {
-            add("${ownKey}O${fmt(line)}", "$team $noun over ${fmt(line)}", "$team $where: own $noun over ${fmt(line)}", avgOwn, line, mode.reachSide) { it.first > line }
-            add("${ownKey}U${fmt(line)}", "$team $noun under ${fmt(line)}", "$team $where: own $noun under ${fmt(line)}", avgOwn, line, mode.reachSide) { it.first < line }
-            add("${oppKey}O${fmt(line)}", "$other $noun over ${fmt(line)}", "$team $where: opponent $noun over ${fmt(line)}", avgOpp, line, mode.reachSide) { it.second > line }
-            add("${oppKey}U${fmt(line)}", "$other $noun under ${fmt(line)}", "$team $where: opponent $noun under ${fmt(line)}", avgOpp, line, mode.reachSide) { it.second < line }
+            add("${ownKey}O${fmt(line)}", "$team $noun over ${fmt(line)}", "$team $where: own $noun over ${fmt(line)}", avgOwn, line, mode.reachSide, own) { it.first > line }
+            add("${ownKey}U${fmt(line)}", "$team $noun under ${fmt(line)}", "$team $where: own $noun under ${fmt(line)}", avgOwn, line, mode.reachSide, own) { it.first < line }
+            add("${oppKey}O${fmt(line)}", "$other $noun over ${fmt(line)}", "$team $where: opponent $noun over ${fmt(line)}", avgOpp, line, mode.reachSide, opp) { it.second > line }
+            add("${oppKey}U${fmt(line)}", "$other $noun under ${fmt(line)}", "$team $where: opponent $noun under ${fmt(line)}", avgOpp, line, mode.reachSide, opp) { it.second < line }
         }
         return out
     }
@@ -87,16 +91,9 @@ object CardsEngine {
     fun trendList(mode: Mode, home: String, away: String, matches: List<Match>): List<KornerTrend> =
         trends(mode, home, away, true, matches, wide = true) + trends(mode, away, home, false, matches, wide = true)
 
-    /** The game's tracked selection (the best record among the usual lines), or null when neither team has a trend. */
-    fun best(mode: Mode, home: String, away: String, matches: List<Match>): CornerListPick? {
-        val all = trends(mode, home, away, true, matches, false) + trends(mode, away, home, false, matches, false)
-        if (all.isEmpty()) return null
-        val byKey = all.groupBy { it.key }
-        fun score(l: List<KornerTrend>) = l.map { it.k * 100.0 / it.n }.average() + 100.0 * (l.size - 1)
-        val (key, list) = byKey.entries.maxWithOrNull(
-            compareBy<Map.Entry<String, List<KornerTrend>>> { score(it.value) }.thenBy { it.value.sumOf { t -> t.n } }
-        )!!
-        val label = list.first().label + " · " + list.joinToString("; ") { "${it.note} (${it.k}/${it.n})" }
-        return CornerListPick(key, label, list.map { ConsensusVote("${mode.source} ${it.k}/${it.n}", it.k * 100.0 / it.n) })
-    }
+    /** The game's tracked selection: the obvious first pick from every line that passed, or null when neither team has a trend. */
+    fun best(mode: Mode, home: String, away: String, matches: List<Match>): CornerListPick? =
+        KornersEngine.pick(trendList(mode, home, away, matches), mode.source, unitOf(mode))
+
+    fun unitOf(mode: Mode) = if (mode == Mode.POINTS) 5.0 else 1.0
 }

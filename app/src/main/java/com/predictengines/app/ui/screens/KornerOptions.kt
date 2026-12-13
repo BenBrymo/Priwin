@@ -59,11 +59,12 @@ internal object KornerNA {
 
 /** "Options for this game" under a Korners pick: the first choice and alternatives from the lines that passed, each with its reason. */
 @Composable
-internal fun KornerOptions(tp: TopPick) {
+internal fun KornerOptions(tp: TopPick, source: String, choices: Map<String, String>) {
     if (tp.pick.trends.isEmpty()) return
     val ctx = LocalContext.current
     remember { KornerNA.load(ctx) }
     val gid = KornerNA.gameId(tp)
+    val chosen = choices[com.predictengines.app.data.ListChoices.id(source, tp)]
     var open by rememberSaveable(gid) { mutableStateOf(false) }
     val off = KornerNA.marks.filter { it.startsWith(gid) }.map { it.removePrefix(gid) }.toSet()
     val unit = if (tp.pick.trends.firstOrNull()?.key?.startsWith("P") == true) 5.0 else 1.0
@@ -80,18 +81,22 @@ internal fun KornerOptions(tp: TopPick) {
             Column {
                 Column {
                     Text(o.label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = if (isFirst) WinGreen else TextPrimary)
-                    o.trends.forEach {
-                        Text("${it.note} (${it.k}/${it.n})", style = MaterialTheme.typography.labelSmall, color = DrawAmber)
+                    o.reasons.forEach {
+                        Text(it, style = MaterialTheme.typography.labelSmall, color = DrawAmber)
                     }
                     when {
-                        o.conflict != null -> Text(o.conflict, style = MaterialTheme.typography.labelSmall, color = LossRed)
+                        o.key == chosen -> Text("Your choice", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = IndigoPrimary)
                         isFirst -> {}
-                        first != null && o.rate >= first.rate -> Text("as strong as the first choice", style = MaterialTheme.typography.labelSmall, color = TextMuted)
-                        first != null -> Text("backup: ${pct(o)} against ${pct(first)} for the first choice", style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                        first != null && o.rate >= first.rate -> Text("as strong as the first pick", style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                        first != null -> Text("backup: ${pct(o)} against ${pct(first)} for the first pick", style = MaterialTheme.typography.labelSmall, color = TextMuted)
                     }
-                    if (!o.near) Text("far from the team's average: a safe line but a low one", style = MaterialTheme.typography.labelSmall, color = TextMuted)
                 }
-                TextButton(onClick = { KornerNA.toggle(ctx, gid + o.key) }) { Text("Not on my app", color = TextMuted, style = MaterialTheme.typography.labelSmall) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (o.key != tp.pick.key) TextButton(onClick = { com.predictengines.app.data.ListChoices.onChoose?.invoke(source, tp, o.key) }) {
+                        Text("Use this pick", color = IndigoPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall)
+                    }
+                    TextButton(onClick = { KornerNA.toggle(ctx, gid + o.key) }) { Text("Not on my app", color = TextMuted, style = MaterialTheme.typography.labelSmall) }
+                }
             }
         }
     }
@@ -99,12 +104,15 @@ internal fun KornerOptions(tp: TopPick) {
     if (first == null) {
         Text("No line left for this game: every line is marked not on your app.", style = MaterialTheme.typography.labelMedium, color = TextMuted)
     } else {
-        Text("First choice", style = MaterialTheme.typography.labelSmall, color = TextMuted)
+        Text("First pick", style = MaterialTheme.typography.labelSmall, color = TextMuted)
         optionRow(first, first, true)
         if (opts.alternatives.isNotEmpty()) {
             Text("Alternatives", style = MaterialTheme.typography.labelSmall, color = TextMuted, modifier = Modifier.padding(top = 8.dp))
             opts.alternatives.forEach { optionRow(it, first, false) }
         }
+    }
+    if (chosen != null) TextButton(onClick = { com.predictengines.app.data.ListChoices.onChoose?.invoke(source, tp, null) }) {
+        Text("Back to the model's pick", color = IndigoPrimary, style = MaterialTheme.typography.labelMedium)
     }
     if (opts.dropped.isNotEmpty()) {
         Text("Not on your app", style = MaterialTheme.typography.labelSmall, color = TextMuted, modifier = Modifier.padding(top = 8.dp))

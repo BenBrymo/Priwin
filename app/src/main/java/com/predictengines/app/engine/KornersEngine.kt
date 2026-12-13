@@ -21,10 +21,19 @@ object KornersEngine {
     private val WIDE_TOTAL = listOf(7.5, 8.5, 9.5, 10.5, 11.5, 12.5)
     private val WIDE_SIDE = listOf(1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5)
 
+
+    /** Momentum of a series in date order: the average, the last 3 games' average and the average before them (needs 6+ games). */
+    internal fun momentum(v: List<Int>): Triple<Double, Double, Double>? {
+        if (v.size < 6) return null
+        val recent = v.takeLast(3).average()
+        val early = v.dropLast(3).average()
+        return Triple(v.average(), recent, early)
+    }
+
     private fun fmt(v: Double) = String.format(Locale.US, "%.1f", v)
 
     /** One (own corners, opponent corners) pair per past game the team played at the venue. */
-    private fun samples(team: String, atHome: Boolean, matches: List<Match>): List<Pair<Int, Int>> = matches.mapNotNull { m ->
+    private fun samples(team: String, atHome: Boolean, matches: List<Match>): List<Pair<Int, Int>> = matches.sortedBy { com.predictengines.app.data.DateUtils.parse(it.date)?.toEpochDay() ?: 0L }.mapNotNull { m ->
         val x = m.extras ?: return@mapNotNull null
         val h = x.homeCorners ?: return@mapNotNull null
         val a = x.awayCorners ?: return@mapNotNull null
@@ -40,25 +49,29 @@ object KornersEngine {
         val out = ArrayList<KornerTrend>()
         val ownKey = if (homeSide) "TC_H_" else "TC_A_"
         val oppKey = if (homeSide) "TC_A_" else "TC_H_"
+        val tot = { p: Pair<Int, Int> -> p.first + p.second }
+        val own = { p: Pair<Int, Int> -> p.first }
+        val opp = { p: Pair<Int, Int> -> p.second }
         val avgTotal = s.map { it.first + it.second }.average()
         val avgOwn = s.map { it.first }.average()
         val avgOpp = s.map { it.second }.average()
-        fun add(key: String, label: String, note: String, avg: Double, line: Double, reach: Double, test: (Pair<Int, Int>) -> Boolean) {
+        fun add(key: String, label: String, note: String, avg: Double, line: Double, reach: Double, value: (Pair<Int, Int>) -> Int, test: (Pair<Int, Int>) -> Boolean) {
             val k = s.count(test)
-            if (k * 2 > n) out.add(KornerTrend(key, label, k, n, note, Math.abs(line - avg) <= reach))
+            val mo = KornersEngine.momentum(s.map(value))
+            if (k * 2 > n) out.add(KornerTrend(key, label, k, n, note, Math.abs(line - avg) <= reach, avg, mo?.second ?: 0.0, mo?.third ?: 0.0, if (mo != null) 3 else 0))
         }
         for (line in if (wide) WIDE_TOTAL else TOTAL_LINES) {
-            add("C_O${fmt(line)}", "Match corners over ${fmt(line)}", "$team $where: match corners over ${fmt(line)}", avgTotal, line, 2.0) { it.first + it.second > line }
-            add("C_U${fmt(line)}", "Match corners under ${fmt(line)}", "$team $where: match corners under ${fmt(line)}", avgTotal, line, 2.0) { it.first + it.second < line }
+            add("C_O${fmt(line)}", "Match corners over ${fmt(line)}", "$team $where: match corners over ${fmt(line)}", avgTotal, line, 2.0, tot) { it.first + it.second > line }
+            add("C_U${fmt(line)}", "Match corners under ${fmt(line)}", "$team $where: match corners under ${fmt(line)}", avgTotal, line, 2.0, tot) { it.first + it.second < line }
         }
         for (line in if (wide) WIDE_SIDE else OWN_LINES) {
             val who = if (homeSide) team else team
-            add("${ownKey}O${fmt(line)}", "$who corners over ${fmt(line)}", "$team $where: own corners over ${fmt(line)}", avgOwn, line, 1.5) { it.first > line }
-            add("${ownKey}U${fmt(line)}", "$who corners under ${fmt(line)}", "$team $where: own corners under ${fmt(line)}", avgOwn, line, 1.5) { it.first < line }
+            add("${ownKey}O${fmt(line)}", "$who corners over ${fmt(line)}", "$team $where: own corners over ${fmt(line)}", avgOwn, line, 1.5, own) { it.first > line }
+            add("${ownKey}U${fmt(line)}", "$who corners under ${fmt(line)}", "$team $where: own corners under ${fmt(line)}", avgOwn, line, 1.5, own) { it.first < line }
         }
         for (line in if (wide) WIDE_SIDE else OPP_LINES) {
-            add("${oppKey}O${fmt(line)}", "$other corners over ${fmt(line)}", "$team $where: opponent corners over ${fmt(line)}", avgOpp, line, 1.5) { it.second > line }
-            add("${oppKey}U${fmt(line)}", "$other corners under ${fmt(line)}", "$team $where: opponent corners under ${fmt(line)}", avgOpp, line, 1.5) { it.second < line }
+            add("${oppKey}O${fmt(line)}", "$other corners over ${fmt(line)}", "$team $where: opponent corners over ${fmt(line)}", avgOpp, line, 1.5, opp) { it.second > line }
+            add("${oppKey}U${fmt(line)}", "$other corners under ${fmt(line)}", "$team $where: opponent corners under ${fmt(line)}", avgOpp, line, 1.5, opp) { it.second < line }
         }
         return out
     }
@@ -67,65 +80,74 @@ object KornersEngine {
     fun trendList(home: String, away: String, matches: List<Match>): List<KornerTrend> =
         trends(home, away, true, matches, wide = true) + trends(away, home, false, matches, wide = true)
 
-    /** The game's tracked Korners selection (the best record among the usual lines), or null when neither team has a trend. */
-    fun best(home: String, away: String, matches: List<Match>): CornerListPick? {
-        val all = trends(home, away, true, matches, false) + trends(away, home, false, matches, false)
-        if (all.isEmpty()) return null
-        val byKey = all.groupBy { it.key }
-        fun score(l: List<KornerTrend>) = l.map { it.k * 100.0 / it.n }.average() + 100.0 * (l.size - 1)
-        val (key, list) = byKey.entries.maxWithOrNull(
-            compareBy<Map.Entry<String, List<KornerTrend>>> { score(it.value) }.thenBy { it.value.sumOf { t -> t.n } }
-        )!!
-        val label = list.first().label + " · " + list.joinToString("; ") { "${it.note} (${it.k}/${it.n})" }
-        return CornerListPick(key, label, list.map { ConsensusVote("Korners ${it.k}/${it.n}", it.k * 100.0 / it.n) })
+    /** The game's tracked Korners selection: the obvious first pick from every line that passed, or null when neither team has a trend. */
+    fun best(home: String, away: String, matches: List<Match>): CornerListPick? =
+        pick(trendList(home, away, matches), "Korners", 1.0)
+
+    /** The first pick of [all] (see [options]) as the list's tracked selection, its reasons joined into the label. */
+    fun pick(all: List<KornerTrend>, source: String, unit: Double): CornerListPick? {
+        val o = options(all, emptySet(), 0, unit).first ?: return null
+        return CornerListPick(o.key, o.label + " · " + o.reasons.joinToString("; "), o.trends.map { ConsensusVote("$source ${it.k}/${it.n}", it.k * 100.0 / it.n) })
     }
 
     // ---- options for one game ------------------------------------------------------------------
 
-    /** One selection of the game with everything that backs it. [conflict] says when another trend leaves it a narrow window. */
-    data class Option(val key: String, val label: String, val trends: List<KornerTrend>, val score: Double, val near: Boolean, val conflict: String?) {
+    /** One selection of the game with everything that backs it and the [reasons] to show for it. */
+    data class Option(val key: String, val label: String, val trends: List<KornerTrend>, val score: Double, val near: Boolean, val reasons: List<String>) {
         val rate: Double get() = trends.map { it.k * 100.0 / it.n }.average()
+        val conflict: String? get() = null
     }
 
     data class Options(val first: Option?, val alternatives: List<Option>, val all: List<Option>, val dropped: List<Option>)
 
     private val KEY = Regex("^(.*)_([OU])(\\d+\\.\\d)$")
 
+    private fun oneDecimal(v: Double) = String.format(Locale.US, "%.1f", v)
+
     /**
-     * The first choice and up to three alternatives, leaving out the selections in [off] (not offered by the user's app).
-     * Lines near the team's average come first; a line that another trend squeezes into a 1-2 corner window is marked risky.
+     * The first pick and up to [maxAlternatives] alternatives, leaving out the selections in [off] (not offered by the user's app).
+     * Each selection is weighed the way a bettor would: how often it held (k/n), how far the team's average sits on the safe side of
+     * the line, whether the recent games point the same way (momentum), and whether another trend squeezes it into a 1-2 step window
+     * (then it ranks lower; a wide window is fine). Nothing is flagged risky: the weighing decides the order.
      */
     fun options(trends: List<KornerTrend>, off: Set<String>, maxAlternatives: Int = 3, unit: Double = 1.0): Options {
         val groups = trends.groupBy { it.key }
         data class Parsed(val key: String, val metric: String, val over: Boolean, val line: Double)
         val parsed = groups.keys.mapNotNull { k -> KEY.matchEntire(k)?.let { Parsed(k, it.groupValues[1], it.groupValues[2] == "O", it.groupValues[3].toDouble()) } }.associateBy { it.key }
-        fun rec(l: List<KornerTrend>) = l.joinToString(" + ") { "${it.k}/${it.n}" }
         val all = groups.map { (key, l) ->
             val p = parsed[key]
-            var conflict: String? = null
-            if (p != null) for (o in parsed.values) {
-                if (o.metric != p.metric || o.over == p.over) continue
-                val lo = if (p.over) p.line else o.line
-                val hi = if (p.over) o.line else p.line
-                if (hi <= lo || hi - lo > 2.0 * unit) continue
-                val width = ((hi - lo) / unit).toInt().coerceAtLeast(1)
-                val first = (lo + 0.5).toInt()
-                val window = if (width == 1) "exactly $first" else "$first or ${first + 1}"
-                val others = groups.getValue(o.key)
-                val other = others.first()
-                // the opposite trend sets a floor (it went over a line) or a ceiling (it went under a line) for the usual corners
-                val subject = other.label.substringBefore(if (o.over) " over" else " under")
-                val more = if (unit > 1.0) (Math.ceil(o.line / unit) * unit).toInt() else (o.line + 0.5).toInt()
-                val fewer = if (unit > 1.0) (Math.floor(o.line / unit) * unit).toInt() else (o.line - 0.5).toInt()
-                val usual = if (o.over) "usually reach $more or more" else "usually stay at $fewer or fewer"
-                val mine = if (p.over) "Over ${fmt(p.line)}" else "Under ${fmt(p.line)}"
-                conflict = "RISKY, very little room. ${others.joinToString(" and ") { "${it.note} (${it.k}/${it.n})" }}, so $subject $usual."
-                break
+            var score = l.map { it.k * 100.0 / it.n }.average() + 100.0 * (l.size - 1)
+            val reasons = ArrayList<String>()
+            l.forEach { reasons += "${it.note} (${it.k}/${it.n})" }
+            if (p != null) {
+                val avg = l.map { it.avg }.filter { it > 0 }.average().takeIf { !it.isNaN() }
+                if (avg != null) {
+                    val margin = (if (p.over) avg - p.line else p.line - avg) / avg
+                    score += margin.coerceIn(-0.5, 1.0) * 30
+                    if (margin > 0.15) reasons += "average ${oneDecimal(avg)} against the line ${oneDecimal(p.line)}"
+                }
+                var mom = 0
+                for (t in l) {
+                    if (t.recentN == 0) continue
+                    val ratio = if (t.early > 0) t.recent / t.early else if (t.recent > 0) 2.0 else 1.0
+                    val up = ratio >= 1.2
+                    val down = ratio <= 0.8
+                    val agrees = (p.over && up) || (!p.over && down)
+                    val against = (p.over && down) || (!p.over && up)
+                    if (agrees) { mom += 1; reasons += (if (up) "rising" else "falling") + ": ${oneDecimal(t.early)} in the earlier games, ${oneDecimal(t.recent)} in the last ${t.recentN}" }
+                    if (against) mom -= 1
+                }
+                score += mom * 8
+                // another trend of the same metric in the other direction that leaves only a 1-2 step window
+                val squeezed = parsed.values.any { o ->
+                    o.metric == p.metric && o.over != p.over &&
+                        (if (p.over) o.line - p.line else p.line - o.line).let { it > 0 && it <= 2.0 * unit }
+                }
+                if (squeezed) score -= 25
             }
-            Option(key, l.first().label, l, l.map { it.k * 100.0 / it.n }.average() + 100.0 * (l.size - 1), l.any { it.near }, conflict)
+            Option(key, l.first().label, l, score, l.any { it.near }, reasons)
         }
-        fun rank(o: Option) = o.score - (if (o.conflict != null) 15 else 0)
-        val order = compareByDescending<Option> { it.near }.thenByDescending { rank(it) }.thenByDescending { it.trends.sumOf { t -> t.n } }
+        val order = compareByDescending<Option> { it.score }.thenByDescending { it.trends.sumOf { t -> t.n } }
         val live = all.filter { it.key !in off }.sortedWith(order)
         return Options(live.firstOrNull(), live.drop(1).take(maxAlternatives), all.sortedBy { it.key }, all.filter { it.key in off })
     }

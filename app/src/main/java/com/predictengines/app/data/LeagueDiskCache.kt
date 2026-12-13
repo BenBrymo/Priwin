@@ -84,13 +84,13 @@ class LeagueDiskCache(context: Context) {
             o.put("u35", arr(v) { x -> JSONArray().put(x.model).put(x.confidence) })
         }
         fx.summary?.kornerTrends?.takeIf { it.isNotEmpty() }?.let { v ->
-            o.put("kt", arr(v) { x -> JSONArray().put(x.key).put(x.label).put(x.k).put(x.n).put(x.note).put(x.near) })
+            o.put("kt", arr(v) { x -> JSONArray().put(x.key).put(x.label).put(x.k).put(x.n).put(x.note).put(x.near).put(x.avg).put(x.recent).put(x.early).put(x.recentN) })
         }
         fx.summary?.cardTrends?.takeIf { it.isNotEmpty() }?.let { v ->
-            o.put("cdt", arr(v) { x -> JSONArray().put(x.key).put(x.label).put(x.k).put(x.n).put(x.note).put(x.near) })
+            o.put("cdt", arr(v) { x -> JSONArray().put(x.key).put(x.label).put(x.k).put(x.n).put(x.note).put(x.near).put(x.avg).put(x.recent).put(x.early).put(x.recentN) })
         }
         fx.summary?.bookTrends?.takeIf { it.isNotEmpty() }?.let { v ->
-            o.put("bpt", arr(v) { x -> JSONArray().put(x.key).put(x.label).put(x.k).put(x.n).put(x.note).put(x.near) })
+            o.put("bpt", arr(v) { x -> JSONArray().put(x.key).put(x.label).put(x.k).put(x.n).put(x.note).put(x.near).put(x.avg).put(x.recent).put(x.early).put(x.recentN) })
         }
         fx.summary?.corner?.let { cp ->
             o.put("cr", JSONObject().put("k", cp.key).put("l", cp.label)
@@ -192,13 +192,13 @@ class LeagueDiskCache(context: Context) {
                     f.optJSONObject("cu")?.let { c -> CornerListPick(c.getString("k"), c.getString("l"), list(c.getJSONArray("v")) { x -> (x as JSONArray).let { ConsensusVote(it.getString(0), it.getDouble(1)) } }) },
                     f.optJSONArray("u35")?.let { a -> list(a) { x -> (x as JSONArray).let { ConsensusVote(it.getString(0), it.getDouble(1)) } } }
                         ?: emptyList(),
-                    f.optJSONArray("kt")?.let { a -> list(a) { x -> (x as JSONArray).let { KornerTrend(it.getString(0), it.getString(1), it.getInt(2), it.getInt(3), it.getString(4), it.getBoolean(5)) } } }
+                    f.optJSONArray("kt")?.let { a -> list(a) { x -> (x as JSONArray).let { KornerTrend(it.getString(0), it.getString(1), it.getInt(2), it.getInt(3), it.getString(4), it.getBoolean(5), it.optDouble(6, 0.0), it.optDouble(7, 0.0), it.optDouble(8, 0.0), it.optInt(9, 0)) } } }
                         ?: emptyList(),
                     f.optJSONObject("cd")?.let { c -> CornerListPick(c.getString("k"), c.getString("l"), list(c.getJSONArray("v")) { x -> (x as JSONArray).let { ConsensusVote(it.getString(0), it.getDouble(1)) } }) },
-                    f.optJSONArray("cdt")?.let { a -> list(a) { x -> (x as JSONArray).let { KornerTrend(it.getString(0), it.getString(1), it.getInt(2), it.getInt(3), it.getString(4), it.getBoolean(5)) } } }
+                    f.optJSONArray("cdt")?.let { a -> list(a) { x -> (x as JSONArray).let { KornerTrend(it.getString(0), it.getString(1), it.getInt(2), it.getInt(3), it.getString(4), it.getBoolean(5), it.optDouble(6, 0.0), it.optDouble(7, 0.0), it.optDouble(8, 0.0), it.optInt(9, 0)) } } }
                         ?: emptyList(),
                     f.optJSONObject("bp")?.let { c -> CornerListPick(c.getString("k"), c.getString("l"), list(c.getJSONArray("v")) { x -> (x as JSONArray).let { ConsensusVote(it.getString(0), it.getDouble(1)) } }) },
-                    f.optJSONArray("bpt")?.let { a -> list(a) { x -> (x as JSONArray).let { KornerTrend(it.getString(0), it.getString(1), it.getInt(2), it.getInt(3), it.getString(4), it.getBoolean(5)) } } }
+                    f.optJSONArray("bpt")?.let { a -> list(a) { x -> (x as JSONArray).let { KornerTrend(it.getString(0), it.getString(1), it.getInt(2), it.getInt(3), it.getString(4), it.getBoolean(5), it.optDouble(6, 0.0), it.optDouble(7, 0.0), it.optDouble(8, 0.0), it.optInt(9, 0)) } } }
                         ?: emptyList()
                 )
             } else null
