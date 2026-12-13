@@ -102,6 +102,30 @@ object KornersEngine {
 
     private val KEY = Regex("^(.*)_([OU])(\\d+\\.\\d)$")
 
+    /**
+     * One plain line for a trend, starting with whose games it is: the record, the average, and how the last 3 games differ from
+     * the games before when the change is 20% or more. "Den Haag away: own corners under 8.5 (7/7). They average about 4. Last 3 games: about 2, down from about 4 before."
+     */
+    internal fun reasonOf(t: KornerTrend): String {
+        val noun = when {
+            t.key.startsWith("C_") || t.key.startsWith("TC_") -> "corners"
+            t.key.startsWith("K") -> "cards"
+            else -> "points"
+        }
+        val total = t.key.length > 1 && t.key[1] == '_' && !t.key.startsWith("TC_")
+        val opponent = t.note.contains(": opponent ")
+        val who = when { total -> "The games average"; opponent -> "Opponents average"; else -> "They average" }
+        val got = when { total -> "the games had"; opponent -> "opponents got"; else -> "they got" }
+        val sb = StringBuilder("${t.note} (${t.k}/${t.n}).")
+        if (t.avg > 0) sb.append(" $who about ${Math.round(t.avg)} $noun.")
+        if (t.recentN > 0) {
+            val ratio = if (t.early > 0) t.recent / t.early else if (t.recent > 0) 2.0 else 1.0
+            if (ratio >= 1.2 || ratio <= 0.8)
+                sb.append(" In the last ${t.recentN} games $got about ${Math.round(t.recent)}, ${if (ratio >= 1.2) "up" else "down"} from about ${Math.round(t.early)} before.")
+        }
+        return sb.toString()
+    }
+
     private fun oneDecimal(v: Double) = String.format(Locale.US, "%.1f", v)
 
     /**
@@ -118,13 +142,12 @@ object KornersEngine {
             val p = parsed[key]
             var score = l.map { it.k * 100.0 / it.n }.average() + 100.0 * (l.size - 1)
             val reasons = ArrayList<String>()
-            l.forEach { reasons += "${it.note} (${it.k}/${it.n})" }
+            l.forEach { reasons += reasonOf(it) }
             if (p != null) {
                 val avg = l.map { it.avg }.filter { it > 0 }.average().takeIf { !it.isNaN() }
                 if (avg != null) {
                     val margin = (if (p.over) avg - p.line else p.line - avg) / avg
                     score += margin.coerceIn(-0.5, 1.0) * 30
-                    if (margin > 0.15) reasons += "average ${oneDecimal(avg)} against the line ${oneDecimal(p.line)}"
                 }
                 var mom = 0
                 for (t in l) {
@@ -134,7 +157,7 @@ object KornersEngine {
                     val down = ratio <= 0.8
                     val agrees = (p.over && up) || (!p.over && down)
                     val against = (p.over && down) || (!p.over && up)
-                    if (agrees) { mom += 1; reasons += (if (up) "rising" else "falling") + ": ${oneDecimal(t.early)} in the earlier games, ${oneDecimal(t.recent)} in the last ${t.recentN}" }
+                    if (agrees) mom += 1
                     if (against) mom -= 1
                 }
                 score += mom * 8
