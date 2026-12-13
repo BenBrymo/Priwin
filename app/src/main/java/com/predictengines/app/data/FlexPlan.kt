@@ -59,6 +59,19 @@ object FlexPlan {
             }
         }
 
+        /** The same as [sentence], as short lines: how many weeks, then the weeks it would have won and the weeks it would have lost. */
+        fun lines(flex: Int): List<String> {
+            if (weekCount == 0) return listOf("Flex $flex: no settled week yet")
+            val fmt = java.time.format.DateTimeFormatter.ofPattern("MMM d", java.util.Locale.ENGLISH)
+            fun name(i: Int) = if (i < starts.size) "Week of ${starts[i].format(fmt)}" else "week ${i + 1}"
+            val won = weeks.indices.filter { i -> weeks[i].all { it <= flex } }
+            val lost = weeks.indices.filter { it !in won }
+            val out = arrayListOf("Flex $flex: would have won ${won.size} of $weekCount ${if (weekCount == 1) "week" else "weeks"}")
+            if (won.isNotEmpty() && lost.isNotEmpty()) out += "Won: " + won.joinToString(", ") { name(it) }
+            if (lost.isNotEmpty()) out += "Lost: " + lost.joinToString(", ") { name(it) }
+            return out
+        }
+
         fun line(flex: Int): String =
             if (weekCount == 0) "no settled week yet"
             else "would have won ${weeksWon(flex)} of the last $weekCount ${if (weekCount == 1) "week" else "weeks"}"

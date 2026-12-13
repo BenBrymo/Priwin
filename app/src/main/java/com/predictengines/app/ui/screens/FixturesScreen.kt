@@ -504,7 +504,19 @@ private fun TopPicksList(
                 subtitle = "A week of games cut into slips of about 25 to 30; a slip lands when no more than the flex of its games lose",
                 accentColor = WinGreen
             ) {
-                (1..3).forEach { f -> Text(fh.sentence(f), style = MaterialTheme.typography.labelMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = if (fh.weeksWon(f) == fh.weekCount) WinGreen else TextPrimary) }
+                (1..3).forEach { f ->
+                    fh.lines(f).forEachIndexed { i, t ->
+                        Text(
+                            t, style = MaterialTheme.typography.labelMedium.let { if (i == 0) it else MaterialTheme.typography.labelSmall },
+                            fontWeight = if (i == 0) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Normal,
+                            color = when {
+                                i == 0 -> if (fh.weeksWon(f) == fh.weekCount) WinGreen else if (fh.weeksWon(f) == 0) LossRed else TextPrimary
+                                t.startsWith("Lost") -> LossRed
+                                else -> TextMuted
+                            }
+                        )
+                    }
+                }
             }
         }
         if (header != null) item { header() }
