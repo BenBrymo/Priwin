@@ -89,7 +89,7 @@ private object SlipCache {
     }
 }
 
-/** One slip card per 8 picks of a week's list (one pick per game). */
+/** One slip card per Flex-plan slip of a week's list (one pick per game). */
 internal fun LazyListScope.slipItems(
     keyBase: String, ranked: List<Pair<Int, TopPick>>, listName: String, source: String,
     state: AppUiState, onOpen: (TopPick) -> Unit, weekTitle: String = "", only: Set<Int>? = null

@@ -169,6 +169,37 @@ object BrymoEngine {
         return BrymoResult(home.tags.toList(), away.tags.toList(), all, best)
     }
 
+    private class GoalRates(val avg: Double, val o15: Double, val o25: Double, val u25: Double, val u35: Double)
+
+    private fun goalRates(team: String, matches: List<Match>): GoalRates? {
+        val goals = matches.filter { it.homeTeam == team || it.awayTeam == team }.map { it.homeGoals + it.awayGoals }
+        if (goals.isEmpty()) return null
+        val n = goals.size.toDouble()
+        return GoalRates(
+            goals.average(), goals.count { it > 1 } * 100 / n, goals.count { it >= 3 } * 100 / n,
+            goals.count { it < 3 } * 100 / n, goals.count { it < 4 } * 100 / n
+        )
+    }
+
+    /**
+     * The goals line for a game, the Brymo way: a team averaging 3.0+ goals is High Scoring, any other is Low Scoring.
+     * Two High Scoring teams = Over 2.5 (their best over-2.5 rate). Two Low Scoring teams = Under 2.5 when both stay under
+     * 2.5 in most games, else Under 3.5 (their best rate). A mix = Over 1.5 (their best over-1.5 rate). Each game gets one line.
+     * Returns the key and the confidence (%), or null without a record for both teams.
+     */
+    fun goalLine(homeTeam: String, awayTeam: String, matches: List<Match>): Pair<String, Double>? {
+        val h = goalRates(homeTeam, matches) ?: return null
+        val a = goalRates(awayTeam, matches) ?: return null
+        val hHigh = h.avg >= 3.0
+        val aHigh = a.avg >= 3.0
+        return when {
+            hHigh && aHigh -> "O2.5" to max(h.o25, a.o25)
+            !hHigh && !aHigh ->
+                if (h.u25 > 50 && a.u25 > 50) "U2.5" to max(h.u25, a.u25) else "U3.5" to max(h.u35, a.u35)
+            else -> "O1.5" to max(h.o15, a.o15)
+        }
+    }
+
     fun predict(homeTeam: String, awayTeam: String, matches: List<Match>): BrymoResult {
         val homeTags = analyzeTeam(homeTeam, matches)
         val awayTags = analyzeTeam(awayTeam, matches)

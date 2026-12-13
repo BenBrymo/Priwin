@@ -127,7 +127,7 @@ fun FixturesScreen(
     val leagueListState = androidx.compose.runtime.saveable.rememberSaveable(state.selected?.id, saver = androidx.compose.foundation.lazy.LazyListState.Saver) {
         androidx.compose.foundation.lazy.LazyListState()
     }
-    val tabTodayR = com.predictengines.app.ui.components.rememberAsync(state.fixtures, state.topPicks, state.handicapPicks, state.over15Picks, state.lokiPicks, state.cornerPicks, state.h1u15Picks, state.h1u25Picks, state.h1o05Picks, state.h2o05Picks, state.teamGoalPicks, state.teamCornerPicks, state.totalCornerPicks, state.kornerPicks, state.trendPicks, state.cardPicks, state.bookingPicks, now) {
+    val tabTodayR = com.predictengines.app.ui.components.rememberAsync(state.fixtures, state.topPicks, state.handicapPicks, state.over15Picks, state.lokiPicks, state.cornerPicks, state.h1u15Picks, state.h1u25Picks, state.h1o05Picks, state.h2o05Picks, state.teamGoalPicks, state.teamCornerPicks, state.totalCornerPicks, state.kornerPicks, state.trendPicks, state.cardPicks, state.bookingPicks, state.over25Picks, state.under25Picks, now) {
         listOf(
             Countdown.anyToday(state.fixtures.map { it.fixture.date to it.fixture.time }, now),
             Countdown.anyToday(state.topPicks.map { it.date to it.time }, now),
@@ -145,14 +145,16 @@ fun FixturesScreen(
             Countdown.anyToday(state.kornerPicks.map { it.date to it.time }, now),
             Countdown.anyToday(state.trendPicks.map { it.date to it.time }, now),
             Countdown.anyToday(state.cardPicks.map { it.date to it.time }, now),
-            Countdown.anyToday(state.bookingPicks.map { it.date to it.time }, now)
+            Countdown.anyToday(state.bookingPicks.map { it.date to it.time }, now),
+            Countdown.anyToday(state.over25Picks.map { it.date to it.time }, now),
+            Countdown.anyToday(state.under25Picks.map { it.date to it.time }, now)
         )
     }
-    val tabToday = tabTodayR ?: List(17) { false }
+    val tabToday = tabTodayR ?: List(19) { false }
     // lists Captain Planet hid (you approved) lose their tab; their picks are still tracked
     val hiddenLists = remember(state.cpBans) { com.predictengines.app.data.CaptainPlanet.hiddenLists(state.cpBans) }
-    val listOfSection = remember { mapOf(2 to "Top 20", 3 to "Handicap", 4 to "Over 1.5", 5 to "Loki", 6 to "Corners", 7 to "1H Under 1.5", 8 to "1H Under 2.5", 9 to "1H Over 0.5", 10 to "2H Over 0.5", 11 to "Team 1-3 goals", 12 to "Corners Over", 13 to "Under 3.5", 15 to "Korners", 16 to "Cards", 17 to "Booking points") }
-    val shownSections = remember(hiddenLists) { (0..17).filter { listOfSection[it] !in hiddenLists } }
+    val listOfSection = remember { mapOf(2 to "Top 20", 3 to "Handicap", 4 to "Over 1.5", 5 to "Loki", 6 to "Corners", 7 to "1H Under 1.5", 8 to "1H Under 2.5", 9 to "1H Over 0.5", 10 to "2H Over 0.5", 11 to "Team 1-3 goals", 12 to "Corners Over", 13 to "Under 3.5", 15 to "Korners", 16 to "Cards", 17 to "Booking points", 18 to "Over 2.5", 19 to "Under 2.5") }
+    val shownSections = remember(hiddenLists) { (0..19).filter { listOfSection[it] !in hiddenLists } }
     val crumbCtx = androidx.compose.ui.platform.LocalContext.current
     androidx.compose.runtime.LaunchedEffect(section) { com.predictengines.app.CrashLog.crumb(crumbCtx, "Fixtures list ${listOfSection[section] ?: if (section == 14) "Trends" else section.toString()}") }
     androidx.compose.runtime.LaunchedEffect(shownSections) { if (section !in shownSections) section = 0 }
@@ -218,6 +220,12 @@ fun FixturesScreen(
             if ("Under 3.5" !in hiddenLists) Tab(selected = section == 13, onClick = { section = 13 }, text = {
                 TabLabel("Under 3.5", tabToday[12])
             })
+            if ("Over 2.5" !in hiddenLists) Tab(selected = section == 18, onClick = { section = 18 }, text = {
+                TabLabel("Over 2.5", tabToday[17])
+            })
+            if ("Under 2.5" !in hiddenLists) Tab(selected = section == 19, onClick = { section = 19 }, text = {
+                TabLabel("Under 2.5", tabToday[18])
+            })
             if ("Korners" !in hiddenLists) Tab(selected = section == 15, onClick = { section = 15 }, text = {
                 TabLabel("Korners", tabToday[13])
             })
@@ -258,8 +266,8 @@ fun FixturesScreen(
             else if (section == 4) TopPicksList(
                 state, onOpenTopPick, onDecide = onDecide, onBestOnly = onBestOnly, allPicks = state.over15Picks, prefix = "o", source = "Over 1.5", showBest = false,
                 title = "Over 1.5 goals of each week",
-                subtitle = "every pick per week across all leagues · backed by Poisson and/or Stats, both backing it first · tap a card to open the analysis",
-                emptyText = "No upcoming games have Poisson or Stats backing Over 1.5 goals yet."
+                subtitle = "Brymo's goals line: a mix of a High and a Low Scoring team (or any game that fits no other goals line) · the higher team's over-1.5 rate is the percentage · tap a card to open the analysis",
+                emptyText = "No upcoming games have an Over 1.5 pick yet."
             )
             else if (section == 5) TopPicksList(
                 state, onOpenTopPick, onDecide = onDecide, onBestOnly = onBestOnly, allPicks = state.lokiPicks, prefix = "l", source = "Loki", showBest = false,
@@ -312,8 +320,20 @@ fun FixturesScreen(
             else if (section == 13) TopPicksList(
                 state, onOpenTopPick, onDecide = onDecide, onBestOnly = onBestOnly, allPicks = state.totalCornerPicks, prefix = "u35", source = "Under 3.5", showBest = false,
                 title = "Under 3.5 goals, each week",
-                subtitle = "every game where Poisson and/or Stats give Under 3.5 goals 75%+ · both models backing it first, then the higher percentage · tap a card to open the analysis",
-                emptyText = "No upcoming games have an Under 3.5 pick at 75%+ yet."
+                subtitle = "Brymo's goals line: both teams Low Scoring (average under 3 goals a game) but not both mostly under 2.5 · the higher team's under-3.5 rate is the percentage · tap a card to open the analysis",
+                emptyText = "No upcoming games have an Under 3.5 pick yet."
+            )
+            else if (section == 18) TopPicksList(
+                state, onOpenTopPick, onDecide = onDecide, onBestOnly = onBestOnly, allPicks = state.over25Picks, prefix = "o25", source = "Over 2.5", showBest = false,
+                title = "Over 2.5 goals, each week",
+                subtitle = "Brymo's goals line: both teams High Scoring (average 3 goals or more a game) · the higher team's over-2.5 rate is the percentage · tap a card to open the analysis",
+                emptyText = "No upcoming games have an Over 2.5 pick yet."
+            )
+            else if (section == 19) TopPicksList(
+                state, onOpenTopPick, onDecide = onDecide, onBestOnly = onBestOnly, allPicks = state.under25Picks, prefix = "u25", source = "Under 2.5", showBest = false,
+                title = "Under 2.5 goals, each week",
+                subtitle = "Brymo's goals line: both teams Low Scoring and both under 2.5 goals in most of their games · the higher team's under-2.5 rate is the percentage · tap a card to open the analysis",
+                emptyText = "No upcoming games have an Under 2.5 pick yet."
             )
             else if (section == 15) TopPicksList(
                 state, onOpenTopPick, onDecide = onDecide, onBestOnly = onBestOnly, allPicks = state.kornerPicks, prefix = "kor", source = "Korners", showBest = false,

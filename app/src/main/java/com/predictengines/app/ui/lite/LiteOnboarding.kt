@@ -63,7 +63,7 @@ private class IntroPage(val art: Int, val title: String, val body: String)
 
 private val INTRO = listOf(
     IntroPage(0, "Welcome to Priwin Picks", "Football predictions and ready-made slips, kept simple. Every pick comes with a clear tag so you know what you are looking at."),
-    IntroPage(1, "Ready-made slips", "This week's slips are groups of 8 games. The tag on each slip tells you how safe it is: Safer slip, Balanced or Long shot. Only lists with a good record are shown."),
+    IntroPage(1, "Ready-made slips", "This week's slips are cut by the Flex plan: each slip holds up to 30 games and still wins when a few of them lose. The tag on each slip tells you how safe it is: Safer slip, Balanced or Long shot. Only lists with a good record are shown."),
     IntroPage(2, "Build a Slip", "Mix picks from every list into your own slip. Shuffle for a new mix, lock the games you like, swap the ones you don't, then add it to My Bets to follow the results."),
     IntroPage(3, "Share and stay safe", "Share any slip as a picture with your friends. No pick is guaranteed to win, so only bet what you can afford to lose. You must be 18 or older.")
 )

@@ -156,7 +156,7 @@ private fun asBet(items: List<MixPick>): Bet {
 @Composable
 fun LiteBuilderScreen(state: AppUiState, insights: LiteInsights?, mixer: MixerState, onOpenPick: (TopPick) -> Unit) {
     val qualified = insights?.qualified ?: emptyMap()
-    val pool = remember(state.trendPicks, state.handicapPicks, state.cornerPicks, state.listRates, qualified, state.liteListModes, state.topPicks, state.over15Picks, state.kornerPicks, state.cardPicks, state.bookingPicks) { mixPool(state, qualified, insights?.unproven ?: emptySet()) }
+    val pool = remember(state.trendPicks, state.handicapPicks, state.cornerPicks, state.listRates, qualified, state.liteListModes, state.topPicks, state.over15Picks, state.kornerPicks, state.cardPicks, state.bookingPicks, state.over25Picks, state.under25Picks, state.totalCornerPicks) { mixPool(state, qualified, insights?.unproven ?: emptySet()) }
     // a new week or a data update gives a new pool: start over; otherwise keep what the user built
     LaunchedEffect(pool) {
         val key = pool.map { it.id }

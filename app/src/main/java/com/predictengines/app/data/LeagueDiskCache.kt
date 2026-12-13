@@ -83,6 +83,12 @@ class LeagueDiskCache(context: Context) {
         fx.summary?.under35?.takeIf { it.isNotEmpty() }?.let { v ->
             o.put("u35", arr(v) { x -> JSONArray().put(x.model).put(x.confidence) })
         }
+        fx.summary?.over25?.takeIf { it.isNotEmpty() }?.let { v ->
+            o.put("o25", arr(v) { x -> JSONArray().put(x.model).put(x.confidence) })
+        }
+        fx.summary?.under25?.takeIf { it.isNotEmpty() }?.let { v ->
+            o.put("u25", arr(v) { x -> JSONArray().put(x.model).put(x.confidence) })
+        }
         fx.summary?.kornerTrends?.takeIf { it.isNotEmpty() }?.let { v ->
             o.put("kt", arr(v) { x -> JSONArray().put(x.key).put(x.label).put(x.k).put(x.n).put(x.note).put(x.near).put(x.avg).put(x.recent).put(x.early).put(x.recentN) })
         }
@@ -199,7 +205,9 @@ class LeagueDiskCache(context: Context) {
                         ?: emptyList(),
                     f.optJSONObject("bp")?.let { c -> CornerListPick(c.getString("k"), c.getString("l"), list(c.getJSONArray("v")) { x -> (x as JSONArray).let { ConsensusVote(it.getString(0), it.getDouble(1)) } }) },
                     f.optJSONArray("bpt")?.let { a -> list(a) { x -> (x as JSONArray).let { KornerTrend(it.getString(0), it.getString(1), it.getInt(2), it.getInt(3), it.getString(4), it.getBoolean(5), it.optDouble(6, 0.0), it.optDouble(7, 0.0), it.optDouble(8, 0.0), it.optInt(9, 0)) } } }
-                        ?: emptyList()
+                        ?: emptyList(),
+                    f.optJSONArray("o25")?.let { a -> list(a) { x -> (x as JSONArray).let { ConsensusVote(it.getString(0), it.getDouble(1)) } } } ?: emptyList(),
+                    f.optJSONArray("u25")?.let { a -> list(a) { x -> (x as JSONArray).let { ConsensusVote(it.getString(0), it.getDouble(1)) } } } ?: emptyList()
                 )
             } else null
             FixtureItem(

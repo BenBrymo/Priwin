@@ -100,6 +100,19 @@ object TopPicksEngine {
             )
         }
 
+    /** Brymo's goals line lists: "Over 2.5 goals" and "Under 2.5 goals" (one line per game, see BrymoEngine.goalLine). */
+    fun over25Candidates(league: League, items: List<FixtureItem>, now: LocalDateTime = LocalDateTime.now()): List<TopPick> =
+        upcoming(league, items, now) { fx ->
+            val votes = fx.summary?.over25?.takeIf { it.isNotEmpty() } ?: return@upcoming null
+            ConsensusPick(key = "O2.5", label = "Over 2.5 goals", group = "Over/Under", backers = votes, against = emptyList(), abstain = emptyList(), modelCount = 3, strength = votes.map { it.confidence }.average())
+        }
+
+    fun under25Candidates(league: League, items: List<FixtureItem>, now: LocalDateTime = LocalDateTime.now()): List<TopPick> =
+        upcoming(league, items, now) { fx ->
+            val votes = fx.summary?.under25?.takeIf { it.isNotEmpty() } ?: return@upcoming null
+            ConsensusPick(key = "U2.5", label = "Under 2.5 goals", group = "Over/Under", backers = votes, against = emptyList(), abstain = emptyList(), modelCount = 3, strength = votes.map { it.confidence }.average())
+        }
+
     /** "Under 3.5 goals" where Poisson and/or Stats give it 75%+. Two backers rank above one; then average confidence. */
     fun under35Candidates(league: League, items: List<FixtureItem>, now: LocalDateTime = LocalDateTime.now()): List<TopPick> =
         upcoming(league, items, now) { fx ->
@@ -130,6 +143,8 @@ object TopPicksEngine {
         }
         over15Candidates(league, items, now).forEach { add(it) }
         under35Candidates(league, items, now).forEach { add(it) }
+        over25Candidates(league, items, now).forEach { add(it) }
+        under25Candidates(league, items, now).forEach { add(it) }
         cornerCandidates(league, items, now).forEach { add(it) }
         return out
     }

@@ -138,6 +138,14 @@ class ListPicksStore(context: Context) {
         return save(all)
     }
 
+    /** Removes every pick of the given lists from what is written down (used once, when a list is replaced). */
+    fun removeSources(sources: Set<String>): Boolean {
+        val all = load()
+        val kept = all.filterValues { it.source !in sources }
+        if (kept.size == all.size) return false
+        return save(kept)
+    }
+
     private fun save(all: Map<String, Entry>): Boolean {
         try {
             val tmp = File(file.parentFile, "list_picks.tmp")
@@ -199,12 +207,14 @@ class ListPicksStore(context: Context) {
         const val TEAM13 = "Team 1-3 goals"
         const val TEAMC65 = "Corners Over"
         const val UNDER35 = "Under 3.5"
+        const val OVER25 = "Over 2.5"
+        const val UNDER25 = "Under 2.5"
         const val KORNERS = "Korners"
         const val CARDS = "Cards"
         const val BOOKINGS = "Booking points"
         const val TRENDS = "Trends"
-        val SOURCES = listOf(TOP, HANDICAP, OVER15, LOKI, CORNERS, H1U15, H1U25, H1O05, H2O05, TEAM13, TEAMC65, UNDER35, KORNERS, CARDS, BOOKINGS, TRENDS)
+        val SOURCES = listOf(TOP, HANDICAP, OVER15, LOKI, CORNERS, H1U15, H1U25, H1O05, H2O05, TEAM13, TEAMC65, UNDER35, OVER25, UNDER25, KORNERS, CARDS, BOOKINGS, TRENDS)
         /** The lists the Trends tab groups its picks under, in the order they are shown. */
-        val GROUPS = listOf(TOP, HANDICAP, OVER15, LOKI, CORNERS, H1U15, H1U25, H1O05, H2O05, TEAM13, TEAMC65, UNDER35, KORNERS, CARDS, BOOKINGS)
+        val GROUPS = listOf(TOP, HANDICAP, OVER15, LOKI, CORNERS, H1U15, H1U25, H1O05, H2O05, TEAM13, TEAMC65, UNDER35, OVER25, UNDER25, KORNERS, CARDS, BOOKINGS)
     }
 }

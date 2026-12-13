@@ -162,7 +162,7 @@ internal fun packStale(state: AppUiState): Int? {
     return if (days >= STALE_DAYS) days else null
 }
 
-/** This week's ready-made slips of 8, by list. */
+/** This week's ready-made slips (split by the Flex plan), by list. */
 @Composable
 fun LiteSlipsScreen(state: AppUiState, insights: LiteInsights?, onOpenPick: (TopPick) -> Unit) {
     val qualified = insights?.qualified ?: emptyMap()
@@ -172,8 +172,6 @@ fun LiteSlipsScreen(state: AppUiState, insights: LiteInsights?, onOpenPick: (Top
     val picks = com.predictengines.app.data.LiteLists.picksOf(state, source)
     val unproven = source in (insights?.unproven ?: emptySet())
     val ranked = remember(picks, source) { weekRanked(picks, source) }
-    val rest = (1..ALL_SLIPS).toSet() - (qualified[source] ?: emptySet())
-    val restCount = remember(ranked, source, rest, state.listRates) { Slips.build(ranked) { legChance(state, source, it) }.count { it.number in rest } }
     val flexHistory = remember(source, state.listEntries, state.marks, state.leagues) { com.predictengines.app.data.FlexPlan.history(state, source) }
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
@@ -213,19 +211,6 @@ fun LiteSlipsScreen(state: AppUiState, insights: LiteInsights?, onOpenPick: (Top
                 ) {}
             }
             flexItems("lite_flex_$source", ranked, source, source, state, flexHistory, onOpenPick)
-            slipItems("lite_$source", ranked, source, source, state, onOpenPick, only = qualified[source])
-            if (!unproven) {
-                // the rest of the list's weekly slips, below the proven ones, marked as not proven yet
-                if (restCount > 0) {
-                    item {
-                        AppCard(
-                            title = com.predictengines.app.data.LiteLists.TAG, subtitle = "The slips below have not earned their place yet.",
-                            accentColor = DrawAmber
-                        ) {}
-                    }
-                    slipItems("lite_${source}_rest", ranked, source, source, state, onOpenPick, only = rest)
-                }
-            }
         }
     }
 }

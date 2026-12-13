@@ -1,6 +1,6 @@
 package com.predictengines.app.data
 
-/** Bet slips: a week's ranked picks of one list, cut into slips of 8 different games. */
+/** Bet slips: a week's ranked picks of one list, cut by the Flex plan (about 25 to 30 different games per slip). [SIZE] is only the size of the quality-check slips used for the Report and for which lists qualify; it is not shown. */
 object Slips {
     const val SIZE = 8
 
@@ -60,7 +60,7 @@ object Slips {
     const val WON_MIN = 6
 
     /** Settled slips (rebuilt the way they are shown) of the given lists that were fully won or had 6+ picks right, newest week first. */
-    fun won(entries: Collection<ListPicksStore.Entry>, marks: Map<String, PredictionRecord>, sources: Collection<String>, size: Int = SIZE): List<WonSlip> {
+    fun won(entries: Collection<ListPicksStore.Entry>, marks: Map<String, PredictionRecord>, sources: Collection<String>): List<WonSlip> {
         val out = ArrayList<WonSlip>()
         for (source in sources) {
             val mine = entries.filter { it.source == source }
@@ -69,7 +69,7 @@ object Slips {
                 val seen = HashSet<String>()
                 val legs = wk.sortedWith(compareByDescending<ListPicksStore.Entry> { it.strength }.thenBy { it.date })
                     .filter { seen.add("${it.leagueId}|${it.date}|${it.home}|${it.away}") }
-                legs.chunked(size).forEachIndexed { i, chunk ->
+                cut(legs).forEachIndexed { i, chunk ->
                     if (!chunk.all { marks[it.id] != null }) return@forEachIndexed
                     val right = chunk.count { marks[it.id]?.correct == true }
                     if (chunk.size >= WON_MIN && chunk.size - right <= 1) out += WonSlip(week, source, i + 1, right, chunk.size, chunk)
@@ -81,12 +81,18 @@ object Slips {
 
     /**
      * [ranked] is the week's picks, strongest first, with their rank. Only the strongest pick of each game is kept,
-     * so no slip holds the same game twice; then every [size] picks make a slip (the last may be short).
+     * so no slip holds the same game twice; then the Flex plan cuts them into even slips.
      */
-    fun build(ranked: List<Pair<Int, TopPick>>, size: Int = SIZE, chance: (TopPick) -> Pair<Double, Double>?): List<Slip> {
+    /** Cuts a week's games into the Flex plan's slips (even parts of at most 30). */
+    fun <T> cut(legs: List<T>): List<List<T>> {
+        var from = 0
+        return FlexPlan.sizes(legs.size).map { n -> legs.subList(from, from + n).also { from += n } }
+    }
+
+    fun build(ranked: List<Pair<Int, TopPick>>, chance: (TopPick) -> Pair<Double, Double>?): List<Slip> {
         val seen = HashSet<String>()
         val legs = ranked.filter { (_, tp) -> seen.add("${tp.leagueId}|${tp.date}|${tp.home}|${tp.away}") }
             .map { (rank, tp) -> chance(tp).let { c -> Leg(rank, tp, c?.first, c?.second) } }
-        return legs.chunked(size).mapIndexed { i, l -> Slip(i + 1, l, size) }
+        return cut(legs).mapIndexed { i, l -> Slip(i + 1, l, l.size) }
     }
 }
