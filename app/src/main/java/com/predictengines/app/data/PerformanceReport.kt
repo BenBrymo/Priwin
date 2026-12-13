@@ -12,7 +12,7 @@ import kotlin.math.sqrt
 object PerformanceReport {
 
     const val ALL_LISTS = "All lists"
-    val LISTS = listOf("Top 20", "Handicap", "Over 1.5", "Loki", "Corners", "1H Under 1.5", "1H Under 2.5", "1H Over 0.5", "2H Over 0.5", "Team 1-3 goals", "Corners Over", "Under 3.5", "Korners", "Trends")
+    val LISTS = listOf("Top 20", "Handicap", "Over 1.5", "Loki", "Corners", "1H Under 1.5", "1H Under 2.5", "1H Over 0.5", "2H Over 0.5", "Team 1-3 goals", "Corners Over", "Under 3.5", "Korners", "Cards", "Booking points", "Trends")
 
     enum class Window(val label: String) {
         ALL("All time"), SEASON("This season"), WEEKS12("Last 12 weeks"), WEEKS4("Last 4 weeks")
@@ -209,6 +209,12 @@ object PerformanceReport {
         key == "TG_H" -> "Home team scores 1-3"
         key == "TG_A" -> "Away team scores 1-3"
         key.startsWith("C_") -> "Corners " + key.drop(2).replace("_", " ")
+        key.startsWith("K_") -> "Match cards " + (if (key.getOrNull(2) == 'O') "over " else "under ") + key.drop(3)
+        key.startsWith("KC_H_") -> "Home team cards " + (if (key.getOrNull(5) == 'O') "over " else "under ") + key.drop(6)
+        key.startsWith("KC_A_") -> "Away team cards " + (if (key.getOrNull(5) == 'O') "over " else "under ") + key.drop(6)
+        key.startsWith("P_") -> "Match booking points " + (if (key.getOrNull(2) == 'O') "over " else "under ") + key.drop(3)
+        key.startsWith("PC_H_") -> "Home team booking points " + (if (key.getOrNull(5) == 'O') "over " else "under ") + key.drop(6)
+        key.startsWith("PC_A_") -> "Away team booking points " + (if (key.getOrNull(5) == 'O') "over " else "under ") + key.drop(6)
         key.startsWith("TC_H_") -> "Home team corners " + (if (key.getOrNull(5) == 'O') "over " else "under ") + key.drop(6)
         key.startsWith("TC_A_") -> "Away team corners " + (if (key.getOrNull(5) == 'O') "over " else "under ") + key.drop(6)
         key.length > 1 && key[0] == 'O' && key[1].isDigit() -> "Over " + key.drop(1)

@@ -28,12 +28,23 @@ object ResultJudge {
             key.startsWith("TG_") -> TeamGoalsEngine.judge(key, hg, ag)
             key.startsWith("C_") -> line(key.drop(2), x?.corners)
             key.startsWith("K_") -> line(key.drop(2), x?.cards)
+            key.startsWith("P_") -> line(key.drop(2), pointsOf(x, true)?.let { h -> pointsOf(x, false)?.let { a -> h + a } })
+            key.startsWith("PC_H_") -> line(key.drop(5), pointsOf(x, true))
+            key.startsWith("PC_A_") -> line(key.drop(5), pointsOf(x, false))
+            key.startsWith("KC_H_") -> line(key.drop(5), x?.homeCards)
+            key.startsWith("KC_A_") -> line(key.drop(5), x?.awayCards)
             key.startsWith("TC_H_") -> line(key.drop(5), x?.homeCorners)
             key.startsWith("TC_A_") -> line(key.drop(5), x?.awayCorners)
             key.length > 1 && (key[0] == 'O' || key[0] == 'U') -> line(key, total)
             key.startsWith("B:") -> handicap(key.removePrefix("B:"), home, away, hg, ag)
             else -> null
         }
+    }
+
+    /** A team's booking points (yellow 10, red 25) from its card and red counts; null when its cards are not known. */
+    private fun pointsOf(x: MatchExtras?, home: Boolean): Int? {
+        val cards = (if (home) x?.homeCards else x?.awayCards) ?: return null
+        return CardsEngine.points(cards, if (home) x?.homeReds else x?.awayReds)
     }
 
     /** "O2.5" / "U9.5" against a total; null when the total isn't known. */

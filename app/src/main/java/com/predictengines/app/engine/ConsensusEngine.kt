@@ -404,7 +404,8 @@ object ConsensusEngine {
         key.startsWith("H2_") -> FirstHalfEngine.GROUP_2H
         key.startsWith("TG_") -> TeamGoalsEngine.GROUP
         key.startsWith("C_") -> "Corners"
-        key.startsWith("K_") -> "Cards"
+        key.startsWith("K_") || key.startsWith("KC_") -> "Cards"
+        key.startsWith("P_") || key.startsWith("PC_") -> "Booking points"
         key.startsWith("TC_") -> "Team corners"
         key.startsWith("FTS") -> "First to score"
         key.startsWith("WTN") -> "Win to nil"

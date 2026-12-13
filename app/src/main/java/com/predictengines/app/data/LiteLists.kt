@@ -16,6 +16,8 @@ object LiteLists {
         "Corners Under" to ListPicksStore.CORNERS,
         "Corners Over" to ListPicksStore.TEAMC65,
         "Korners" to ListPicksStore.KORNERS,
+        "Cards" to ListPicksStore.CARDS,
+        "Booking points" to ListPicksStore.BOOKINGS,
         "Under 3.5" to ListPicksStore.UNDER35,
         "1H Under 1.5" to ListPicksStore.H1U15,
         "1H Under 2.5" to ListPicksStore.H1U25,
@@ -50,6 +52,8 @@ object LiteLists {
         ListPicksStore.CORNERS -> state.cornerPicks
         ListPicksStore.TEAMC65 -> state.teamCornerPicks
         ListPicksStore.KORNERS -> state.kornerPicks
+        ListPicksStore.CARDS -> state.cardPicks
+        ListPicksStore.BOOKINGS -> state.bookingPicks
         ListPicksStore.UNDER35 -> state.totalCornerPicks
         ListPicksStore.H1U15 -> state.h1u15Picks
         ListPicksStore.H1U25 -> state.h1u25Picks

@@ -95,7 +95,7 @@ object KornersEngine {
      * The first choice and up to three alternatives, leaving out the selections in [off] (not offered by the user's app).
      * Lines near the team's average come first; a line that another trend squeezes into a 1-2 corner window is marked risky.
      */
-    fun options(trends: List<KornerTrend>, off: Set<String>, maxAlternatives: Int = 3): Options {
+    fun options(trends: List<KornerTrend>, off: Set<String>, maxAlternatives: Int = 3, unit: Double = 1.0): Options {
         val groups = trends.groupBy { it.key }
         data class Parsed(val key: String, val metric: String, val over: Boolean, val line: Double)
         val parsed = groups.keys.mapNotNull { k -> KEY.matchEntire(k)?.let { Parsed(k, it.groupValues[1], it.groupValues[2] == "O", it.groupValues[3].toDouble()) } }.associateBy { it.key }
@@ -107,15 +107,17 @@ object KornersEngine {
                 if (o.metric != p.metric || o.over == p.over) continue
                 val lo = if (p.over) p.line else o.line
                 val hi = if (p.over) o.line else p.line
-                if (hi <= lo || hi - lo > 2.0) continue
-                val width = (hi - lo).toInt()
+                if (hi <= lo || hi - lo > 2.0 * unit) continue
+                val width = ((hi - lo) / unit).toInt().coerceAtLeast(1)
                 val first = (lo + 0.5).toInt()
                 val window = if (width == 1) "exactly $first" else "$first or ${first + 1}"
                 val others = groups.getValue(o.key)
                 val other = others.first()
                 // the opposite trend sets a floor (it went over a line) or a ceiling (it went under a line) for the usual corners
                 val subject = other.label.substringBefore(if (o.over) " over" else " under")
-                val usual = if (o.over) "usually reach ${(o.line + 0.5).toInt()} or more" else "usually stay at ${(o.line - 0.5).toInt()} or fewer"
+                val more = if (unit > 1.0) (Math.ceil(o.line / unit) * unit).toInt() else (o.line + 0.5).toInt()
+                val fewer = if (unit > 1.0) (Math.floor(o.line / unit) * unit).toInt() else (o.line - 0.5).toInt()
+                val usual = if (o.over) "usually reach $more or more" else "usually stay at $fewer or fewer"
                 val mine = if (p.over) "Over ${fmt(p.line)}" else "Under ${fmt(p.line)}"
                 conflict = "RISKY, very little room. ${others.joinToString(" and ") { "${it.note} (${it.k}/${it.n})" }}, so $subject $usual."
                 break

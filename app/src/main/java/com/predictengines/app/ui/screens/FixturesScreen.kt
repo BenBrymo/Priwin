@@ -127,7 +127,7 @@ fun FixturesScreen(
     val leagueListState = androidx.compose.runtime.saveable.rememberSaveable(state.selected?.id, saver = androidx.compose.foundation.lazy.LazyListState.Saver) {
         androidx.compose.foundation.lazy.LazyListState()
     }
-    val tabTodayR = com.predictengines.app.ui.components.rememberAsync(state.fixtures, state.topPicks, state.handicapPicks, state.over15Picks, state.lokiPicks, state.cornerPicks, state.h1u15Picks, state.h1u25Picks, state.h1o05Picks, state.h2o05Picks, state.teamGoalPicks, state.teamCornerPicks, state.totalCornerPicks, state.kornerPicks, state.trendPicks, now) {
+    val tabTodayR = com.predictengines.app.ui.components.rememberAsync(state.fixtures, state.topPicks, state.handicapPicks, state.over15Picks, state.lokiPicks, state.cornerPicks, state.h1u15Picks, state.h1u25Picks, state.h1o05Picks, state.h2o05Picks, state.teamGoalPicks, state.teamCornerPicks, state.totalCornerPicks, state.kornerPicks, state.trendPicks, state.cardPicks, state.bookingPicks, now) {
         listOf(
             Countdown.anyToday(state.fixtures.map { it.fixture.date to it.fixture.time }, now),
             Countdown.anyToday(state.topPicks.map { it.date to it.time }, now),
@@ -143,14 +143,16 @@ fun FixturesScreen(
             Countdown.anyToday(state.teamCornerPicks.map { it.date to it.time }, now),
             Countdown.anyToday(state.totalCornerPicks.map { it.date to it.time }, now),
             Countdown.anyToday(state.kornerPicks.map { it.date to it.time }, now),
-            Countdown.anyToday(state.trendPicks.map { it.date to it.time }, now)
+            Countdown.anyToday(state.trendPicks.map { it.date to it.time }, now),
+            Countdown.anyToday(state.cardPicks.map { it.date to it.time }, now),
+            Countdown.anyToday(state.bookingPicks.map { it.date to it.time }, now)
         )
     }
-    val tabToday = tabTodayR ?: List(15) { false }
+    val tabToday = tabTodayR ?: List(17) { false }
     // lists Captain Planet hid (you approved) lose their tab; their picks are still tracked
     val hiddenLists = remember(state.cpBans) { com.predictengines.app.data.CaptainPlanet.hiddenLists(state.cpBans) }
-    val listOfSection = remember { mapOf(2 to "Top 20", 3 to "Handicap", 4 to "Over 1.5", 5 to "Loki", 6 to "Corners", 7 to "1H Under 1.5", 8 to "1H Under 2.5", 9 to "1H Over 0.5", 10 to "2H Over 0.5", 11 to "Team 1-3 goals", 12 to "Corners Over", 13 to "Under 3.5", 15 to "Korners") }
-    val shownSections = remember(hiddenLists) { (0..15).filter { listOfSection[it] !in hiddenLists } }
+    val listOfSection = remember { mapOf(2 to "Top 20", 3 to "Handicap", 4 to "Over 1.5", 5 to "Loki", 6 to "Corners", 7 to "1H Under 1.5", 8 to "1H Under 2.5", 9 to "1H Over 0.5", 10 to "2H Over 0.5", 11 to "Team 1-3 goals", 12 to "Corners Over", 13 to "Under 3.5", 15 to "Korners", 16 to "Cards", 17 to "Booking points") }
+    val shownSections = remember(hiddenLists) { (0..17).filter { listOfSection[it] !in hiddenLists } }
     val crumbCtx = androidx.compose.ui.platform.LocalContext.current
     androidx.compose.runtime.LaunchedEffect(section) { com.predictengines.app.CrashLog.crumb(crumbCtx, "Fixtures list ${listOfSection[section] ?: if (section == 14) "Trends" else section.toString()}") }
     androidx.compose.runtime.LaunchedEffect(shownSections) { if (section !in shownSections) section = 0 }
@@ -218,6 +220,12 @@ fun FixturesScreen(
             })
             if ("Korners" !in hiddenLists) Tab(selected = section == 15, onClick = { section = 15 }, text = {
                 TabLabel("Korners", tabToday[13])
+            })
+            if ("Cards" !in hiddenLists) Tab(selected = section == 16, onClick = { section = 16 }, text = {
+                TabLabel("Cards", tabToday[15])
+            })
+            if ("Booking points" !in hiddenLists) Tab(selected = section == 17, onClick = { section = 17 }, text = {
+                TabLabel("Booking points", tabToday[16])
             })
             Tab(selected = section == 14, onClick = { section = 14 }, text = {
                 TabLabel("Trends", tabToday[14])
@@ -312,6 +320,18 @@ fun FixturesScreen(
                 title = "Korners, each week",
                 subtitle = "corner trends by venue: a team's own and its opponents' corners at home or away, over all past games, kept when more than half of at least 5 games passed (like 7/10) · tap a card to open the analysis",
                 emptyText = "No upcoming games have a Korners trend yet."
+            )
+            else if (section == 16) TopPicksList(
+                state, onOpenTopPick, onDecide = onDecide, onBestOnly = onBestOnly, allPicks = state.cardPicks, prefix = "cds", source = "Cards", showBest = false,
+                title = "Cards, each week",
+                subtitle = "card trends by venue: a team's own and its opponents' cards (yellow and red, each counting 1) at home or away, over all past games, kept when more than half of at least 5 games passed (like 7/10) · tap a card to open the analysis",
+                emptyText = "No upcoming games have a Cards trend yet (needs card columns in the matches file)."
+            )
+            else if (section == 17) TopPicksList(
+                state, onOpenTopPick, onDecide = onDecide, onBestOnly = onBestOnly, allPicks = state.bookingPicks, prefix = "bkp", source = "Booking points", showBest = false,
+                title = "Booking points, each week",
+                subtitle = "booking-point trends by venue (a yellow card is 10 points, a red card 25) for a team, its opponents or the game's total, over all past games, kept when more than half of at least 5 games passed (like 7/10) · tap a card to open the analysis",
+                emptyText = "No upcoming games have a Booking points trend yet (needs card columns in the matches file)."
             )
             else if (section == 14) TopPicksList(
                 state, onOpenTopPick, onDecide = onDecide, onBestOnly = onBestOnly, allPicks = state.trendPicks, prefix = "tr", source = "Trends", showBest = false,

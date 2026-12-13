@@ -186,7 +186,7 @@ private fun BetSlipCard(slip: Slips.Slip, source: String, state: AppUiState, onO
                     Text("${tp.homeDisplay} v ${tp.awayDisplay}", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
                     Text(com.predictengines.app.data.LiteLabels.clean(tp.pick.label.substringBefore(" · ")), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = WinGreen)
                     // Korners: the record behind the pick (e.g. 7/10), so it can be checked against the team's past games
-                    if (!com.predictengines.app.BuildConfig.LITE && source == com.predictengines.app.data.ListPicksStore.KORNERS) {
+                    if (!com.predictengines.app.BuildConfig.LITE && (source == com.predictengines.app.data.ListPicksStore.KORNERS || source == com.predictengines.app.data.ListPicksStore.CARDS || source == com.predictengines.app.data.ListPicksStore.BOOKINGS)) {
                         tp.pick.label.substringAfter(" · ", "").split("; ").filter { it.isNotBlank() }.forEach { why ->
                             Text("\uD83D\uDCCA $why", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = DrawAmber)
                         }

@@ -66,7 +66,8 @@ internal fun KornerOptions(tp: TopPick) {
     val gid = KornerNA.gameId(tp)
     var open by rememberSaveable(gid) { mutableStateOf(false) }
     val off = KornerNA.marks.filter { it.startsWith(gid) }.map { it.removePrefix(gid) }.toSet()
-    val opts = remember(tp.pick.trends, off) { KornersEngine.options(tp.pick.trends, off) }
+    val unit = if (tp.pick.trends.firstOrNull()?.key?.startsWith("P") == true) 5.0 else 1.0
+    val opts = remember(tp.pick.trends, off) { KornersEngine.options(tp.pick.trends, off, unit = unit) }
     Text(
         if (open) "Options for this game ▲" else "Options for this game ▼" + (if (off.isNotEmpty()) " (${off.size} not on your app)" else ""),
         style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = IndigoPrimary,
@@ -115,7 +116,7 @@ internal fun KornerOptions(tp: TopPick) {
         }
     }
     Text(
-        "All lines that passed (more than half of 5+ games): " + opts.all.joinToString(" · ") { o -> o.label.replace(" corners", "") + " " + o.trends.joinToString("+") { "${it.k}/${it.n}" } },
+        "All lines that passed (more than half of 5+ games): " + opts.all.joinToString(" · ") { o -> o.label.replace(" corners", "").replace(" cards", "").replace(" points", "") + " " + o.trends.joinToString("+") { "${it.k}/${it.n}" } },
         style = MaterialTheme.typography.labelSmall, color = TextMuted, modifier = Modifier.padding(top = 8.dp)
     )
 }

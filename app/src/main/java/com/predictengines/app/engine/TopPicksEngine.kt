@@ -159,6 +159,19 @@ object TopPicksEngine {
             )
         }
 
+    /** The Cards (points = false) and Booking points (points = true) lists: each game's best card-trend selection, with all its lines. */
+    fun cardLineCandidates(league: League, items: List<FixtureItem>, points: Boolean, now: LocalDateTime = LocalDateTime.now()): List<TopPick> =
+        upcoming(league, items, now) { fx ->
+            val cp = (if (points) fx.summary?.bookPick else fx.summary?.cardPick) ?: return@upcoming null
+            val avg = cp.votes.map { it.confidence }.average()
+            ConsensusPick(
+                key = cp.key, label = cp.label, group = com.predictengines.app.engine.ConsensusEngine.category(cp.key),
+                backers = cp.votes, against = emptyList(), abstain = emptyList(), modelCount = 3,
+                strength = avg + 100.0 * (cp.votes.size - 1),
+                trends = (if (points) fx.summary?.bookTrends else fx.summary?.cardTrends).orEmpty()
+            )
+        }
+
     /** The "team scores 1-3 goals" list: each upcoming game's likelier side, when it cleared the cut-off. */
     fun teamGoalsCandidates(league: League, items: List<FixtureItem>, now: LocalDateTime = LocalDateTime.now()): List<TopPick> =
         upcoming(league, items, now) { fx ->

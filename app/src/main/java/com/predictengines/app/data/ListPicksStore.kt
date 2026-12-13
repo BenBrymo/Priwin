@@ -172,9 +172,11 @@ class ListPicksStore(context: Context) {
         const val TEAMC65 = "Corners Over"
         const val UNDER35 = "Under 3.5"
         const val KORNERS = "Korners"
+        const val CARDS = "Cards"
+        const val BOOKINGS = "Booking points"
         const val TRENDS = "Trends"
-        val SOURCES = listOf(TOP, HANDICAP, OVER15, LOKI, CORNERS, H1U15, H1U25, H1O05, H2O05, TEAM13, TEAMC65, UNDER35, KORNERS, TRENDS)
+        val SOURCES = listOf(TOP, HANDICAP, OVER15, LOKI, CORNERS, H1U15, H1U25, H1O05, H2O05, TEAM13, TEAMC65, UNDER35, KORNERS, CARDS, BOOKINGS, TRENDS)
         /** The lists the Trends tab groups its picks under, in the order they are shown. */
-        val GROUPS = listOf(TOP, HANDICAP, OVER15, LOKI, CORNERS, H1U15, H1U25, H1O05, H2O05, TEAM13, TEAMC65, UNDER35, KORNERS)
+        val GROUPS = listOf(TOP, HANDICAP, OVER15, LOKI, CORNERS, H1U15, H1U25, H1O05, H2O05, TEAM13, TEAMC65, UNDER35, KORNERS, CARDS, BOOKINGS)
     }
 }
