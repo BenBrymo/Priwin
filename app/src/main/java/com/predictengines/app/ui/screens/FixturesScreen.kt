@@ -463,6 +463,17 @@ private fun TopPicksList(
                 accentColor = if (slipHistory.badWeeks > 0) LossRed else WinGreen
             ) {}
         }
+        item(key = "flexrec_$prefix") {
+            // how a flex would have done in the past weeks (a week's games cut into slips of about 25 to 30)
+            val fh = remember(state.listEntries, state.marks, state.leagues, source) { com.predictengines.app.data.FlexPlan.history(state, source) }
+            if (fh.weekCount > 0) AppCard(
+                title = "Flex check",
+                subtitle = "A week of games cut into slips of about 25 to 30; a slip lands when no more than the flex of its games lose",
+                accentColor = WinGreen
+            ) {
+                (1..3).forEach { f -> Text("Flex $f ${fh.line(f)}", style = MaterialTheme.typography.labelMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = if (fh.weeksWon(f) == fh.weekCount) WinGreen else TextPrimary) }
+            }
+        }
         if (header != null) item { header() }
         // Same week groups as the league list: Monday-Sunday, foldable, games side by side.
         val thisWeek = ReportBuilder.weekStartOf(LocalDate.now().toString())

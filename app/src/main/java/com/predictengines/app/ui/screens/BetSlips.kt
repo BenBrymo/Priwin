@@ -104,8 +104,46 @@ internal fun LazyListScope.slipItems(
     }
 }
 
+/**
+ * Flex plan (Priwin Picks): the week's games cut into slips of about 25 to 30, each with the flex suggested by the list's record,
+ * then every game on one big slip as the riskier option.
+ */
+internal fun LazyListScope.flexItems(
+    keyBase: String, ranked: List<Pair<Int, TopPick>>, listName: String, source: String,
+    state: AppUiState, history: com.predictengines.app.data.FlexPlan.History, onOpen: (TopPick) -> Unit
+) {
+    val seen = HashSet<String>()
+    val legs = ranked.filter { (_, tp) -> seen.add("${tp.leagueId}|${tp.date}|${tp.home}|${tp.away}") }
+        .map { (rank, tp) -> legChance(state, listName, tp).let { c -> Slips.Leg(rank, tp, c?.first, c?.second) } }
+    if (legs.isEmpty()) return
+    val flex = history.suggested()
+    item(key = "flexhead_$keyBase") {
+        AppCard(
+            title = "Flex plan",
+            subtitle = if (flex == null) "Not enough record yet to suggest a flex for this list."
+            else "Suggested flex $flex: a slip still wins when $flex or fewer of its games lose" + if (history.shortHistory) " · short history, so a cautious flex" else "",
+            accentColor = DrawAmber
+        ) {
+            if (flex != null) Text("Flex $flex ${history.line(flex)}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = WinGreen)
+        }
+    }
+    if (flex == null) return
+    var from = 0
+    val sizes = com.predictengines.app.data.FlexPlan.sizes(legs.size)
+    sizes.forEachIndexed { i, n ->
+        val part = Slips.Slip(i + 1, legs.subList(from, from + n), n); from += n
+        item(key = "flex_${keyBase}_$i") {
+            BetSlipCard(part, source, state, onOpen, listName, flex = flex, titleOverride = "Part ${i + 1} of ${sizes.size} · ${part.legs.size} picks")
+        }
+    }
+    if (sizes.size > 1) item(key = "flexall_$keyBase") {
+        val all = Slips.Slip(1, legs, legs.size)
+        BetSlipCard(all, source, state, onOpen, listName, flex = flex, titleOverride = "All games on one slip · ${legs.size} picks · riskier, bigger payout")
+    }
+}
+
 @Composable
-private fun BetSlipCard(slip: Slips.Slip, source: String, state: AppUiState, onOpen: (TopPick) -> Unit, listName: String = source) {
+private fun BetSlipCard(slip: Slips.Slip, source: String, state: AppUiState, onOpen: (TopPick) -> Unit, listName: String = source, flex: Int? = null, titleOverride: String? = null) {
     val strongHere = state.strongLeagues[listName].orEmpty()
     fun correct(tp: TopPick) = state.marks[PredictionRecord.idOf(tp.leagueId, tp.date, tp.home, tp.away, source, tp.pick.key)]?.correct
     val played = slip.legs.map { DateUtils.isPlayed(it.pick.date, it.pick.time) }
@@ -113,6 +151,9 @@ private fun BetSlipCard(slip: Slips.Slip, source: String, state: AppUiState, onO
     val right = slip.legs.count { correct(it.pick) == true }
     val wrong = slip.legs.count { correct(it.pick) == false }
     val subtitle = when {
+        flex != null && allPlayed && right + wrong > 0 -> "$wrong of ${right + wrong} settled picks lost · flex $flex " + if (wrong <= flex) "· slip landed" else "· slip lost"
+        flex != null && wrong > flex -> "$wrong lost so far · flex $flex · slip lost"
+        flex != null -> "Flex $flex: wins if $flex or fewer of these ${slip.legs.size} lose" + if (wrong > 0) " · $wrong lost so far" else ""
         wrong >= Slips.BAD_LOSSES && !allPlayed -> if (com.predictengines.app.BuildConfig.LITE) "$right right, $wrong lost so far · slip lost" else "$right right, $wrong lost so far · slip lost (${Slips.BAD_LOSSES}+ legs lost)"
         allPlayed && right + wrong > 0 -> "$right of ${right + wrong} settled picks right" + if (wrong == 0 && right == slip.legs.size) " · slip landed" else if (wrong > 0) " · slip lost ($wrong ${if (wrong == 1) "leg" else "legs"} lost)" else ""
         com.predictengines.app.BuildConfig.LITE -> com.predictengines.app.data.LiteLabels.slipTag(slip.chance)
@@ -129,9 +170,9 @@ private fun BetSlipCard(slip: Slips.Slip, source: String, state: AppUiState, onO
         }
     ) {
     AppCard(
-        title = "Slip ${slip.number} · ${slip.legs.size} ${if (slip.legs.size == 1) "pick" else "picks"}" + if (slip.isShort) " (short slip)" else "",
+        title = titleOverride ?: ("Slip ${slip.number} · ${slip.legs.size} ${if (slip.legs.size == 1) "pick" else "picks"}" + if (slip.isShort) " (short slip)" else ""),
         subtitle = subtitle,
-        accentColor = if (wrong > 0) LossRed else WinGreen
+        accentColor = if (flex != null) (if (wrong > flex) LossRed else WinGreen) else if (wrong > 0) LossRed else WinGreen
     ) {
         slip.legs.forEach { leg ->
             val tp = leg.pick

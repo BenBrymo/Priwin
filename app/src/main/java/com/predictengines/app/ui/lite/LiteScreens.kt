@@ -1,6 +1,7 @@
 package com.predictengines.app.ui.lite
 
 import com.predictengines.app.ui.screens.legChance
+import com.predictengines.app.ui.screens.flexItems
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -173,6 +174,7 @@ fun LiteSlipsScreen(state: AppUiState, insights: LiteInsights?, onOpenPick: (Top
     val ranked = remember(picks, source) { weekRanked(picks, source) }
     val rest = (1..ALL_SLIPS).toSet() - (qualified[source] ?: emptySet())
     val restCount = remember(ranked, source, rest, state.listRates) { Slips.build(ranked) { legChance(state, source, it) }.count { it.number in rest } }
+    val flexHistory = remember(source, state.listEntries, state.marks, state.leagues) { com.predictengines.app.data.FlexPlan.history(state, source) }
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -210,6 +212,7 @@ fun LiteSlipsScreen(state: AppUiState, insights: LiteInsights?, onOpenPick: (Top
                     accentColor = DrawAmber
                 ) {}
             }
+            if (!unproven) flexItems("lite_flex_$source", ranked, source, source, state, flexHistory, onOpenPick)
             slipItems("lite_$source", ranked, source, source, state, onOpenPick, only = qualified[source])
             if (!unproven) {
                 // the rest of the list's weekly slips, below the proven ones, marked as not proven yet
