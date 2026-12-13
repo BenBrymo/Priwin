@@ -212,7 +212,7 @@ fun LiteSlipsScreen(state: AppUiState, insights: LiteInsights?, onOpenPick: (Top
                     accentColor = DrawAmber
                 ) {}
             }
-            if (!unproven) flexItems("lite_flex_$source", ranked, source, source, state, flexHistory, onOpenPick)
+            flexItems("lite_flex_$source", ranked, source, source, state, flexHistory, onOpenPick)
             slipItems("lite_$source", ranked, source, source, state, onOpenPick, only = qualified[source])
             if (!unproven) {
                 // the rest of the list's weekly slips, below the proven ones, marked as not proven yet

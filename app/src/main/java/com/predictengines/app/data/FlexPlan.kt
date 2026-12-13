@@ -27,7 +27,7 @@ object FlexPlan {
     }
 
     /** [weeks] holds, for each past settled week (newest first), the lost games of every slip of that week. */
-    class History(val weeks: List<List<Int>>) {
+    class History(val weeks: List<List<Int>>, val starts: List<LocalDate> = emptyList()) {
         val slips: List<Int> get() = weeks.flatten()
         val weekCount: Int get() = weeks.size
         val shortHistory: Boolean get() = weekCount < SHORT_HISTORY
@@ -38,9 +38,25 @@ object FlexPlan {
         /** The flex to suggest, or null when there is no record or no flex up to [MAX_FLEX] would have held up. */
         fun suggested(): Int? {
             val all = slips
-            if (all.isEmpty()) return null
+            if (all.isEmpty()) return 3 // no past week to judge from: a cautious start
             val f = (1..MAX_FLEX).firstOrNull { f -> all.count { it <= f } >= all.size * LAND_SHARE } ?: return null
             return if (shortHistory) maxOf(f, 3) else f
+        }
+
+        /** One clear sentence on which past weeks a flex would have landed (every slip of the week) and which it would have lost. */
+        fun sentence(flex: Int): String {
+            if (weekCount == 0) return "Flex $flex: no settled week yet."
+            val fmt = java.time.format.DateTimeFormatter.ofPattern("MMM d", java.util.Locale.ENGLISH)
+            fun name(i: Int) = if (i < starts.size) "Week of ${starts[i].format(fmt)}" else "week ${i + 1}"
+            val won = weeks.indices.filter { i -> weeks[i].all { it <= flex } }
+            val lost = weeks.indices.filter { it !in won }
+            val weeksWord = { n: Int -> if (n == 1) "week" else "weeks" }
+            return when {
+                won.isEmpty() -> "Flex $flex would not have landed any week."
+                lost.isEmpty() -> "Flex $flex would have landed all $weekCount ${weeksWord(weekCount)} of slips."
+                else -> "Flex $flex would have landed the slips of ${won.size} ${weeksWord(won.size)}: ${won.joinToString(" and ") { name(it) }}. " +
+                    "It would have lost: ${lost.joinToString(" and ") { name(it) }}."
+            }
         }
 
         fun line(flex: Int): String =
@@ -67,6 +83,7 @@ object FlexPlan {
             }
             out += week to wrong
         }
-        return History(out.sortedByDescending { it.first }.map { it.second })
+        val sorted = out.sortedByDescending { it.first }
+        return History(sorted.map { it.second }, sorted.map { it.first })
     }
 }

@@ -121,10 +121,9 @@ internal fun LazyListScope.flexItems(
         AppCard(
             title = "Flex plan",
             subtitle = if (flex == null) "Not enough record yet to suggest a flex for this list."
-            else "Suggested flex $flex: a slip still wins when $flex or fewer of its games lose" + if (history.shortHistory) " · short history, so a cautious flex" else "",
+            else "Suggested flex $flex: a slip still wins when $flex or fewer of its games lose",
             accentColor = DrawAmber
         ) {
-            if (flex != null) Text("Flex $flex ${history.line(flex)}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = WinGreen)
         }
     }
     if (flex == null) return
@@ -259,7 +258,7 @@ internal fun FlexWeekLine(state: AppUiState, source: String, picks: List<TopPick
             val hist = com.predictengines.app.data.FlexPlan.history(state, source)
             val sug = hist.suggested()
             "Flex check: $slips · $settled of ${legs.size} settled, lost so far $lostText" +
-                (if (sug != null) " · suggested flex $sug (${hist.line(sug)})" else "")
+                (if (sug != null && hist.weekCount > 0) " · suggested flex $sug (${hist.line(sug)})" else "")
         }
     }
     if (text != null) Text(text, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = WinGreen)
