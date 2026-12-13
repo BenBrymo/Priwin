@@ -1269,7 +1269,7 @@ private fun FixtureDetail(
                     .padding(horizontal = 16.dp)
                     .padding(bottom = 24.dp)
             ) {
-                state.fixtures.firstOrNull { it.id == state.openFixtureId }?.summary?.flags?.let { KryptoBadges(Kryptonites.shown(it, state.selected?.id), Modifier.padding(bottom = 8.dp)) }
+                state.fixtures.firstOrNull { it.id == state.openFixtureId }?.summary?.flags?.takeIf { !com.predictengines.app.BuildConfig.LITE }?.let { KryptoBadges(Kryptonites.shown(it, state.selected?.id), Modifier.padding(bottom = 8.dp)) }
                 AnalysisContent(
                     analysis,
                     marks = state.marks,

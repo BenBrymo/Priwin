@@ -87,15 +87,14 @@ class MixerState {
 }
 
 
-/** This week's picks from every list that qualifies: the picks inside its qualifying slips, one pick per game. */
+/** This week's picks from every list Priwin Picks shows, one pick per game. */
 internal fun mixPool(state: AppUiState, qualified: Map<String, Set<Int>>, skip: Set<String> = emptySet()): List<MixPick> {
     val seen = HashSet<String>()
     val out = ArrayList<MixPick>()
     for ((label, source) in com.predictengines.app.data.LiteLists.ALL) {
-        if (source in skip) continue // lists not proven yet stay out of the mix
-        val only = qualified[source] ?: continue
+        if (source !in qualified) continue // every list Priwin Picks shows is in the mix, proven or not
         val picks = com.predictengines.app.data.LiteLists.picksOf(state, source)
-        Slips.build(weekRanked(picks, source)) { legChance(state, source, it) }.filter { it.number in only }.forEach { s ->
+        Slips.build(weekRanked(picks, source)) { legChance(state, source, it) }.forEach { s ->
             s.legs.forEach { l -> val m = MixPick(source, label, l.pick); if (seen.add(m.game)) out += m }
         }
     }

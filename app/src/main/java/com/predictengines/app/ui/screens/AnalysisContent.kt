@@ -90,9 +90,11 @@ fun AnalysisContent(
                 )
             }
         }
-        StatsCard(analysis.stats, analysis.homeTeam, analysis.awayTeam, statsTeams, onLinkStatsName, analysis.modelBest["Stats"])
-        ConsensusCard(analysis, leagueId)
-        if (onMark != null && analysis.trackable.isNotEmpty()) {
+        if (!com.predictengines.app.BuildConfig.LITE) {
+            StatsCard(analysis.stats, analysis.homeTeam, analysis.awayTeam, statsTeams, onLinkStatsName, analysis.modelBest["Stats"])
+            ConsensusCard(analysis, leagueId)
+        }
+        if (!com.predictengines.app.BuildConfig.LITE && onMark != null && analysis.trackable.isNotEmpty()) {
             ResultsCard(analysis, marks, leagueId, onMark)
         }
         AppCard(title = "Head-to-Head Form", accentColor = VioletAccent) {

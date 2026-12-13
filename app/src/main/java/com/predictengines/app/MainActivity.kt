@@ -39,13 +39,35 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** After a crash, the next start shows the message here so it can be copied and sent. */
+/** After a crash, the next start asks whether to send the report to the developer. */
 @androidx.compose.runtime.Composable
 private fun CrashDialog() {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     var text by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(CrashLog.pending(ctx)) }
     val clip = androidx.compose.ui.platform.LocalClipboardManager.current
     val msg = text ?: return
+    if (BuildConfig.LITE) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { CrashLog.clear(ctx); text = null },
+            title = { androidx.compose.material3.Text("Priwin Picks closed unexpectedly") },
+            text = { androidx.compose.material3.Text("Would you like to send a crash report to the developer? It only holds the error details, not your bets.", style = androidx.compose.material3.MaterialTheme.typography.bodyMedium) },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(android.content.Intent.EXTRA_SUBJECT, "Priwin Picks crash report ${BuildConfig.VERSION_NAME}")
+                        putExtra(android.content.Intent.EXTRA_TEXT, msg.take(20000))
+                    }
+                    try { ctx.startActivity(android.content.Intent.createChooser(send, "Send crash report").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Throwable) { }
+                    CrashLog.clear(ctx); text = null
+                }) { androidx.compose.material3.Text("Send report") }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { CrashLog.clear(ctx); text = null }) { androidx.compose.material3.Text("No thanks") }
+            }
+        )
+        return
+    }
     androidx.compose.material3.AlertDialog(
         onDismissRequest = { CrashLog.clear(ctx); text = null },
         title = { androidx.compose.material3.Text("The app closed unexpectedly") },

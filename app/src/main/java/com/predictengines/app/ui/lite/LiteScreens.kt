@@ -206,7 +206,7 @@ fun LiteSlipsScreen(state: AppUiState, insights: LiteInsights?, onOpenPick: (Top
         } else {
             if (unproven) item {
                 AppCard(
-                    title = com.predictengines.app.data.LiteLists.TAG, subtitle = com.predictengines.app.data.LiteLists.TAG_NOTE,
+                    title = com.predictengines.app.data.LiteLists.TAG,
                     accentColor = DrawAmber
                 ) {}
             }
