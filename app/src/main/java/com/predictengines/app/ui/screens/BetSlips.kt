@@ -232,34 +232,53 @@ private fun BetSlipCard(slip: Slips.Slip, source: String, state: AppUiState, onO
 }
 
 
-/** A week card's flex check: the week's games cut into slips of about 25 to 30, and which flex would have landed (or the suggested flex while the week is open). */
+/** A week card's flex check: the week's games cut into slips of about 25 to 30, how many games of each slip were wrong, and which flex would have landed. */
 @Composable
 internal fun FlexWeekLine(state: AppUiState, source: String, picks: List<TopPick>) {
-    val text = remember(picks, state.marks, state.listEntries, state.leagues, source) {
+    val lines = remember(picks, state.marks, state.listEntries, state.leagues, source) {
         val seen = HashSet<String>()
         val legs = picks.filter { seen.add("${it.leagueId}|${it.date}|${it.home}|${it.away}") }
-        if (legs.size < 2) return@remember null
+        if (legs.size < 2) return@remember emptyList<String>()
         val sizes = com.predictengines.app.data.FlexPlan.sizes(legs.size)
         var from = 0
-        var settled = 0
-        val lost = sizes.map { n ->
+        val wrong = ArrayList<Int>()
+        val done = ArrayList<Int>()
+        for (n in sizes) {
             val chunk = legs.subList(from, from + n); from += n
-            chunk.count { p ->
+            var w = 0; var d = 0
+            for (p in chunk) {
                 val m = state.marks[PredictionRecord.idOf(p.leagueId, p.date, p.home, p.away, source, p.pick.key)]
-                if (m != null) settled++
-                m?.correct == false
+                if (m != null) { d++; if (!m.correct) w++ }
             }
+            wrong += w; done += d
         }
-        val slips = if (sizes.size == 1) "1 slip of ${sizes[0]} games" else "${sizes.size} slips (${sizes.joinToString(" + ")} games)"
-        val lostText = lost.joinToString(" and ")
+        val settled = done.sum()
+        val out = ArrayList<String>()
+        out += "Flex check: ${legs.size} games" + if (sizes.size == 1) ", one slip" else ", cut into ${sizes.size} slips"
+        sizes.forEachIndexed { i, n ->
+            out += "Slip ${i + 1} ($n games): " + if (done[i] == n) "${wrong[i]} wrong" else "${wrong[i]} wrong so far, ${done[i]} of $n finished"
+        }
         if (settled == legs.size) {
-            "Flex check: $slips · lost $lostText · " + (1..3).joinToString(" · ") { f -> "flex $f " + if (lost.all { it <= f }) "lands" else "loses" }
+            for (f in 1..3) {
+                val bad = sizes.indices.filter { wrong[it] > f }
+                out += "Flex $f: " + when {
+                    bad.isEmpty() -> if (sizes.size == 1) "would have won" else "would have won all ${sizes.size} slips"
+                    else -> "would have lost (" + bad.joinToString(" and ") { "slip ${it + 1} had ${wrong[it]} wrong" } + ")"
+                }
+            }
         } else {
             val hist = com.predictengines.app.data.FlexPlan.history(state, source)
             val sug = hist.suggested()
-            "Flex check: $slips · $settled of ${legs.size} settled, lost so far $lostText" +
-                (if (sug != null && hist.weekCount > 0) " · suggested flex $sug (${hist.line(sug)})" else "")
+            if (sug != null && hist.weekCount > 0) out += "Suggested flex $sug (${hist.line(sug)})"
+            else if (sug != null) out += "Suggested flex $sug"
         }
+        out
     }
-    if (text != null) Text(text, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = WinGreen)
+    lines.forEachIndexed { i, t ->
+        Text(
+            t, style = MaterialTheme.typography.labelSmall,
+            fontWeight = if (i == 0 || t.startsWith("Flex") || t.startsWith("Suggested")) FontWeight.Bold else FontWeight.Normal,
+            color = if (t.contains("would have lost")) LossRed else if (i == 0 || t.startsWith("Flex") || t.startsWith("Suggested")) WinGreen else TextMuted
+        )
+    }
 }
