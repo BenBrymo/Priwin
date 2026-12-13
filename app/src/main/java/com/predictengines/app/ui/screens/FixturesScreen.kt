@@ -485,10 +485,13 @@ private fun TopPicksList(
         }
         if (source in com.predictengines.app.data.ListChoices.SOURCES) item(key = "choices_$prefix") {
             val rec = remember(state.listChoices, state.listEntries, state.marks, source) { com.predictengines.app.data.ListChoices.record(source, state.listChoices, state.listEntries, state.marks) }
+            var showChoices by remember { androidx.compose.runtime.mutableStateOf(false) }
+            if (showChoices) ChoicesDialog(state) { showChoices = false }
             if (state.listChoices.keys.any { it.startsWith("$source|") }) AppCard(
                 title = "Your choices",
-                subtitle = "games where you picked another line than the model's first pick",
-                accentColor = IndigoPrimary
+                subtitle = "games where you picked another line than the model's first pick · tap for the details",
+                accentColor = IndigoPrimary,
+                onClick = { showChoices = true }
             ) {
                 Text("Your choices: ${rec.first.first} of ${rec.first.second} right · the model's first picks in those games: ${rec.second.first} of ${rec.second.second} right", style = MaterialTheme.typography.labelMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = TextPrimary)
             }
@@ -544,6 +547,7 @@ private fun TopPicksList(
                             if (near != null) {
                                 Text(near.first, style = MaterialTheme.typography.labelMedium, color = urgencyColor(near.second))
                             }
+                            if (bySection == null && source in ListPicksStore.GROUPS) FlexWeekLine(state, source, list.map { it.second })
                         }
                         Icon(
                             if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,

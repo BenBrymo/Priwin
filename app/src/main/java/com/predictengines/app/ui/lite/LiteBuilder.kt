@@ -73,7 +73,7 @@ import com.predictengines.app.viewmodel.AppUiState
 import kotlin.random.Random
 
 /** The most picks a built slip can hold. */
-private const val MAX_PICKS = 35
+private const val MAX_PICKS = 50
 
 /** One pick in the mix, with the list it came from. */
 class MixPick(val source: String, val listLabel: String, val tp: TopPick) {
@@ -94,12 +94,13 @@ class MixerState {
 internal fun mixPool(state: AppUiState, qualified: Map<String, Set<Int>>, skip: Set<String> = emptySet()): List<MixPick> {
     val seen = HashSet<String>()
     val out = ArrayList<MixPick>()
+    val today = java.time.LocalDate.now()
+    val last = today.plusDays(6) // the next 7 days, so the mix does not run dry late in the week
     for ((label, source) in com.predictengines.app.data.LiteLists.ALL) {
         if (source !in qualified) continue // every list Priwin Picks shows is in the mix, proven or not
         val picks = com.predictengines.app.data.LiteLists.picksOf(state, source)
-        Slips.build(weekRanked(picks, source)) { legChance(state, source, it) }.forEach { s ->
-            s.legs.forEach { l -> val m = MixPick(source, label, l.pick); if (seen.add(m.game)) out += m }
-        }
+        picks.filter { !com.predictengines.app.data.DateUtils.isPlayed(it.date, it.time) && com.predictengines.app.data.DateUtils.parse(it.date)?.let { d -> !d.isBefore(today) && !d.isAfter(last) } == true }
+            .forEach { tp -> val m = MixPick(source, label, tp); if (seen.add(m.game)) out += m }
     }
     return out
 }

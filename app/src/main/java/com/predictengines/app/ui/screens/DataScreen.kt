@@ -365,6 +365,19 @@ fun DataScreen(
             LokiSettings(state, onSetLokiOn, onSetLokiParam)
         }
 
+        run {
+            var showChoices by remember { mutableStateOf(false) }
+            if (showChoices) ChoicesDialog(state) { showChoices = false }
+            AppCard(
+                title = "Your choices",
+                subtitle = "The lines you picked in Korners, Cards and Booking points when the model's pick was not on your bet app, against the model's picks, with the reasons and results.",
+                accentColor = IndigoPrimary,
+                onClick = { showChoices = true }
+            ) {
+                Text("${state.listChoices.size} ${if (state.listChoices.size == 1) "choice" else "choices"} so far · tap to open", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+            }
+        }
+
         AppCard(
             title = "Lists in Priwin Picks",
             subtitle = "Choose which lists Priwin Picks shows. Automatic = only when the list's slips have earned a place. Always show = the list appears even before it has proven itself, with a \"${com.predictengines.app.data.LiteLists.TAG}\" tag. Never show = kept out. Your choices reach Priwin Picks with the next data pack.",

@@ -231,3 +231,36 @@ private fun BetSlipCard(slip: Slips.Slip, source: String, state: AppUiState, onO
     }
     }
 }
+
+
+/** A week card's flex check: the week's games cut into slips of about 25 to 30, and which flex would have landed (or the suggested flex while the week is open). */
+@Composable
+internal fun FlexWeekLine(state: AppUiState, source: String, picks: List<TopPick>) {
+    val text = remember(picks, state.marks, state.listEntries, state.leagues, source) {
+        val seen = HashSet<String>()
+        val legs = picks.filter { seen.add("${it.leagueId}|${it.date}|${it.home}|${it.away}") }
+        if (legs.size < 2) return@remember null
+        val sizes = com.predictengines.app.data.FlexPlan.sizes(legs.size)
+        var from = 0
+        var settled = 0
+        val lost = sizes.map { n ->
+            val chunk = legs.subList(from, from + n); from += n
+            chunk.count { p ->
+                val m = state.marks[PredictionRecord.idOf(p.leagueId, p.date, p.home, p.away, source, p.pick.key)]
+                if (m != null) settled++
+                m?.correct == false
+            }
+        }
+        val slips = if (sizes.size == 1) "1 slip of ${sizes[0]} games" else "${sizes.size} slips (${sizes.joinToString(" + ")} games)"
+        val lostText = lost.joinToString(" and ")
+        if (settled == legs.size) {
+            "Flex check: $slips · lost $lostText · " + (1..3).joinToString(" · ") { f -> "flex $f " + if (lost.all { it <= f }) "lands" else "loses" }
+        } else {
+            val hist = com.predictengines.app.data.FlexPlan.history(state, source)
+            val sug = hist.suggested()
+            "Flex check: $slips · $settled of ${legs.size} settled, lost so far $lostText" +
+                (if (sug != null) " · suggested flex $sug (${hist.line(sug)})" else "")
+        }
+    }
+    if (text != null) Text(text, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = WinGreen)
+}
