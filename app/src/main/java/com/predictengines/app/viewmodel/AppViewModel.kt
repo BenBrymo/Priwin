@@ -320,6 +320,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     init {
         com.predictengines.app.data.ListChoices.onChoose = { source, tp, key -> chooseOption(source, tp, key) }
         com.predictengines.app.data.ListChoices.onNotes = { id, notes -> setChoiceNotes(id, notes) }
+        com.predictengines.app.data.SecondaryCheck.mainMatches = { l -> repo.loadMatches(l) }
+        com.predictengines.app.data.SecondaryCheck.load = { k -> repo.secPref(k) }
+        com.predictengines.app.data.SecondaryCheck.save = { k, v -> repo.setSecPref(k, v) }
         com.predictengines.app.data.KryptoTracker.scores = { id -> trackerScores(id) }
         com.predictengines.app.data.KryptoTracker.mute = { rule, team, on -> muteKryptoTeam(rule, team, on) }
         com.predictengines.app.data.KryptoTracker.leagueRule = { rule, league, on ->

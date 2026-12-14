@@ -146,6 +146,9 @@ class LeagueRepository(context: Context) {
     fun listChoices(): Map<String, String> =
         prefs.all.filter { (k, v) -> k.startsWith("choice_") && v is String }.map { (k, v) -> k.removePrefix("choice_") to (v as String) }.toMap()
 
+    fun secPref(key: String): String? = prefs.getString(key, null)
+    fun setSecPref(key: String, value: String) { prefs.edit().putString(key, value).apply() }
+
     /** The reasons the user gave for each choice: game id -> reasons. */
     fun listChoiceNotes(): Map<String, List<String>> =
         prefs.all.filter { (k, v) -> k.startsWith("chnote_") && v is String }

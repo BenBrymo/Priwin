@@ -366,6 +366,17 @@ fun DataScreen(
         }
 
         run {
+            var showSecondary by remember { mutableStateOf(false) }
+            if (showSecondary) SecondaryCheckDialog(state) { showSecondary = false }
+            AppCard(
+                title = "Secondary data check",
+                subtitle = "Link team names between the main matches file and an early secondary file, then compare the results. Mismatches are listed with what to do. Your main data is never changed.",
+                accentColor = DrawAmber,
+                onClick = { showSecondary = true }
+            ) {}
+        }
+
+        run {
             var showTracker by remember { mutableStateOf(false) }
             if (showTracker) KryptoTrackerDialog(state) { showTracker = false }
             AppCard(
