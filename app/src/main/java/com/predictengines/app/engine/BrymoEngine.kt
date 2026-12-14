@@ -200,6 +200,22 @@ object BrymoEngine {
         }
     }
 
+    /**
+     * GG (both teams score), the Brymo way: a team is GG-prone when both teams scored in more than half of its games
+     * (5+ games needed). Two GG-prone teams = a GG pick, with the higher team's GG rate as the confidence (%). Null otherwise.
+     */
+    fun gg(homeTeam: String, awayTeam: String, matches: List<Match>): Double? {
+        fun rate(team: String): Double? {
+            val g = matches.filter { it.homeTeam == team || it.awayTeam == team }
+            if (g.size < 5) return null
+            val r = g.count { it.homeGoals > 0 && it.awayGoals > 0 } * 100.0 / g.size
+            return r.takeIf { it > 50 }
+        }
+        val h = rate(homeTeam) ?: return null
+        val a = rate(awayTeam) ?: return null
+        return max(h, a)
+    }
+
     fun predict(homeTeam: String, awayTeam: String, matches: List<Match>): BrymoResult {
         val homeTags = analyzeTeam(homeTeam, matches)
         val awayTags = analyzeTeam(awayTeam, matches)

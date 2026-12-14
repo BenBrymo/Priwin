@@ -107,6 +107,13 @@ object TopPicksEngine {
             ConsensusPick(key = "O2.5", label = "Over 2.5 goals", group = "Over/Under", backers = votes, against = emptyList(), abstain = emptyList(), modelCount = 3, strength = votes.map { it.confidence }.average())
         }
 
+    /** GG: both teams GG-prone (see BrymoEngine.gg). */
+    fun ggCandidates(league: League, items: List<FixtureItem>, now: LocalDateTime = LocalDateTime.now()): List<TopPick> =
+        upcoming(league, items, now) { fx ->
+            val votes = fx.summary?.gg?.takeIf { it.isNotEmpty() } ?: return@upcoming null
+            ConsensusPick(key = "BTTS_Y", label = "GG (both teams score)", group = "BTTS", backers = votes, against = emptyList(), abstain = emptyList(), modelCount = 3, strength = votes.map { it.confidence }.average())
+        }
+
     fun under25Candidates(league: League, items: List<FixtureItem>, now: LocalDateTime = LocalDateTime.now()): List<TopPick> =
         upcoming(league, items, now) { fx ->
             val votes = fx.summary?.under25?.takeIf { it.isNotEmpty() } ?: return@upcoming null
@@ -145,6 +152,7 @@ object TopPicksEngine {
         under35Candidates(league, items, now).forEach { add(it) }
         over25Candidates(league, items, now).forEach { add(it) }
         under25Candidates(league, items, now).forEach { add(it) }
+        ggCandidates(league, items, now).forEach { add(it) }
         return out
     }
 

@@ -249,7 +249,7 @@ fun LiteHomeScreen(
     val today = LocalDate.now()
     val qualified = insights?.qualified ?: emptyMap()
     // this week's slips from every list that qualifies, the same ones as the Slips tab
-    val slips = remember(state.trendPicks, state.handicapPicks, state.cornerPicks, state.listRates, qualified, state.liteListModes, state.topPicks, state.over15Picks, state.kornerPicks, state.cardPicks, state.bookingPicks, state.over25Picks, state.under25Picks, state.totalCornerPicks) {
+    val slips = remember(state.trendPicks, state.handicapPicks, state.cornerPicks, state.listRates, qualified, state.liteListModes, state.topPicks, state.over15Picks, state.kornerPicks, state.cardPicks, state.bookingPicks, state.over25Picks, state.under25Picks, state.ggPicks, state.totalCornerPicks) {
         com.predictengines.app.data.LiteLists.ALL.flatMap { (label, source) ->
             if (source !in qualified) return@flatMap emptyList()
             val picks = com.predictengines.app.data.LiteLists.picksOf(state, source)

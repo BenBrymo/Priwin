@@ -173,7 +173,9 @@ data class FixtureSummary(
     val bookTrends: List<KornerTrend> = emptyList(),
     /** Brymo's goals line for the game (one of Over 1.5, Over 2.5, Under 2.5, Under 3.5 holds a vote; the rest are empty). */
     val over25: List<ConsensusVote> = emptyList(),
-    val under25: List<ConsensusVote> = emptyList()
+    val under25: List<ConsensusVote> = emptyList(),
+    /** Brymo-style GG (both teams score) vote; empty when the game doesn't qualify. */
+    val gg: List<ConsensusVote> = emptyList()
 )
 
 /** One corner selection on the Corners list: [key] is e.g. "C_U10.5" or "TC_H_O5.5", [votes] who backs it. */
