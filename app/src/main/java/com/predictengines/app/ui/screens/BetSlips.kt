@@ -189,7 +189,7 @@ private fun BetSlipCard(slip: Slips.Slip, source: String, state: AppUiState, onO
                         tp.pick.label.substringAfter(" · ", "").split("; ").filter { it.isNotBlank() }.forEach { why ->
                             Text("\uD83D\uDCCA $why", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = DrawAmber)
                         }
-                        KornerOptions(tp, source, state.listChoices)
+                        KornerOptions(tp, source, state.listChoices, state.listChoiceNotes)
                     }
                     Text(tp.leagueName + " · " + DateUtils.kickoffLabelWithYear(tp.date, tp.time), style = MaterialTheme.typography.labelSmall, color = TextMuted)
                     if (!com.predictengines.app.BuildConfig.LITE && tp.leagueId in strongHere) Text("Top league", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = WinGreen)

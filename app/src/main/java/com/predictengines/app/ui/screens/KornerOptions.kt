@@ -59,7 +59,7 @@ internal object KornerNA {
 
 /** "Options for this game" under a Korners pick: the first choice and alternatives from the lines that passed, each with its reason. */
 @Composable
-internal fun KornerOptions(tp: TopPick, source: String, choices: Map<String, String>) {
+internal fun KornerOptions(tp: TopPick, source: String, choices: Map<String, String>, notes: Map<String, List<String>> = emptyMap()) {
     if (tp.pick.trends.isEmpty()) return
     val ctx = LocalContext.current
     remember { KornerNA.load(ctx) }
@@ -111,8 +111,12 @@ internal fun KornerOptions(tp: TopPick, source: String, choices: Map<String, Str
             opts.alternatives.forEach { optionRow(it, first, false) }
         }
     }
-    if (chosen != null) TextButton(onClick = { com.predictengines.app.data.ListChoices.onChoose?.invoke(source, tp, null) }) {
-        Text("Back to the model's pick", color = IndigoPrimary, style = MaterialTheme.typography.labelMedium)
+    if (chosen != null) {
+        val gameKey = com.predictengines.app.data.ListChoices.id(source, tp)
+        ChoiceReasons(gameKey, notes[gameKey].orEmpty())
+        TextButton(onClick = { com.predictengines.app.data.ListChoices.onChoose?.invoke(source, tp, null) }) {
+            Text("Back to the model's pick", color = IndigoPrimary, style = MaterialTheme.typography.labelMedium)
+        }
     }
     if (opts.dropped.isNotEmpty()) {
         Text("Not on your app", style = MaterialTheme.typography.labelSmall, color = TextMuted, modifier = Modifier.padding(top = 8.dp))

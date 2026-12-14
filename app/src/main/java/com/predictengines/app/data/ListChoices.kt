@@ -14,6 +14,45 @@ object ListChoices {
     /** Set by the view model: (list, game, chosen selection key or null for "back to the model's pick"). */
     var onChoose: ((String, TopPick, String?) -> Unit)? = null
 
+    /** Why the user chose a line: label to meaning. A game can have several; "Other" carries the user's own words ("Other: ..."). */
+    val REASONS = listOf(
+        "Home ground boost" to "The home team is stronger at home.",
+        "Away team travels badly" to "The away team does worse away.",
+        "Rising form" to "Recent games are better than the earlier ones.",
+        "Falling form" to "Recent games are worse than the earlier ones.",
+        "Clear room" to "The average sits well clear of the line.",
+        "Narrow window" to "The clashing trend leaves too little room, so I picked a safer line.",
+        "Opponent style" to "The opponent attacks or defends in a way that fits the line.",
+        "Derby or big game" to "Rivalry or a big match changes the game.",
+        "Strict or lenient referee" to "For the Cards and Booking points lists.",
+        "Lineup news" to "An injury, suspension or rotation.",
+        "Needs a result" to "Relegation, title or cup pressure.",
+        "Tired team" to "A congested fixture list.",
+        "Better price" to "The line pays better at my bookmaker.",
+        "Gut feeling" to "No data reason.",
+        "Other" to "Your own reason, typed in."
+    )
+
+    /** Set by the view model: (game id, reasons). */
+    var onNotes: ((String, List<String>) -> Unit)? = null
+
+    /** How each reason did: reason -> (right, settled) over the user's settled choices that carry it. */
+    fun reasonRecord(choices: Map<String, String>, notes: Map<String, List<String>>, marks: Map<String, PredictionRecord>): Map<String, Pair<Int, Int>> {
+        val out = LinkedHashMap<String, Pair<Int, Int>>()
+        for ((id, key) in choices) {
+            val reasons = notes[id].orEmpty()
+            if (reasons.isEmpty()) continue
+            val parts = id.split("|")
+            if (parts.size < 5) continue
+            val m = marks[PredictionRecord.idOf(parts[1], parts[2], parts[3], parts[4], parts[0], key)] ?: continue
+            for (r in reasons.map { if (it.startsWith("Other")) "Other" else it }.distinct()) {
+                val o = out[r] ?: (0 to 0)
+                out[r] = (o.first + if (m.correct) 1 else 0) to (o.second + 1)
+            }
+        }
+        return out
+    }
+
     fun id(source: String, tp: TopPick) = "$source|${tp.leagueId}|${tp.date}|${tp.home}|${tp.away}"
 
     fun unitOf(source: String) = if (source == ListPicksStore.BOOKINGS) 5.0 else 1.0

@@ -41,7 +41,7 @@ import com.predictengines.app.viewmodel.AppUiState
 private class ChoiceRow(
     val source: String, val league: String, val date: String, val game: String,
     val yours: ListPicksStore.Entry?, val yoursKey: String, val model: ListPicksStore.Entry?,
-    val yoursResult: Boolean?, val modelResult: Boolean?
+    val yoursResult: Boolean?, val modelResult: Boolean?, val id: String = ""
 )
 
 /** "Your choices" against the model's picks: every game where you picked a line, with both picks, their reasons and results. */
@@ -57,7 +57,7 @@ internal fun ChoicesDialog(state: AppUiState, onDismiss: () -> Unit) {
 @Composable
 private fun ChoicesContent(state: AppUiState, onClose: () -> Unit) {
     var filter by remember { mutableStateOf<String?>(null) }
-    val rows = remember(state.listChoices, state.listEntries, state.marks) {
+    val rows = remember(state.listChoices, state.listEntries, state.marks, state.listChoiceNotes) {
         val byId = state.listEntries.associateBy { it.id }
         val models = state.listEntries.filter { it.source.endsWith(ListChoices.MODEL) }
             .groupBy { "${it.source.removeSuffix(ListChoices.MODEL)}|${it.leagueId}|${it.date}|${it.home}|${it.away}" }
@@ -69,7 +69,7 @@ private fun ChoicesContent(state: AppUiState, onClose: () -> Unit) {
             val gameName = (yours ?: model)?.let { it.homeDisplay.ifBlank { it.home } + " v " + it.awayDisplay.ifBlank { it.away } } ?: "${p[3]} v ${p[4]}"
             ChoiceRow(
                 p[0], (yours ?: model)?.leagueName.orEmpty(), p[2], gameName, yours, key, model,
-                yours?.let { state.marks[it.id]?.correct }, model?.let { state.marks[it.id]?.correct }
+                yours?.let { state.marks[it.id]?.correct }, model?.let { state.marks[it.id]?.correct }, id
             )
         }.sortedByDescending { it.date }
     }
@@ -98,6 +98,13 @@ private fun ChoicesContent(state: AppUiState, onClose: () -> Unit) {
                             style = MaterialTheme.typography.labelMedium, color = TextPrimary, fontWeight = FontWeight.Bold
                         )
                     }
+                    val rr = ListChoices.reasonRecord(state.listChoices, state.listChoiceNotes, state.marks)
+                    if (rr.isNotEmpty()) {
+                        Text("Your reasons", style = MaterialTheme.typography.labelSmall, color = TextMuted, modifier = Modifier.padding(top = 6.dp))
+                        rr.entries.sortedByDescending { it.value.second }.forEach { (reason, v) ->
+                            Text("$reason: ${v.first} of ${v.second} right", style = MaterialTheme.typography.labelMedium, color = TextPrimary)
+                        }
+                    }
                     if (shown.isEmpty()) Text(
                         "No choices yet. Open a game's \"Options for this game\" in Korners, Cards or Booking points and tap \"Use this pick\".",
                         style = MaterialTheme.typography.labelMedium, color = TextMuted
@@ -107,6 +114,9 @@ private fun ChoicesContent(state: AppUiState, onClose: () -> Unit) {
             items(shown) { r ->
                 AppCard(title = r.game, subtitle = listOf(r.source, r.league, r.date).filter { it.isNotBlank() }.joinToString(" · "), accentColor = IndigoPrimary) {
                     PickBlock("Your choice", r.yours?.label, r.yours == null, r.yoursResult)
+                    val why = state.listChoiceNotes[r.id].orEmpty()
+                    if (why.isNotEmpty()) Text("Why: " + why.joinToString(", "), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = IndigoPrimary)
+                    ChoiceReasons(r.id, why)
                     PickBlock("The model's pick", r.model?.label, r.model == null, r.modelResult)
                 }
             }

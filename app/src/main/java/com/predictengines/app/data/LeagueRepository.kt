@@ -146,8 +146,18 @@ class LeagueRepository(context: Context) {
     fun listChoices(): Map<String, String> =
         prefs.all.filter { (k, v) -> k.startsWith("choice_") && v is String }.map { (k, v) -> k.removePrefix("choice_") to (v as String) }.toMap()
 
+    /** The reasons the user gave for each choice: game id -> reasons. */
+    fun listChoiceNotes(): Map<String, List<String>> =
+        prefs.all.filter { (k, v) -> k.startsWith("chnote_") && v is String }
+            .map { (k, v) -> k.removePrefix("chnote_") to (v as String).split('\n').filter { it.isNotBlank() } }.toMap()
+
+    fun setListChoiceNotes(id: String, notes: List<String>) {
+        if (notes.isEmpty()) prefs.edit().remove("chnote_$id").apply()
+        else prefs.edit().putString("chnote_$id", notes.joinToString("\n") { it.replace('\n', ' ') }).apply()
+    }
+
     fun setListChoice(id: String, key: String?) {
-        if (key == null) prefs.edit().remove("choice_$id").apply() else prefs.edit().putString("choice_$id", key).apply()
+        if (key == null) prefs.edit().remove("choice_$id").remove("chnote_$id").apply() else prefs.edit().putString("choice_$id", key).apply()
     }
 
     fun setLiteListMode(source: String, mode: LiteLists.Mode) {
