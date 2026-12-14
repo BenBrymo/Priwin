@@ -286,7 +286,7 @@ private fun ppg(v: Double) = String.format(java.util.Locale.US, "%.1f", v)
 @Composable
 private fun FareCard(f: KryptoTracker.Fare, onRemove: (() -> Unit)?) {
     val col = if (!f.enough) TextMuted else if (f.noEffect) DrawAmber else LossRed
-    AppCard(title = if (onRemove != null) f.team else "Before and since the flag", subtitle = (if (onRemove != null) "${f.leagueName} · " else "") + "Flagged since ${f.flagDate} · " + f.rules.joinToString(" · ") { KryptoTracker.ruleName(it) }, accentColor = col) {
+    AppCard(title = if (onRemove != null) f.team else "Before and since the flag", subtitle = (if (onRemove != null) "${f.leagueName} · " else "") + "Since 31 Oct · " + f.rules.joinToString(" · ") { KryptoTracker.ruleName(it) }, accentColor = col) {
         Text("Points a game: ${ppg(f.beforePpg)} before (${f.beforeGames} games) → ${ppg(f.afterPpg)} since (${f.afterGames} games)", style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
         Text(
             "Model's picks right: ${KryptoTracker.percent(f.beforePicks)} before (${f.beforePicks.second}) → ${KryptoTracker.percent(f.afterPicks)} since (${f.afterPicks.second})",
@@ -315,7 +315,7 @@ private fun CheckLevel(fares: List<KryptoTracker.Fare>) {
     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxSize()) {
         item {
             Text(
-                "Each team's last ${KryptoTracker.BEFORE_GAMES} games before it was flagged, against all its games since. The flag day is the first game recorded with the flag. A tag is suggested for removal when the team did not get clearly worse (less than ${KryptoTracker.WORSE_BY} points a game lower). Needs ${KryptoTracker.MIN_AFTER} games each side.",
+                "Each team's last ${KryptoTracker.BEFORE_GAMES} games before it was flagged, against all its games since. Every team is measured from 31 Oct, the day Kryptonites came in. A tag is suggested for removal when the team did not get clearly worse (less than ${KryptoTracker.WORSE_BY} points a game lower). Needs ${KryptoTracker.MIN_AFTER} games each side.",
                 style = MaterialTheme.typography.bodySmall, color = TextMuted
             )
         }

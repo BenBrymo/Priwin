@@ -58,6 +58,8 @@ object KryptoTracker {
 
     fun percent(r: Pair<Int, Int>): String = if (r.second == 0) "–" else "${Math.round(r.first * 100.0 / r.second)}%"
 
+    /** The day the Kryptonite feature came into the app: every team is measured before and since this day. */
+    const val START = "2026-10-31"
     const val MIN_AFTER = 5
     const val BEFORE_GAMES = 10
     /** A team that changed by less than this many points a game, or got better, is not hurt by its tag. */
@@ -75,7 +77,7 @@ object KryptoTracker {
     }
 
     /**
-     * For every flagged team: the day it was first recorded flagged, then its last [BEFORE_GAMES] games before that day
+     * For every flagged team: the day the feature started ([START]), then its last [BEFORE_GAMES] games before that day
      * against all its games since (up to now), in points a game (win 3, draw 1) and in the model's picks right.
      * [flagged] = games with recorded flags, [everything] = every game with a pick. Needs [scores].
      */
@@ -89,7 +91,7 @@ object KryptoTracker {
             val games = list.map { it.third }
             val rules = games.flatMap { it.rulesOf(team) }.distinct().filter { "$it|$team" !in muted }
             if (rules.isEmpty()) return@mapNotNull null
-            val flagDate = games.minOf { it.date }
+            val flagDate = START
             val mine = matches(leagueId).filter { it.homeTeam == team || it.awayTeam == team }
             fun pts(m: Match): Int {
                 val a = if (m.homeTeam == team) m.homeGoals - m.awayGoals else m.awayGoals - m.homeGoals
