@@ -183,13 +183,16 @@ object Trends {
     data class Leg(val list: String, val pick: TopPick)
 
     /** [chance] is every leg landing (hit rates multiplied), [cautious] the same with each rate corrected for few picks, [expected] legs likely to land. */
+    /** Most games the week's combined slip holds. */
+    const val WEEKLY_SLIP_MAX = 37
+
     data class Slip(val week: LocalDate, val legs: List<Leg>, val chance: Double, val cautious: Double, val expected: Double)
 
     /**
      * The week's combined slip: from the first week that still has enough coming Trend picks, the strongest ones, one per game,
      * taken in turn from each list so the slip is spread across lists. Chances come from your own settled picks, assuming the legs are independent.
      */
-    fun slip(byList: Map<String, List<TopPick>>, size: Int = 10, minLegs: Int = 3): Slip? {
+    fun slip(byList: Map<String, List<TopPick>>, size: Int = WEEKLY_SLIP_MAX, minLegs: Int = 3): Slip? {
         val cands = byList.flatMap { (l, ps) ->
             ps.filter { it.pick.hit > 0 && !DateUtils.isPlayed(it.date, it.time) }.map { l to it }
         }

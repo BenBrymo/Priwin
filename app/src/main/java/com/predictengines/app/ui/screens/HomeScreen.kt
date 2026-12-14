@@ -48,7 +48,7 @@ fun HomeScreen(
         coming.filter { ReportBuilder.weekStartOf(it.date) == week }.sortedByDescending { it.pick.strength }.take(5)
     }
     val best = bestR ?: emptyList()
-    val slip = com.predictengines.app.ui.components.rememberAsync(state.trendByList, cache = "homeSlip") { Trends.slip(state.trendByList) }
+    val slip = com.predictengines.app.ui.components.rememberAsync(state.trendByList, cache = "homeSlip") { Trends.slip(state.trendByList, Trends.WEEKLY_SLIP_MAX) }
 
     // each list's hit rate over the last 4 weeks, judged the way the Report does
     val lastFourR = com.predictengines.app.ui.components.rememberAsync(state.marks, visible, cache = "homeLast4") {
@@ -65,6 +65,8 @@ fun HomeScreen(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        GamesToday(state)
+
         AppCard(
             title = "This week's best picks",
             subtitle = if (best.isEmpty()) "No strong Trend picks are coming yet. Settle more picks, or open the Trends tab to see why."
@@ -122,5 +124,43 @@ fun HomeScreen(
             subtitle = if (lokiComing == 0) "No Loki picks for games still to play" else "$lokiComing Loki ${if (lokiComing == 1) "pick" else "picks"} for games still to play",
             accentColor = LossRed
         ) {}
+    }
+}
+
+/** How many games are on today across all lists (each list's own count too); when none are today, the next day that has games. */
+@Composable
+private fun GamesToday(state: AppUiState) {
+    val lists = listOf(
+        "Top 20" to state.topPicks, "Handicap" to state.handicapPicks, "Over 1.5" to state.over15Picks, "Loki" to state.lokiPicks,
+        "1H Under 2.5" to state.h1u25Picks, "Team 1-3 goals" to state.teamGoalPicks, "Under 3.5" to state.totalCornerPicks,
+        "Over 2.5" to state.over25Picks, "Under 2.5" to state.under25Picks, "GG" to state.ggPicks,
+        "Korners" to state.kornerPicks, "Cards" to state.cardPicks, "Booking points" to state.bookingPicks, "Trends" to state.trendPicks
+    )
+    val today = LocalDate.now()
+    val info = remember(lists.map { it.second }, today) {
+        fun game(tp: TopPick) = "${tp.leagueId}|${tp.date}|${tp.home}|${tp.away}"
+        val dated = lists.flatMap { (name, ps) -> ps.mapNotNull { p -> DateUtils.parse(p.date)?.let { Triple(name, p, it) } } }
+        val day = if (dated.any { it.third == today }) today else dated.map { it.third }.filter { it.isAfter(today) }.minOrNull()
+        if (day == null) null else {
+            val on = dated.filter { it.third == day }
+            Triple(day, on.map { game(it.second) }.toSet().size,
+                lists.mapNotNull { (name, _) -> on.filter { it.first == name }.map { game(it.second) }.toSet().size.takeIf { it > 0 }?.let { name to it } })
+        }
+    }
+    val fmt = java.time.format.DateTimeFormatter.ofPattern("EEE d MMM", java.util.Locale.getDefault())
+    AppCard(
+        title = if (info == null) "Games" else if (info.first == today) "${info.second} ${if (info.second == 1) "game" else "games"} today"
+        else "No games today",
+        subtitle = if (info == null) "No games with picks are coming up yet."
+        else if (info.first == today) "Games with a pick in any list, counted once each"
+        else "Next: ${info.first.format(fmt)} · ${info.second} ${if (info.second == 1) "game" else "games"}",
+        accentColor = IndigoPrimary
+    ) {
+        info?.third?.forEach { (name, n) ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 1.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(name, style = MaterialTheme.typography.bodyMedium, color = TextPrimary, modifier = Modifier.weight(1f))
+                Text("$n", style = MaterialTheme.typography.titleSmall, color = IndigoPrimary)
+            }
+        }
     }
 }
