@@ -29,8 +29,9 @@ object KryptoTracker {
         }
     }
 
-    fun build(entries: Collection<ListPicksStore.Entry>, marks: Map<String, PredictionRecord>): List<Game> {
-        val byGame = entries.filter { !it.source.endsWith(ListChoices.MODEL) && it.krypto != null }
+    /** [all] true = every game with a pick (flagged or not); false = only games whose flags were recorded. */
+    fun build(entries: Collection<ListPicksStore.Entry>, marks: Map<String, PredictionRecord>, all: Boolean = false): List<Game> {
+        val byGame = entries.filter { !it.source.endsWith(ListChoices.MODEL) && (all || it.krypto != null) }
             .groupBy { "${it.leagueId}|${it.date}|${it.home}|${it.away}" }
         val cache = HashMap<String, Map<String, Match>>()
         return byGame.values.map { list ->
@@ -41,7 +42,7 @@ object KryptoTracker {
             val m = scoreMap["${e.date}|${e.home}|${e.away}"]
             Game(
                 e.leagueId, e.leagueName, e.date, e.home, e.away, e.homeDisplay.ifBlank { e.home }, e.awayDisplay.ifBlank { e.away },
-                e.krypto.orEmpty(), e.kryptoTeams, true, e.label.substringBefore(" · "),
+                e.krypto.orEmpty(), e.kryptoTeams, e.krypto != null, e.label.substringBefore(" · "),
                 marks[e.id]?.correct, m?.homeGoals, m?.awayGoals
             )
         }.sortedByDescending { it.date }
@@ -56,4 +57,54 @@ object KryptoTracker {
     }
 
     fun percent(r: Pair<Int, Int>): String = if (r.second == 0) "–" else "${Math.round(r.first * 100.0 / r.second)}%"
+
+    const val MIN_AFTER = 5
+    const val BEFORE_GAMES = 10
+    /** A team that changed by less than this many points a game, or got better, is not hurt by its tag. */
+    const val WORSE_BY = 0.4
+
+    /** How one flagged team did before it was flagged and since: points a game and the model's picks. */
+    class Fare(
+        val leagueId: String, val leagueName: String, val team: String, val rules: List<String>, val flagDate: String,
+        val beforeGames: Int, val afterGames: Int, val beforePpg: Double, val afterPpg: Double,
+        val beforePicks: Pair<Int, Int>, val afterPicks: Pair<Int, Int>
+    ) {
+        val enough get() = afterGames >= MIN_AFTER && beforeGames >= MIN_AFTER
+        /** The tag shows no harm: the team did not get clearly worse after it was flagged. */
+        val noEffect get() = enough && afterPpg - beforePpg > -WORSE_BY
+    }
+
+    /**
+     * For every flagged team: the day it was first recorded flagged, then its last [BEFORE_GAMES] games before that day
+     * against all its games since (up to now), in points a game (win 3, draw 1) and in the model's picks right.
+     * [flagged] = games with recorded flags, [everything] = every game with a pick. Needs [scores].
+     */
+    fun fares(flagged: List<Game>, everything: List<Game>, muted: Set<String>): List<Fare> {
+        val matchCache = HashMap<String, List<Match>>()
+        fun matches(id: String) = matchCache.getOrPut(id) { (scores?.invoke(id) ?: emptyList()).sortedBy { it.date } }
+        val pairs = flagged.filter { it.teams != null }.flatMap { g -> g.teams.orEmpty().map { Triple(g.leagueId, it.substringAfter('|'), g) } }
+            .groupBy { it.first to it.second }
+        return pairs.mapNotNull { (key, list) ->
+            val (leagueId, team) = key
+            val games = list.map { it.third }
+            val rules = games.flatMap { it.rulesOf(team) }.distinct().filter { "$it|$team" !in muted }
+            if (rules.isEmpty()) return@mapNotNull null
+            val flagDate = games.minOf { it.date }
+            val mine = matches(leagueId).filter { it.homeTeam == team || it.awayTeam == team }
+            fun pts(m: Match): Int {
+                val a = if (m.homeTeam == team) m.homeGoals - m.awayGoals else m.awayGoals - m.homeGoals
+                return if (a > 0) 3 else if (a == 0) 1 else 0
+            }
+            val before = mine.filter { it.date < flagDate }.takeLast(BEFORE_GAMES)
+            val after = mine.filter { it.date >= flagDate }
+            val picks = everything.filter { it.leagueId == leagueId && it.involves(team) }
+            Fare(
+                leagueId, games.first().leagueName, team, rules, flagDate,
+                before.size, after.size,
+                if (before.isEmpty()) 0.0 else before.sumOf { pts(it) } / before.size.toDouble(),
+                if (after.isEmpty()) 0.0 else after.sumOf { pts(it) } / after.size.toDouble(),
+                record(picks.filter { it.date < flagDate }), record(picks.filter { it.date >= flagDate })
+            )
+        }.sortedBy { it.afterPpg - it.beforePpg }.sortedByDescending { it.enough }
+    }
 }

@@ -48,6 +48,7 @@ private sealed class Level {
     object Top : Level()
     class League(val id: String, val name: String) : Level()
     class Team(val leagueId: String, val leagueName: String, val team: String) : Level()
+    object Check : Level()
 }
 
 /** Kryptonite tracker: flagged games by league and team, with the model's pick and how each game ended. */
@@ -71,6 +72,10 @@ private fun TrackerContent(state: AppUiState, onClose: () -> Unit) {
     val all = remember(state.listEntries, state.marks, state.leagues) { KryptoTracker.build(state.listEntries, state.marks) }
     val cutoff = when (window) { 0 -> LocalDate.now().minusDays(7).toString(); 1 -> LocalDate.now().minusDays(30).toString(); else -> "" }
     val inWindow = all.filter { it.date >= cutoff }
+    val everything = remember(state.listEntries, state.marks, state.leagues) { KryptoTracker.build(state.listEntries, state.marks, all = true) }
+    val fares by androidx.compose.runtime.produceState<List<KryptoTracker.Fare>>(emptyList(), all, everything, state.kryptoConfig.muted) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { KryptoTracker.fares(all, everything, state.kryptoConfig.muted) }
+    }
     val flagged = inWindow.filter { it.rules.isNotEmpty() && (rule == null || rule in it.rules) }
 
     Column(Modifier.fillMaxSize()) {
@@ -78,7 +83,7 @@ private fun TrackerContent(state: AppUiState, onClose: () -> Unit) {
             val l = level
             if (l !is Level.Top) TextButton(onClick = { level = if (l is Level.Team) Level.League(l.leagueId, l.leagueName) else Level.Top }) { Text("‹ Back", color = IndigoPrimary) }
             Text(
-                when (l) { is Level.Top -> "Kryptonite tracker"; is Level.League -> l.name; is Level.Team -> l.team },
+                when (l) { is Level.Top -> "Kryptonite tracker"; is Level.League -> l.name; is Level.Team -> l.team; is Level.Check -> "Does it matter?" },
                 style = MaterialTheme.typography.titleLarge, color = TextPrimary, modifier = Modifier.weight(1f).padding(start = 8.dp)
             )
             TextButton(onClick = onClose) { Text("Close", color = IndigoPrimary) }
@@ -93,15 +98,16 @@ private fun TrackerContent(state: AppUiState, onClose: () -> Unit) {
             item { PillChip(text = "All time", selected = window == 2, onClick = { window = 2 }) }
         }
         when (val l = level) {
-            is Level.Top -> TopLevel(state, flagged) { level = it }
+            is Level.Top -> TopLevel(state, flagged, fares) { level = it }
+            is Level.Check -> CheckLevel(fares)
             is Level.League -> LeagueLevel(state, l, flagged, rule) { level = it }
-            is Level.Team -> TeamLevel(state, l, inWindow, rule)
+            is Level.Team -> TeamLevel(state, l, inWindow, rule, fares.firstOrNull { it.leagueId == l.leagueId && it.team == l.team })
         }
     }
 }
 
 @Composable
-private fun TopLevel(state: AppUiState, flagged: List<Game>, open: (Level) -> Unit) {
+private fun TopLevel(state: AppUiState, flagged: List<Game>, fares: List<KryptoTracker.Fare>, open: (Level) -> Unit) {
     val rec = KryptoTracker.record(flagged)
     val byLeague = flagged.groupBy { it.leagueId }.map { (id, g) -> Triple(id, g.first().leagueName, g) }
         .sortedWith(compareBy({ val r = KryptoTracker.record(it.third); if (r.second == 0) 2.0 else r.first.toDouble() / r.second }, { -it.third.size }))
@@ -114,6 +120,19 @@ private fun TopLevel(state: AppUiState, flagged: List<Game>, open: (Level) -> Un
                     style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = tone(rec.first, rec.second)
                 )
                 if (rec.second < MIN_GAMES) Text("Too few games to judge yet.", style = MaterialTheme.typography.labelSmall, color = TextMuted)
+            }
+        }
+        item {
+            val noEffect = fares.count { it.noEffect }
+            AppCard(
+                title = "Does it matter?", subtitle = "How each flagged team did before it was flagged and since",
+                accentColor = DrawAmber, onClick = { open(Level.Check) }
+            ) {
+                Text(
+                    if (fares.none { it.enough }) "Too early to say: teams need ${KryptoTracker.MIN_AFTER} games since their flag."
+                    else "$noEffect of ${fares.count { it.enough }} checked teams show no harm from the tag. Tap to see them.",
+                    style = MaterialTheme.typography.bodyMedium, color = TextPrimary
+                )
             }
         }
         if (flagged.isEmpty()) item {
@@ -188,7 +207,7 @@ private fun LeagueLevel(state: AppUiState, l: Level.League, flagged: List<Game>,
 }
 
 @Composable
-private fun TeamLevel(state: AppUiState, l: Level.Team, inWindow: List<Game>, rule: String?) {
+private fun TeamLevel(state: AppUiState, l: Level.Team, inWindow: List<Game>, rule: String?, fare: KryptoTracker.Fare?) {
     var confirm by remember { mutableStateOf(false) }
     val mine = inWindow.filter { it.involves(l.team) && it.leagueId == l.leagueId }
     val flaggedG = mine.filter { it.flaggedTeam(l.team) && (rule == null || rule in it.rulesOf(l.team)) }
@@ -210,6 +229,7 @@ private fun TeamLevel(state: AppUiState, l: Level.Team, inWindow: List<Game>, ru
                 if (ruleIds.isNotEmpty()) TextButton(onClick = { confirm = true }) { Text("Remove tag from this team", color = LossRed) }
             }
         }
+        if (fare != null) item { FareCard(fare, null) }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Column(Modifier.weight(1f)) { SideCard("When flagged", flaggedG, l.team, LossRed) }
@@ -258,5 +278,52 @@ private fun GameCard(g: Game, team: String?) {
             Text(txt, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = col)
         }
         Text("Result: $score", style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
+    }
+}
+
+private fun ppg(v: Double) = String.format(java.util.Locale.US, "%.1f", v)
+
+@Composable
+private fun FareCard(f: KryptoTracker.Fare, onRemove: (() -> Unit)?) {
+    val col = if (!f.enough) TextMuted else if (f.noEffect) DrawAmber else LossRed
+    AppCard(title = if (onRemove != null) f.team else "Before and since the flag", subtitle = (if (onRemove != null) "${f.leagueName} · " else "") + "Flagged since ${f.flagDate} · " + f.rules.joinToString(" · ") { KryptoTracker.ruleName(it) }, accentColor = col) {
+        Text("Points a game: ${ppg(f.beforePpg)} before (${f.beforeGames} games) → ${ppg(f.afterPpg)} since (${f.afterGames} games)", style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
+        Text(
+            "Model's picks right: ${KryptoTracker.percent(f.beforePicks)} before (${f.beforePicks.second}) → ${KryptoTracker.percent(f.afterPicks)} since (${f.afterPicks.second})",
+            style = MaterialTheme.typography.bodyMedium, color = TextPrimary
+        )
+        Text(
+            if (!f.enough) "Too early to say." else if (f.noEffect) "The team did not do worse after the flag, so the tag may not be needed." else "The team did worse after the flag: the tag is working.",
+            style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = col
+        )
+        if (onRemove != null && f.noEffect) TextButton(onClick = onRemove) { Text("Remove tag", color = LossRed) }
+    }
+}
+
+@Composable
+private fun CheckLevel(fares: List<KryptoTracker.Fare>) {
+    var confirm by remember { mutableStateOf(false) }
+    val suggest = fares.filter { it.noEffect }
+    val rest = fares.filter { !it.noEffect }
+    if (confirm) AlertDialog(
+        onDismissRequest = { confirm = false },
+        title = { Text("Remove ${suggest.size} tags?") },
+        text = { Text("The tags on these ${suggest.size} teams will be removed. You can bring each one back from Removed tags.") },
+        confirmButton = { TextButton(onClick = { suggest.forEach { f -> f.rules.forEach { KryptoTracker.mute?.invoke(it, f.team, true) } }; confirm = false }) { Text("Remove all", color = LossRed) } },
+        dismissButton = { TextButton(onClick = { confirm = false }) { Text("Keep them") } }
+    )
+    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxSize()) {
+        item {
+            Text(
+                "Each team's last ${KryptoTracker.BEFORE_GAMES} games before it was flagged, against all its games since. The flag day is the first game recorded with the flag. A tag is suggested for removal when the team did not get clearly worse (less than ${KryptoTracker.WORSE_BY} points a game lower). Needs ${KryptoTracker.MIN_AFTER} games each side.",
+                style = MaterialTheme.typography.bodySmall, color = TextMuted
+            )
+        }
+        if (suggest.isNotEmpty()) item {
+            TextButton(onClick = { confirm = true }) { Text("Remove all ${suggest.size} suggested", color = LossRed, fontWeight = FontWeight.Bold) }
+        }
+        if (fares.isEmpty()) item { Text("No flagged teams recorded yet. They fill in from version 19.1 on.", style = MaterialTheme.typography.bodySmall, color = TextMuted) }
+        items(suggest) { f -> FareCard(f) { f.rules.forEach { KryptoTracker.mute?.invoke(it, f.team, true) } } }
+        items(rest) { f -> FareCard(f, null) }
     }
 }
