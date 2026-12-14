@@ -191,7 +191,7 @@ private fun WonTile(w: Slips.WonSlip, marks: Map<String, com.predictengines.app.
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                w.legs.forEach { e ->
+                w.legs.take(3).forEach { e ->
                     val home = e.homeDisplay.ifBlank { e.home }
                     val away = e.awayDisplay.ifBlank { e.away }
                     if (home.isBlank() && away.isBlank()) return@forEach
@@ -204,6 +204,7 @@ private fun WonTile(w: Slips.WonSlip, marks: Map<String, com.predictengines.app.
                         Text(if (ok == true) "✓" else if (ok == false) "✗" else "–", style = MaterialTheme.typography.titleMedium, color = if (ok == true) WinGreen else if (ok == false) LossRed else TextMuted)
                     }
                 }
+                if (w.legs.size > 3) Text("+ ${w.legs.size - 3} more", style = MaterialTheme.typography.labelMedium, color = TextMuted, modifier = Modifier.padding(top = 2.dp))
             }
         }
     }
