@@ -118,6 +118,23 @@ object FirstHalfEngine {
         )
     }
 
+    /**
+     * Under 2.5 in the first half, the Brymo way: a team whose games average under 1.5 first-half goals (half of Brymo's 3.0)
+     * is Low Scoring in the first half; the pick needs both teams Low, and its percentage is the higher team's share of
+     * games with 2 or fewer first-half goals. Null without half-time scores for at least [MIN_TEAM_GAMES] games of each team.
+     */
+    fun brymoU25(home: String, away: String, matches: List<Match>): Double? {
+        fun rate(team: String): Double? {
+            val g = matches.filter { hasHalfTime(it) && (it.homeTeam == team || it.awayTeam == team) }
+                .map { (it.extras?.htHome ?: 0) + (it.extras?.htAway ?: 0) }
+            if (g.size < MIN_TEAM_GAMES || g.average() >= 1.5) return null
+            return g.count { it < 3 } * 100.0 / g.size
+        }
+        val h = rate(home) ?: return null
+        val a = rate(away) ?: return null
+        return maxOf(h, a)
+    }
+
     /** The first-half picks (0-2) this game clears the bar for, as consensus-style picks. Strength sits where two of three models backing would. */
     fun picks(home: String, away: String, matches: List<Match>): List<ConsensusPick> {
         val r = predict(home, away, matches) ?: return emptyList()

@@ -13,23 +13,18 @@ object LiteLists {
         "Handicap" to ListPicksStore.HANDICAP,
         "Over 1.5" to ListPicksStore.OVER15,
         "Loki" to ListPicksStore.LOKI,
-        "Corners Under" to ListPicksStore.CORNERS,
-        "Corners Over" to ListPicksStore.TEAMC65,
         "Korners" to ListPicksStore.KORNERS,
         "Cards" to ListPicksStore.CARDS,
         "Booking points" to ListPicksStore.BOOKINGS,
         "Over 2.5" to ListPicksStore.OVER25,
         "Under 3.5" to ListPicksStore.UNDER35,
         "Under 2.5" to ListPicksStore.UNDER25,
-        "1H Under 1.5" to ListPicksStore.H1U15,
         "1H Under 2.5" to ListPicksStore.H1U25,
-        "1H Over 0.5" to ListPicksStore.H1O05,
-        "2H Over 0.5" to ListPicksStore.H2O05,
         "Team 1-3 goals" to ListPicksStore.TEAM13
     )
 
     /** The lists that were shown before this choice existed: they stay automatic (shown when their slips earn a place). */
-    val DEFAULT_AUTO = setOf(ListPicksStore.TRENDS, ListPicksStore.HANDICAP, ListPicksStore.CORNERS)
+    val DEFAULT_AUTO = setOf(ListPicksStore.TRENDS, ListPicksStore.HANDICAP)
 
     const val TAG = "Small stake only"
     const val TAG_NOTE = "This list hasn't proven itself yet."

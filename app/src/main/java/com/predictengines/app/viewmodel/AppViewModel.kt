@@ -580,13 +580,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         hcp += keep(TopPicksEngine.handicapCandidates(league, live))
                         o15 += keep(TopPicksEngine.over15Candidates(league, live))
                         lk += keep(TopPicksEngine.lokiCandidates(league, live, data.matches))
-                        cr += keep(TopPicksEngine.cornerCandidates(league, live))
-                        u15 += keep(TopPicksEngine.firstHalfCandidates(league, live, FirstHalfEngine.KEY_U15))
                         u25 += keep(TopPicksEngine.firstHalfCandidates(league, live, FirstHalfEngine.KEY_U25))
-                        po1 += keep(TopPicksEngine.firstHalfCandidates(league, live, FirstHalfEngine.KEY_O05))
-                        po2 += keep(TopPicksEngine.firstHalfCandidates(league, live, FirstHalfEngine.KEY_2H_O05))
                         ptg += keep(TopPicksEngine.teamGoalsCandidates(league, live))
-                        ptc += keep(TopPicksEngine.cornerLineCandidates(league, live, team = true))
                         pcc += keep(TopPicksEngine.under35Candidates(league, live))
                         po25 += keep(TopPicksEngine.over25Candidates(league, live))
                         pu25 += keep(TopPicksEngine.under25Candidates(league, live))
@@ -936,7 +931,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     ),
                     ConsensusEngine.cornerBest(home, away, poisson, stats),
                     h1?.u15?.takeIf { it >= FirstHalfEngine.BAR_U15 },
-                    h1?.u25?.takeIf { it >= FirstHalfEngine.BAR_U25 },
+                    FirstHalfEngine.brymoU25(home, away, before),
                     h1?.o05h1?.takeIf { it >= FirstHalfEngine.BAR_O05 },
                     h1?.o05h2?.takeIf { it >= FirstHalfEngine.BAR_2H_O05 },
                     tg?.first, tg?.second,

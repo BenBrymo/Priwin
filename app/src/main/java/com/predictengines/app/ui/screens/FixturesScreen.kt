@@ -152,7 +152,9 @@ fun FixturesScreen(
     }
     val tabToday = tabTodayR ?: List(19) { false }
     // lists Captain Planet hid (you approved) lose their tab; their picks are still tracked
-    val hiddenLists = remember(state.cpBans) { com.predictengines.app.data.CaptainPlanet.hiddenLists(state.cpBans) }
+    val cpHidden = remember(state.cpBans) { com.predictengines.app.data.CaptainPlanet.hiddenLists(state.cpBans) }
+    // dropped lists: no tab and no new picks (their old record stays in the Report)
+    val hiddenLists = remember(cpHidden) { cpHidden + setOf("Corners", "1H Under 1.5", "1H Over 0.5", "2H Over 0.5", "Corners Over") }
     val listOfSection = remember { mapOf(2 to "Top 20", 3 to "Handicap", 4 to "Over 1.5", 5 to "Loki", 6 to "Corners", 7 to "1H Under 1.5", 8 to "1H Under 2.5", 9 to "1H Over 0.5", 10 to "2H Over 0.5", 11 to "Team 1-3 goals", 12 to "Corners Over", 13 to "Under 3.5", 15 to "Korners", 16 to "Cards", 17 to "Booking points", 18 to "Over 2.5", 19 to "Under 2.5") }
     val shownSections = remember(hiddenLists) { (0..19).filter { listOfSection[it] !in hiddenLists } }
     val crumbCtx = androidx.compose.ui.platform.LocalContext.current
@@ -242,9 +244,9 @@ fun FixturesScreen(
         if (!lite) {
             // hide the list you are on, or bring a hidden one back
             val current = listOfSection[section]
-            if (current != null || hiddenLists.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (current != null || cpHidden.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 androidx.compose.foundation.lazy.LazyRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    hiddenLists.toList().sorted().forEach { n ->
+                    cpHidden.toList().sorted().forEach { n ->
                         item(key = n) { com.predictengines.app.ui.components.PillChip(text = "${com.predictengines.app.data.ListPicksStore.label(n)} · Show", selected = false, onClick = { onHideList(n, false) }) }
                     }
                 }
@@ -285,12 +287,12 @@ fun FixturesScreen(
                 state, onOpenTopPick, onDecide = onDecide, onBestOnly = onBestOnly, allPicks = state.h1u15Picks, prefix = "u15", source = "1H Under 1.5", showBest = false,
                 title = "1st half Under 1.5 goals of each week",
                 subtitle = "every game at 72%+ chance of 0 or 1 goals before half-time, from each team's half-time scores (HTHG / HTAG) · strongest first · tap a card to open the analysis",
-                emptyText = "No upcoming games qualify yet. This list needs a league whose matches file has half-time scores (HTHG / HTAG) for 60+ games."
+                emptyText = "No upcoming games qualify yet. This list needs half-time scores (HTHG / HTAG) for at least 5 games of each team."
             )
             else if (section == 8) TopPicksList(
                 state, onOpenTopPick, onDecide = onDecide, onBestOnly = onBestOnly, allPicks = state.h1u25Picks, prefix = "u25", source = "1H Under 2.5", showBest = false,
                 title = "1st half Under 2.5 goals of each week",
-                subtitle = "every game at 90%+ chance of 2 goals or fewer before half-time, from each team's half-time scores (HTHG / HTAG) · strongest first · tap a card to open the analysis",
+                subtitle = "Brymo's way, on half-time scores (HTHG / HTAG): both teams Low Scoring in the first half (under 1.5 first-half goals a game, 5+ games each) · the higher team's share of games with 2 or fewer first-half goals is the percentage · tap a card to open the analysis",
                 emptyText = "No upcoming games qualify yet. This list needs a league whose matches file has half-time scores (HTHG / HTAG) for 60+ games."
             )
             else if (section == 9) TopPicksList(

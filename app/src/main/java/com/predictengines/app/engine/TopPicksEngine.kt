@@ -145,7 +145,6 @@ object TopPicksEngine {
         under35Candidates(league, items, now).forEach { add(it) }
         over25Candidates(league, items, now).forEach { add(it) }
         under25Candidates(league, items, now).forEach { add(it) }
-        cornerCandidates(league, items, now).forEach { add(it) }
         return out
     }
 
@@ -213,7 +212,7 @@ object TopPicksEngine {
             ConsensusPick(
                 key = key, label = com.predictengines.app.engine.ConsensusEngine.label(key, "", ""),
                 group = com.predictengines.app.engine.ConsensusEngine.category(key),
-                backers = listOf(ConsensusVote(com.predictengines.app.engine.FirstHalfEngine.MODEL, p)),
+                backers = listOf(ConsensusVote(if (key == com.predictengines.app.engine.FirstHalfEngine.KEY_U25) "Brymo" else com.predictengines.app.engine.FirstHalfEngine.MODEL, p)),
                 against = emptyList(), abstain = emptyList(), modelCount = 3, strength = p
             )
         }
