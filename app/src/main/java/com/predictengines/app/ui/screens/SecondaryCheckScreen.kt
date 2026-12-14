@@ -45,6 +45,7 @@ import com.predictengines.app.ui.theme.LossRed
 import com.predictengines.app.ui.theme.TextMuted
 import com.predictengines.app.ui.theme.TextPrimary
 import com.predictengines.app.ui.theme.WinGreen
+import com.predictengines.app.viewmodel.AppUiState
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -100,6 +101,11 @@ private fun SecondaryContent(state: AppUiState, onClose: () -> Unit) {
         }
     }
 
+    val mainTeams: List<String> = remember(leagueId, rev, secText) {
+        val l = league
+        if (l == null) emptyList() else SecondaryCheck.mainMatches(l).let { m -> (m.map { it.homeTeam } + m.map { it.awayTeam }).distinct().sorted() }
+    }
+
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Secondary data check", style = MaterialTheme.typography.titleLarge, color = TextPrimary, modifier = Modifier.weight(1f))
@@ -131,7 +137,6 @@ private fun SecondaryContent(state: AppUiState, onClose: () -> Unit) {
             }
             val r = result?.first
             if (r != null) {
-                val mainTeams = remember(leagueId, rev, secText) { league?.let { l -> SecondaryCheck.mainMatches(l).let { m -> (m.map { it.homeTeam } + m.map { it.awayTeam }).distinct().sorted() } }.orEmpty() }
                 if (r.unlinked.isNotEmpty()) item {
                     AppCard(
                         title = "Teams to link (${r.unlinked.size})",
