@@ -105,6 +105,7 @@ fun DataScreen(
     onUnlink: (NameLink) -> Unit,
     onExportMatches: (Uri) -> Unit,
     onBackup: (Uri) -> Unit,
+    onPack: (Uri) -> Unit = {},
     onRestore: (Uri) -> Unit,
     onSetAutoSettleFrom: (String) -> Unit,
     onSettleAll: (String?) -> Unit = {},
@@ -130,6 +131,9 @@ fun DataScreen(
 
     val backupMaker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri: Uri? ->
         if (uri != null) onBackup(uri)
+    }
+    val packMaker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri: Uri? ->
+        if (uri != null) onPack(uri)
     }
     var restoreUri by remember { mutableStateOf<Uri?>(null) }
     val restorePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
@@ -450,6 +454,8 @@ fun DataScreen(
 
         MemoryCard()
 
+        EarlyPackCard(state)
+
         AppCard(
             title = "Backup & restore",
             subtitle = "Ticks and reports, name links, added scores, stats edits and loaded files in one file. Make one before uninstalling or changing phone. \"Publish data pack\" makes the same file for Priwin Picks: upload it to the pack link the Priwin Picks app reads.",
@@ -485,7 +491,7 @@ fun DataScreen(
             }
             SecondaryButton(
                 text = "Publish data pack (for Priwin Picks)",
-                onClick = { backupMaker.launch("pack.zip") },
+                onClick = { packMaker.launch("pack.zip") },
                 icon = Icons.Filled.Download,
                 modifier = Modifier.fillMaxWidth()
             )

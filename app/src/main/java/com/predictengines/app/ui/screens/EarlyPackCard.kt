@@ -1,0 +1,116 @@
+package com.predictengines.app.ui.screens
+
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.dp
+import com.predictengines.app.data.EarlyPack
+import com.predictengines.app.data.FixtureOverview
+import com.predictengines.app.data.SecondaryCheck
+import com.predictengines.app.ui.components.AppCard
+import com.predictengines.app.ui.components.PillChip
+import com.predictengines.app.ui.components.PrimaryButton
+import com.predictengines.app.ui.components.SecondaryButton
+import com.predictengines.app.ui.theme.TextMuted
+import com.predictengines.app.ui.theme.TextPrimary
+import com.predictengines.app.ui.theme.WinGreen
+import com.predictengines.app.viewmodel.AppUiState
+import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/** Data tab (Pro): publish the locked Monday early pack and make codes for premium users. */
+@Composable
+internal fun EarlyPackCard(state: AppUiState) {
+    val ctx = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    val week = remember { EarlyPack.weekId() }
+    val enabled = remember(state.leagues, state.handicapPicks) { state.leagues.filter { SecondaryCheck.enabled(it.id) }.map { it.name } }
+    val split by produceState<EarlyPack.Split?>(null, state.handicapPicks, state.leagues, state.topPicksLoading) {
+        if (!state.topPicksLoading) value = withContext(Dispatchers.IO) { EarlyPack.split(state.handicapPicks, FixtureOverview.upcoming(state.leagues)) }
+    }
+    var message by remember { mutableStateOf<String?>(null) }
+    val saver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri: Uri? ->
+        val s = split
+        if (uri != null && s != null) {
+            val ok = try {
+                ctx.contentResolver.openOutputStream(uri, "wt")?.use { it.write(EarlyPack.build(s.locked, week).toByteArray(Charsets.UTF_8)) } != null
+            } catch (e: Exception) { false }
+            message = if (ok) "Saved early.txt with ${s.locked.size} picks for the week of $week. Upload it next to pack.zip on GitHub." else "Couldn't save the file."
+        }
+    }
+
+    AppCard(
+        title = "Early pack (premium)",
+        subtitle = "Monday: turn on \"Use in the lists\" for the leagues with fresh secondary data, then publish. The Handicap picks for each team's first game of the week go in a locked file. A team's second game waits for Thursday's pack.",
+        accentColor = WinGreen
+    ) {
+        Text(
+            if (enabled.isEmpty()) "No league has secondary data switched on yet (Data, Secondary data check)."
+            else "Secondary data on for: ${enabled.joinToString(", ")}",
+            style = MaterialTheme.typography.labelMedium, color = TextMuted
+        )
+        split?.let {
+            Text("Week of $week: ${it.locked.size} early picks to publish, ${it.heldBack.size} held back until Thursday (a team plays twice).", style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
+        }
+        PrimaryButton(
+            text = "Publish early pack", color = WinGreen, modifier = Modifier.fillMaxWidth(),
+            enabled = (split?.locked?.isNotEmpty() == true),
+            onClick = { saver.launch("early.txt") }
+        )
+        message?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = TextMuted) }
+    }
+
+    var userId by remember { mutableStateOf("") }
+    var trial by remember { mutableStateOf(true) }
+    var nextWeek by remember { mutableStateOf(LocalDate.now().dayOfWeek.value > 3) }
+    var code by remember { mutableStateOf<String?>(null) }
+    AppCard(
+        title = "Premium codes",
+        subtitle = "Make a code for a user. It opens only the weeks you choose. Trial: 3 weeks, free. Paid: 4 weeks, GHS 29. Send it on WhatsApp.",
+        accentColor = WinGreen
+    ) {
+        OutlinedTextField(value = userId, onValueChange = { userId = it.uppercase().take(12); code = null }, label = { Text("User ID (from their message)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PillChip("Trial · 3 weeks", selected = trial, onClick = { trial = true; code = null })
+            PillChip("Paid · 4 weeks", selected = !trial, onClick = { trial = false; code = null })
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PillChip("Start this week", selected = !nextWeek, onClick = { nextWeek = false; code = null })
+            PillChip("Start next week", selected = nextWeek, onClick = { nextWeek = true; code = null })
+        }
+        PrimaryButton(
+            text = "Make code", modifier = Modifier.fillMaxWidth(), enabled = userId.length >= 3,
+            onClick = { code = EarlyPack.makeCode(userId, if (nextWeek) EarlyPack.weekAfter(week, 1) else week, if (trial) 3 else 4, if (trial) "trial" else "paid") }
+        )
+        code?.let { c ->
+            SelectionContainer { Text(c, style = MaterialTheme.typography.bodySmall, color = TextPrimary) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
+                SecondaryButton("Copy", onClick = { clipboard.setText(AnnotatedString(c)) })
+                SecondaryButton("Share", onClick = {
+                    val send = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, c) }
+                    ctx.startActivity(Intent.createChooser(send, "Send code"))
+                })
+            }
+        }
+    }
+}

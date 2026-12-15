@@ -332,6 +332,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             if (n > 0) viewModelScope.launch { invalidateCache(); _state.value.selected?.let { reloadKeepingView(it) } }
             n
         }
+        com.predictengines.app.data.EarlyPack.load = { k -> repo.secPref(k) }
+        com.predictengines.app.data.EarlyPack.save = { k, v -> repo.setSecPref(k, v) }
         com.predictengines.app.data.SecondaryCheck.linkNames = { a, b -> linkNames(a, b) }
         com.predictengines.app.data.SecondaryCheck.load = { k -> repo.secPref(k) }
         com.predictengines.app.data.SecondaryCheck.save = { k, v -> repo.setSecPref(k, v) }
@@ -2088,11 +2090,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun backupTo(uri: Uri) {
+    fun backupTo(uri: Uri, pack: Boolean = false) {
         viewModelScope.launch {
             val n = withContext(Dispatchers.IO) {
                 try {
-                    getApplication<Application>().contentResolver.openOutputStream(uri, "wt")?.use { backup.write(it) }
+                    getApplication<Application>().contentResolver.openOutputStream(uri, "wt")?.use { backup.write(it, forPack = pack) }
                 } catch (e: Exception) {
                     null
                 }
