@@ -29,6 +29,46 @@ class BackupManager(context: Context) {
     /** When the backup or data pack that was last restored was made (0 if none). */
     fun packTime(): Long = prefs.getLong("backup_at", 0L)
 
+    /** When the last automatic backup was saved (0 if never). */
+    fun autoBackupAt(): Long = prefs.getLong("auto_backup_at", 0L)
+
+    /**
+     * Saves a backup to the phone's Downloads/Priwin folder. Files there stay after the app is uninstalled,
+     * so a reinstall can restore them (Data tab, Restore). Keeps the newest 5. Needs Android 10 or newer.
+     */
+    fun autoBackup(): Boolean {
+        if (android.os.Build.VERSION.SDK_INT < 29) return false
+        return try {
+            val resolver = appContext.contentResolver
+            val coll = android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI
+            val day = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+            val name = "priwin_auto_$day.zip"
+            val old = ArrayList<Pair<android.net.Uri, String>>()
+            resolver.query(
+                coll, arrayOf(android.provider.MediaStore.Downloads._ID, android.provider.MediaStore.Downloads.DISPLAY_NAME),
+                android.provider.MediaStore.Downloads.DISPLAY_NAME + " LIKE ?", arrayOf("priwin_auto_%"),
+                android.provider.MediaStore.Downloads.DATE_ADDED + " DESC"
+            )?.use { c ->
+                while (c.moveToNext()) old.add(android.content.ContentUris.withAppendedId(coll, c.getLong(0)) to c.getString(1))
+            }
+            // today's file is replaced; only the newest 4 others are kept
+            old.filter { it.second == name }.forEach { runCatching { resolver.delete(it.first, null, null) } }
+            old.filter { it.second != name }.drop(4).forEach { runCatching { resolver.delete(it.first, null, null) } }
+            val values = android.content.ContentValues().apply {
+                put(android.provider.MediaStore.Downloads.DISPLAY_NAME, name)
+                put(android.provider.MediaStore.Downloads.MIME_TYPE, "application/zip")
+                put(android.provider.MediaStore.Downloads.RELATIVE_PATH, "Download/Priwin")
+                put(android.provider.MediaStore.Downloads.IS_PENDING, 1)
+            }
+            val uri = resolver.insert(coll, values) ?: return false
+            val ok = resolver.openOutputStream(uri)?.use { write(it) } != null
+            if (!ok) { runCatching { resolver.delete(uri, null, null) }; return false }
+            resolver.update(uri, android.content.ContentValues().apply { put(android.provider.MediaStore.Downloads.IS_PENDING, 0) }, null, null)
+            prefs.edit().putLong("auto_backup_at", System.currentTimeMillis()).apply()
+            true
+        } catch (e: Throwable) { false }
+    }
+
     /** Writes the backup zip to [out]; returns how many files it holds. */
     fun write(out: OutputStream): Int {
         var count = 0

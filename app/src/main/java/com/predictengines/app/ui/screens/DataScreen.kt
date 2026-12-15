@@ -469,6 +469,16 @@ fun DataScreen(
                     modifier = Modifier.weight(1f)
                 )
             }
+            run {
+                val ctx = androidx.compose.ui.platform.LocalContext.current
+                val last = remember { com.predictengines.app.data.BackupManager(ctx).autoBackupAt() }
+                val old = last == 0L || System.currentTimeMillis() - last > 7L * 86_400_000L
+                Text(
+                    if (last == 0L) "Automatic backup: none yet. It is saved in Downloads/Priwin about a minute after the app opens and after every matches import (Android 10 or newer). Press Back up to be safe."
+                    else "Automatic backup: " + SimpleDateFormat("EEE d MMM HH:mm", Locale.getDefault()).format(Date(last)) + " in Downloads/Priwin. It stays on the phone after an uninstall; use Restore to bring it back." + if (old) " It is over a week old. Open the app and wait a minute, or press Back up." else "",
+                    style = MaterialTheme.typography.labelMedium, color = if (old) LossRed else TextMuted
+                )
+            }
             SecondaryButton(
                 text = "Publish data pack (for Priwin Picks)",
                 onClick = { backupMaker.launch("pack.zip") },

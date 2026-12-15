@@ -319,6 +319,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         com.predictengines.app.data.ListChoices.onChoose = { source, tp, key -> chooseOption(source, tp, key) }
+        viewModelScope.launch { kotlinx.coroutines.delay(60_000); autoBackupIfDue() }
         com.predictengines.app.data.ListChoices.onNotes = { id, notes -> setChoiceNotes(id, notes) }
         com.predictengines.app.data.FixtureOverview.fixtures = { l -> repo.loadFixtures(l) }
         com.predictengines.app.data.SecondaryCheck.mainMatches = { l -> repo.loadMatchesMain(l) }
@@ -1057,6 +1058,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                             " \u00b7 $known already known" + (if (skippedN > 0) " \u00b7 $skippedN rows skipped" else "") +
                             (if (settled > 0) " \u00b7 $settled played ${plural(settled, "game", "games")} settled" else "")
                         _state.update { it.copy(matchesOp = MatchesOp(league.id, false, summary = summary)) }
+                        autoBackupIfDue(force = true)
                     }
                     is ImportResult.Failure -> {
                         postMessage(result.message)
@@ -2069,6 +2071,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     // ---- backup & restore ------------------------------------------------------------------
+
+    /** Saves an automatic backup to Downloads/Priwin when the last one is over 20 hours old (or [force]). */
+    fun autoBackupIfDue(force: Boolean = false) {
+        viewModelScope.launch(Dispatchers.IO) {
+            if (force || System.currentTimeMillis() - backup.autoBackupAt() > 20L * 3600_000L) backup.autoBackup()
+        }
+    }
 
     fun backupTo(uri: Uri) {
         viewModelScope.launch {
