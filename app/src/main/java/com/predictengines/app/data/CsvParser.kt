@@ -37,8 +37,8 @@ object CsvParser {
     /** Header words that mean a column is NOT the full-time score (half-time goals, expected goals ...). */
     private val NOT_FULL_TIME = listOf("half", "ht", "xg", "1st", "2nd", "first", "second", "pen", "corner", "shot", "against", "conceded", "avg", "average", "odds")
 
-    private val HC_KEYS = listOf("hc", "homecorners", "homecorner", "cornershome")
-    private val AC_KEYS = listOf("ac", "awaycorners", "awaycorner", "cornersaway")
+    private val HC_KEYS = listOf("hc", "hcft", "homecorners", "homecorner", "cornershome")
+    private val AC_KEYS = listOf("ac", "acft", "awaycorners", "awaycorner", "cornersaway")
     private val HY_KEYS = listOf("hy", "homeyellow", "homeyellows", "homeyellowcards")
     private val AY_KEYS = listOf("ay", "awayyellow", "awayyellows", "awayyellowcards")
     private val HR_KEYS = listOf("hr", "homered", "homereds", "homeredcards")
