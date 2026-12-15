@@ -415,6 +415,17 @@ class LeagueRepository(context: Context) {
      * One club, one name: "Man City" and "Manchester City" in the same file become one team.
      */
     fun loadMatches(league: League): List<Match> {
+        val main = loadMatchesMain(league)
+        if (!SecondaryCheck.enabled(league.id)) return main
+        val f = File(appContext.filesDir, SecondaryCheck.fileName(league.id))
+        if (!f.exists()) return main
+        return try {
+            SecondaryCheck.merge(league.id, main, CsvParser.parseMatches(f.readText(Charsets.UTF_8)).rows)
+        } catch (e: Exception) { main }
+    }
+
+    /** The league's games from the matches file and your entered scores only, without any secondary data. */
+    fun loadMatchesMain(league: League): List<Match> {
         val base = baseMatches(league)
         val added = loadAddedResults(league)
         val all = TeamNames.unifyMatches(base + added)
@@ -483,7 +494,8 @@ class LeagueRepository(context: Context) {
             "v$CACHE_VERSION", installed.toString(), league.assetFile.orEmpty(),
             stamp(File(dir, "matches.csv")), stamp(File(dir, "fixtures.csv")), stamp(File(dir, "added_results.csv")),
             stamp(statsFile), stamp(deletedFile), stamp(ledgerFile),
-            stamp(File(appContext.filesDir, "name_links.json")), "kc" + Kryptonites.config.paramStamp()
+            stamp(File(appContext.filesDir, "name_links.json")), "kc" + Kryptonites.config.paramStamp(),
+            "sec" + SecondaryCheck.stamp(league.id) + stamp(File(appContext.filesDir, SecondaryCheck.fileName(league.id)))
         ).joinToString("|")
     }
 

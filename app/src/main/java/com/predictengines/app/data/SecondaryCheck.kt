@@ -37,7 +37,9 @@ object SecondaryCheck {
         val secDate: String?,
         val mainScore: String?,
         val secScore: String?,
-        val days: Int = 0
+        val days: Int = 0,
+        /** The secondary file's game, with team names as the main file spells them. */
+        val sec: Match? = null
     )
 
     data class Result(
@@ -64,6 +66,7 @@ object SecondaryCheck {
         val m = savedLinks(leagueId).toMutableMap()
         if (main == null) m.remove(sec) else m[sec] = main
         save("sec_links_$leagueId", m.entries.joinToString("\n") { "${it.key}\t${it.value}" })
+        if (enabled(leagueId)) onChanged(leagueId)
     }
 
     /** Games where you chose the secondary score. Everything else uses the main file. */
@@ -74,6 +77,41 @@ object SecondaryCheck {
         val s = secondaryChosen(leagueId).toMutableSet()
         if (useSecondary) s.add(key) else s.remove(key)
         save("sec_pick_$leagueId", s.joinToString("\n"))
+        if (enabled(leagueId)) onChanged(leagueId)
+    }
+
+    /** Called after a switch, link or choice changes, so the lists can be worked out again. */
+    var onChanged: (String) -> Unit = {}
+
+    fun fileName(leagueId: String) = "secondary_${leagueId.filter { it.isLetterOrDigit() || it == '_' }}.csv"
+
+    fun enabled(leagueId: String): Boolean = load("sec_on_$leagueId") == "1"
+
+    fun setEnabled(leagueId: String, on: Boolean) {
+        save("sec_on_$leagueId", if (on) "1" else "0")
+        onChanged(leagueId)
+    }
+
+    /** Changes whenever anything that affects the merged games changes (used to refresh saved work). */
+    fun stamp(leagueId: String): String =
+        if (!enabled(leagueId)) "off" else "on" + load("sec_links_$leagueId").orEmpty().hashCode() + "/" + load("sec_pick_$leagueId").orEmpty().hashCode()
+
+    /**
+     * The league's games with the secondary file's extra games added. Your choice decides a game whose score differs
+     * (main by default). Games only the main file has, inside the secondary file's dates, are left out.
+     * The files themselves are not changed.
+     */
+    fun merge(leagueId: String, main: List<Match>, sec: List<Match>): List<Match> {
+        val res = compare(leagueId, main, sec)
+        val chosen = secondaryChosen(leagueId)
+        val drop = res.rows.filter { it.kind == Kind.ONLY_MAIN }.map { it.key }.toHashSet()
+        val swap = res.rows.filter { it.kind == Kind.SCORE && it.key in chosen && it.sec != null }.associate { it.key to it.sec!! }
+        val kept = main.mapNotNull { m ->
+            val k = "${m.date}|${m.homeTeam}|${m.awayTeam}"
+            if (k in drop) null
+            else swap[k]?.let { s -> m.copy(homeGoals = s.homeGoals, awayGoals = s.awayGoals, extras = s.extras ?: m.extras) } ?: m
+        }
+        return kept + res.rows.filter { it.kind == Kind.ONLY_SEC }.mapNotNull { it.sec }
     }
 
     // ---- the check ---------------------------------------------------------------------------
@@ -114,7 +152,7 @@ object SecondaryCheck {
             }
             val secScore = "${g.homeGoals}-${g.awayGoals}"
             if (best < 0 || bestDiff > FAR_DAYS) {
-                rows.add(Row(Kind.ONLY_SEC, "${g.date}|$h|$a", h, a, null, g.date, null, secScore))
+                rows.add(Row(Kind.ONLY_SEC, "${g.date}|$h|$a", h, a, null, g.date, null, secScore, 0, g.copy(homeTeam = h, awayTeam = a)))
                 continue
             }
             used.add(best)
@@ -126,7 +164,7 @@ object SecondaryCheck {
                 mainScore != secScore -> Kind.SCORE
                 else -> Kind.MATCH
             }
-            rows.add(Row(kind, key, h, a, m.date, g.date, mainScore, secScore, bestDiff))
+            rows.add(Row(kind, key, h, a, m.date, g.date, mainScore, secScore, bestDiff, g.copy(homeTeam = h, awayTeam = a)))
         }
 
         // Games the main file has, inside the secondary file's dates, that the secondary file lacks.

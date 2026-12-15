@@ -76,7 +76,7 @@ private fun SecondaryContent(state: AppUiState, onClose: () -> Unit) {
     var showLinked by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val league = state.leagues.firstOrNull { it.id == leagueId }
-    fun fileFor(id: String) = File(context.filesDir, "secondary_${id.filter { it.isLetterOrDigit() || it == '_' }}.csv")
+    fun fileFor(id: String) = File(context.filesDir, SecondaryCheck.fileName(id))
 
     var secText by remember(leagueId) { mutableStateOf(leagueId?.let { id -> fileFor(id).takeIf { it.exists() }?.readText(Charsets.UTF_8) }) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
@@ -90,6 +90,7 @@ private fun SecondaryContent(state: AppUiState, onClose: () -> Unit) {
                 if (parsed.error != null) error = parsed.error
                 else {
                     error = null; fileFor(id).writeText(text, Charsets.UTF_8); secText = text; rev++
+                    if (SecondaryCheck.enabled(id)) SecondaryCheck.onChanged(id)
                     android.widget.Toast.makeText(context, "Read ${parsed.rows.size} games" + (if (parsed.skipped > 0) " (${parsed.skipped} rows skipped)" else ""), android.widget.Toast.LENGTH_LONG).show()
                 }
             }
@@ -140,6 +141,24 @@ private fun SecondaryContent(state: AppUiState, onClose: () -> Unit) {
                     else Text("${r.second} games · ${r.first.secFrom ?: "?"} to ${r.first.secTo ?: "?"}", color = TextPrimary)
                     error?.let { Text(it, color = LossRed) }
                     SecondaryButton(if (secText == null) "Pick secondary file" else "Replace file", onClick = { picker.launch(arrayOf("*/*")) })
+                }
+            }
+            item {
+                val on = leagueId?.let { SecondaryCheck.enabled(it) } == true
+                var shown by remember(leagueId, rev) { mutableStateOf(on) }
+                AppCard(
+                    title = "Use in the lists",
+                    subtitle = "On: this league's lists are worked out again with the secondary games added. A game with a different score uses your choice (main by default). Games only the main file has are left out. Off: everything goes back to the main data only. Early picks are not tagged separately yet.",
+                    accentColor = WinGreen
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (shown) "On for ${league?.name ?: ""}" else "Off", color = TextPrimary, modifier = Modifier.weight(1f))
+                        androidx.compose.material3.Switch(
+                            checked = shown, enabled = secText != null && leagueId != null,
+                            onCheckedChange = { v -> shown = v; SecondaryCheck.setEnabled(leagueId!!, v) }
+                        )
+                    }
+                    if (secText == null) Text("Pick a secondary file first.", color = TextMuted)
                 }
             }
             val r = result?.first

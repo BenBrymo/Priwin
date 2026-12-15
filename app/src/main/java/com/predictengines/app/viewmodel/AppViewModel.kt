@@ -321,7 +321,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         com.predictengines.app.data.ListChoices.onChoose = { source, tp, key -> chooseOption(source, tp, key) }
         com.predictengines.app.data.ListChoices.onNotes = { id, notes -> setChoiceNotes(id, notes) }
         com.predictengines.app.data.FixtureOverview.fixtures = { l -> repo.loadFixtures(l) }
-        com.predictengines.app.data.SecondaryCheck.mainMatches = { l -> repo.loadMatches(l) }
+        com.predictengines.app.data.SecondaryCheck.mainMatches = { l -> repo.loadMatchesMain(l) }
+        com.predictengines.app.data.SecondaryCheck.onChanged = { _ -> viewModelScope.launch { invalidateCache(); _state.value.selected?.let { reloadKeepingView(it) } } }
         com.predictengines.app.data.SecondaryCheck.load = { k -> repo.secPref(k) }
         com.predictengines.app.data.SecondaryCheck.save = { k, v -> repo.setSecPref(k, v) }
         com.predictengines.app.data.KryptoTracker.scores = { id -> trackerScores(id) }
