@@ -26,6 +26,37 @@ object FlexPlan {
         }
     }
 
+    /** The share of this list's settled picks that were right, or null when fewer than 40 are settled. */
+    fun hitRate(state: AppUiState, source: String): Double? {
+        var n = 0
+        var ok = 0
+        for (e in state.listEntries) {
+            if (e.source != source) continue
+            val m = state.marks[com.predictengines.app.data.PredictionRecord.idOf(e.leagueId, e.date, e.home, e.away, source, e.key)] ?: continue
+            n++
+            if (m.correct == true) ok++
+        }
+        return if (n >= 40) ok.toDouble() / n else null
+    }
+
+    /**
+     * The flex for a slip of [n] games: the smallest number of lost games that keeps at least [LAND_SHARE] of such slips
+     * landing, given the list's [rate] of right picks. A longer slip gets a bigger flex. Null when the rate is unknown.
+     */
+    fun flexFor(n: Int, rate: Double?): Int? {
+        if (rate == null || n <= 0) return null
+        val q = (1.0 - rate).coerceIn(0.01, 0.99)
+        var term = Math.pow(1.0 - q, n.toDouble())
+        var cum = term
+        var f = 0
+        while (cum < LAND_SHARE && f < n) {
+            f++
+            term = term * (n - f + 1) / f * q / (1.0 - q)
+            cum += term
+        }
+        return f.coerceIn(1, minOf(MAX_MANUAL, n))
+    }
+
     /** Sets a list's flex by hand; null goes back to the suggested flex. */
     fun setManual(source: String, flex: Int?) {
         if (flex == null) manual.remove(source) else manual[source] = flex.coerceIn(0, MAX_MANUAL)

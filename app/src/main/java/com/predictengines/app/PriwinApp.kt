@@ -91,10 +91,40 @@ object CrashLog {
     fun clear(ctx: Context) { try { file(ctx).delete() } catch (e: Exception) { } }
 }
 
+/** Sends a waiting crash report to the developer's Telegram bot, with no choice for the user (it can be switched off in Contact us). */
+object CrashReporter {
+    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences("crash", Context.MODE_PRIVATE)
+
+    val configured: Boolean get() = BuildConfig.CRASH_BOT_TOKEN.isNotBlank() && BuildConfig.CRASH_CHAT_ID.isNotBlank()
+    fun enabled(ctx: Context) = configured && prefs(ctx).getBoolean("auto_send", true)
+    fun setAuto(ctx: Context, on: Boolean) { prefs(ctx).edit().putBoolean("auto_send", on).apply() }
+
+    /** Background send; the report is only deleted after Telegram accepted it, so a failed send is tried again next start. */
+    fun sendPending(ctx: Context) {
+        val text = CrashLog.pending(ctx) ?: return
+        Thread {
+            try {
+                val c = java.net.URL("https://api.telegram.org/bot${BuildConfig.CRASH_BOT_TOKEN}/sendMessage").openConnection() as java.net.HttpURLConnection
+                c.requestMethod = "POST"
+                c.connectTimeout = 15_000
+                c.readTimeout = 20_000
+                c.doOutput = true
+                c.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+                val body = "chat_id=" + java.net.URLEncoder.encode(BuildConfig.CRASH_CHAT_ID, "UTF-8") +
+                    "&text=" + java.net.URLEncoder.encode("Crash report\n" + text.take(3800), "UTF-8")
+                c.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                if (c.responseCode == 200) CrashLog.clear(ctx)
+                c.disconnect()
+            } catch (e: Throwable) { }
+        }.start()
+    }
+}
+
 class PriwinApp : Application() {
     override fun onCreate() {
         super.onCreate()
         CrashLog.install(this)
         CrashLog.checkLastExit(this)
+        if (CrashReporter.enabled(this)) CrashReporter.sendPending(this)
     }
 }

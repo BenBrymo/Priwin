@@ -118,13 +118,22 @@ internal fun LazyListScope.flexItems(
     if (legs.isEmpty()) return
     val suggested = history.suggested()
     val mine = com.predictengines.app.data.FlexPlan.manual[source]
-    val flex = mine ?: suggested
+    val rate = com.predictengines.app.data.FlexPlan.hitRate(state, source)
+    val sizes = com.predictengines.app.data.FlexPlan.sizes(legs.size)
+    // a longer slip gets a bigger flex: worked out from the list's own hit rate (your own number, when set, wins)
+    fun flexOf(n: Int): Int? = mine ?: com.predictengines.app.data.FlexPlan.flexFor(n, rate) ?: suggested
+    val flex = flexOf(sizes.firstOrNull() ?: legs.size)
     item(key = "flexhead_$keyBase") {
         AppCard(
             title = "Flex plan",
-            subtitle = if (flex == null) "Not enough record yet to suggest a flex for this list. Set one below."
-            else if (mine != null) "Your flex $flex: a slip still wins when $flex or fewer of its games lose" + (if (suggested != null) " (suggested $suggested)" else "")
-            else "Suggested flex $flex: a slip still wins when $flex or fewer of its games lose",
+            subtitle = when {
+                flex == null -> "Not enough record yet to suggest a flex for this list. Set one below."
+                mine != null -> "Your flex $mine on every slip: a slip still wins when $mine or fewer of its games lose" + (if (suggested != null) " (suggested $suggested)" else "")
+                rate != null -> "The flex grows with the slip size, from this list's ${Math.round(rate * 100)}% hit rate: " +
+                    (sizes.distinct() + listOf(legs.size)).distinct().sorted().joinToString(", ") { n -> "$n games: flex ${com.predictengines.app.data.FlexPlan.flexFor(n, rate)}" } +
+                    ". A bigger flex wins more often but pays less."
+                else -> "Suggested flex $flex: a slip still wins when $flex or fewer of its games lose"
+            },
             accentColor = DrawAmber
         ) {
             FlexStepper(source, flex ?: 3, suggested, isMine = mine != null)
@@ -132,16 +141,15 @@ internal fun LazyListScope.flexItems(
     }
     if (flex == null) return
     var from = 0
-    val sizes = com.predictengines.app.data.FlexPlan.sizes(legs.size)
     sizes.forEachIndexed { i, n ->
         val part = Slips.Slip(i + 1, legs.subList(from, from + n), n); from += n
         item(key = "flex_${keyBase}_$i") {
-            BetSlipCard(part, source, state, onOpen, listName, flex = flex, titleOverride = "Part ${i + 1} of ${sizes.size} · ${part.legs.size} picks")
+            BetSlipCard(part, source, state, onOpen, listName, flex = flexOf(n), titleOverride = "Part ${i + 1} of ${sizes.size} · ${part.legs.size} picks")
         }
     }
     if (sizes.size > 1) item(key = "flexall_$keyBase") {
         val all = Slips.Slip(1, legs, legs.size)
-        BetSlipCard(all, source, state, onOpen, listName, flex = flex, titleOverride = "All games on one slip · ${legs.size} picks · riskier, bigger payout")
+        BetSlipCard(all, source, state, onOpen, listName, flex = flexOf(legs.size), titleOverride = "All games on one slip · ${legs.size} picks · riskier, bigger payout")
     }
 }
 

@@ -5,7 +5,7 @@ plugins {
 }
 
 // The one place the version is set: it feeds versionName and the APK file names.
-val appVersion = "21.9"
+val appVersion = "22.0"
 
 android {
     namespace = "com.predictengines.app"
@@ -15,12 +15,15 @@ android {
         applicationId = "com.predictengines.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 184
+        versionCode = 185
         versionName = appVersion
 
         // Priwin (pro) is the power-user app; the lite flavor is "Priwin Picks" for normal bettors.
         buildConfigField("boolean", "LITE", "false")
         buildConfigField("String", "PACK_URL", "\"\"")
+        // Crash reports go to the developer's Telegram bot. The two values come from GitHub secrets (never from the code).
+        buildConfigField("String", "CRASH_BOT_TOKEN", "\"${System.getenv("CRASH_BOT_TOKEN") ?: ""}\"")
+        buildConfigField("String", "CRASH_CHAT_ID", "\"${System.getenv("CRASH_CHAT_ID") ?: ""}\"")
 
         vectorDrawables {
             useSupportLibrary = true

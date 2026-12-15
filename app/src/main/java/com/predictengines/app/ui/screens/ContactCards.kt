@@ -7,6 +7,7 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyRow
@@ -76,6 +77,16 @@ internal fun ContactCard() {
             listOf("Request", "Complaint", "Feedback").forEach { k -> PillChip(k, selected = kind == k, onClick = { kind = k }) }
         }
         OutlinedTextField(value = text, onValueChange = { text = it.take(1500) }, label = { Text("Your message") }, minLines = 3, modifier = Modifier.fillMaxWidth())
+        if (com.predictengines.app.CrashReporter.configured) {
+            var auto by remember { mutableStateOf(com.predictengines.app.CrashReporter.enabled(ctx)) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Send crash reports automatically", style = MaterialTheme.typography.bodyMedium)
+                    Text("Only the error details, phone model and app version. No bets, no personal data.", style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                }
+                androidx.compose.material3.Switch(checked = auto, onCheckedChange = { auto = it; com.predictengines.app.CrashReporter.setAuto(ctx, it) })
+            }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             PrimaryButton("WhatsApp", onClick = { Contact.whatsApp(ctx, message()) }, enabled = text.isNotBlank(), modifier = Modifier.weight(1f))
             SecondaryButton("Telegram", onClick = { Contact.telegram(ctx, message()) }, enabled = text.isNotBlank(), modifier = Modifier.weight(1f))
@@ -87,7 +98,7 @@ private data class Q(val ask: String, val answers: List<String>)
 
 private val QUESTIONS = listOf(
     Q("How useful were this week's picks?", listOf("Very useful", "Okay", "Not useful")),
-    Q("Which list do you use most?", listOf("Handicap", "Goals", "Korners", "Slips")),
+    Q("Which list do you use most?", listOf("Handicap", "Goals", "Corners", "Slips")),
     Q("What should we add next?", listOf("More leagues", "Cards", "Live updates", "Something else")),
     Q("How easy is the app to use?", listOf("Very easy", "Okay", "Confusing"))
 )

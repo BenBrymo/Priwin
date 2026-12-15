@@ -13,7 +13,7 @@ object LiteLists {
         "Handicap" to ListPicksStore.HANDICAP,
         "Over 1.5" to ListPicksStore.OVER15,
         "Loki" to ListPicksStore.LOKI,
-        "Korners" to ListPicksStore.KORNERS,
+        "Corners" to ListPicksStore.KORNERS,
         "Cards" to ListPicksStore.CARDS,
         "Booking points" to ListPicksStore.BOOKINGS,
         "Over 2.5" to ListPicksStore.OVER25,

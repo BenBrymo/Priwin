@@ -46,6 +46,8 @@ private fun CrashDialog() {
     var text by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(CrashLog.pending(ctx)) }
     val clip = androidx.compose.ui.platform.LocalClipboardManager.current
     val msg = text ?: return
+    // with automatic sending on, the report is already on its way
+    if (CrashReporter.enabled(ctx)) return
     if (BuildConfig.LITE) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { CrashLog.clear(ctx); text = null },
