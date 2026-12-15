@@ -38,8 +38,10 @@ private fun dayName(d: LocalDate, today: LocalDate): String = when {
 
 @Composable
 private fun upcomingGames(state: AppUiState): List<FixtureOverview.Game>? {
-    val games by produceState<List<FixtureOverview.Game>?>(null, state.leagues, state.fixtures) {
-        value = withContext(Dispatchers.IO) { FixtureOverview.upcoming(state.leagues) }
+    // Not while the app is busy working out the lists (memory is tight then); read each league once.
+    val busy = state.topPicksLoading || state.importBusy
+    val games by produceState<List<FixtureOverview.Game>?>(null, state.leagues, busy) {
+        if (!busy) value = withContext(Dispatchers.IO) { FixtureOverview.upcoming(state.leagues) }
     }
     return games
 }

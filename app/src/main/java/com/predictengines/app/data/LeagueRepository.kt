@@ -553,6 +553,11 @@ class LeagueRepository(context: Context) {
     }
 
     /** Imported fixtures file if there is one, otherwise the league's built-in fixtures (if any). */
+    fun fixtureStamp(league: League): String {
+        val f = fileFor(league, DataKind.FIXTURES)
+        return if (f.exists()) "${f.length()}:${f.lastModified()}" else "built-in"
+    }
+
     fun loadFixtures(league: League): List<Fixture> {
         val f = fileFor(league, DataKind.FIXTURES)
         val text = when {

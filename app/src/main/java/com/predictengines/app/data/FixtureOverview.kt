@@ -10,22 +10,31 @@ object FixtureOverview {
 
     /** Set by the view model. */
     var fixtures: (League) -> List<Fixture> = { emptyList() }
+    /** Changes when a league's fixtures file changes; lets each league be read only once. */
+    var stamp: (League) -> String = { "" }
+    private val cache = HashMap<String, Pair<String, List<Game>>>()
 
     data class Game(val leagueId: String, val league: String, val day: LocalDate, val time: String, val home: String, val away: String) {
         val sortKey: Long get() = DateUtils.sortKey(day.toString(), time)
         val clock: String get() = time.trim().take(5)
     }
 
+    @Synchronized
+    private fun gamesOf(l: League): List<Game> {
+        val st = try { stamp(l) } catch (e: Exception) { "" }
+        cache[l.id]?.let { if (it.first == st) return it.second }
+        val list = try {
+            fixtures(l).mapNotNull { f ->
+                val d = DateUtils.parse(f.date) ?: return@mapNotNull null
+                if (f.homeGoals != null) null else Game(l.id, l.name, d, f.time, f.homeTeam, f.awayTeam)
+            }
+        } catch (e: Exception) { emptyList() }
+        cache[l.id] = st to list
+        return list
+    }
+
     fun upcoming(leagues: List<League>, now: LocalDateTime = LocalDateTime.now()): List<Game> =
-        leagues.flatMap { l ->
-            try {
-                fixtures(l).mapNotNull { f ->
-                    val d = DateUtils.parse(f.date) ?: return@mapNotNull null
-                    if (f.homeGoals != null || DateUtils.isPlayed(f.date, f.time, now)) null
-                    else Game(l.id, l.name, d, f.time, f.homeTeam, f.awayTeam)
-                }
-            } catch (e: Exception) { emptyList() }
-        }
+        leagues.flatMap { l -> gamesOf(l).filter { !DateUtils.isPlayed(it.day.toString(), it.time, now) } }
 
     /** Each league's first game still to be played, earliest first. */
     fun firstPerLeague(games: List<Game>): List<Game> =
