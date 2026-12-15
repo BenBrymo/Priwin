@@ -491,6 +491,14 @@ private fun TopPicksList(
                 subtitle = "${picks.size} picks · " + (subtitle ?: "best 20 per week across all leagues, ranked within the week · tap a card to open the analysis"),
                 accentColor = WinGreen
             ) {
+                val earlyLeagues = remember(state.leagues, state.isLoading, state.topPicksLoading, source) {
+                    if (state.isLoading || state.topPicksLoading || source in setOf("Cards", "Booking points", "1H Under 2.5", "Loki")) emptyList()
+                    else state.leagues.filter { com.predictengines.app.data.SecondaryCheck.enabled(it.id) }.map { it.name }
+                }
+                if (earlyLeagues.isNotEmpty()) Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    com.predictengines.app.ui.components.TagChip("Early update", WinGreen)
+                    Text(earlyLeagues.joinToString(", "), style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                }
                 if (canTrim) Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     com.predictengines.app.ui.components.PillChip("Every pick", selected = !bestOn, onClick = { onBestOnly(source, false) })
                     com.predictengines.app.ui.components.PillChip("Best 30 a week", selected = bestOn, onClick = { onBestOnly(source, true) })

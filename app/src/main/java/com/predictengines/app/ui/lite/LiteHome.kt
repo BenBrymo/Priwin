@@ -323,6 +323,7 @@ fun LiteHomeScreen(
         }
         item { Appear(8) { SectionHeader("Track record") } }
         item { Appear(9) { RecordStrip(insights) } }
+        item { com.predictengines.app.ui.screens.SurveyCard() }
         item {
             Text(
                 "No pick is guaranteed to win. Only bet what you can afford to lose.",

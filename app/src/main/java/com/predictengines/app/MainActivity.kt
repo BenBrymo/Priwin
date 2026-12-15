@@ -53,14 +53,9 @@ private fun CrashDialog() {
             text = { androidx.compose.material3.Text("Would you like to send a crash report to the developer? It only holds the error details, not your bets.", style = androidx.compose.material3.MaterialTheme.typography.bodyMedium) },
             confirmButton = {
                 androidx.compose.material3.TextButton(onClick = {
-                    val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                        type = "text/plain"
-                        putExtra(android.content.Intent.EXTRA_SUBJECT, "Priwin Picks crash report ${BuildConfig.VERSION_NAME}")
-                        putExtra(android.content.Intent.EXTRA_TEXT, msg.take(20000))
-                    }
-                    try { ctx.startActivity(android.content.Intent.createChooser(send, "Send crash report").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Throwable) { }
+                    com.predictengines.app.ui.screens.Contact.telegram(ctx, "Crash report\n" + msg.take(3800))
                     CrashLog.clear(ctx); text = null
-                }) { androidx.compose.material3.Text("Send report") }
+                }) { androidx.compose.material3.Text("Send on Telegram") }
             },
             dismissButton = {
                 androidx.compose.material3.TextButton(onClick = { CrashLog.clear(ctx); text = null }) { androidx.compose.material3.Text("No thanks") }
@@ -73,7 +68,7 @@ private fun CrashDialog() {
         title = { androidx.compose.material3.Text("The app closed unexpectedly") },
         text = {
             androidx.compose.foundation.layout.Column {
-                androidx.compose.material3.Text("Tap Copy, then paste the message to Claude.", style = androidx.compose.material3.MaterialTheme.typography.bodyMedium)
+                androidx.compose.material3.Text("Tap Send on Telegram. The report is copied and the chat opens, so paste it there.", style = androidx.compose.material3.MaterialTheme.typography.bodyMedium)
                 androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.height(8.dp))
                 androidx.compose.foundation.layout.Box(
                     androidx.compose.ui.Modifier.heightIn(max = 280.dp).verticalScroll(androidx.compose.foundation.rememberScrollState())
@@ -85,8 +80,8 @@ private fun CrashDialog() {
         confirmButton = {
             androidx.compose.material3.TextButton(onClick = {
                 clip.setText(androidx.compose.ui.text.AnnotatedString(msg))
-                android.widget.Toast.makeText(ctx, "Copied", android.widget.Toast.LENGTH_SHORT).show()
-            }) { androidx.compose.material3.Text("Copy") }
+                com.predictengines.app.ui.screens.Contact.telegram(ctx, "Crash report\n" + msg.take(3800))
+            }) { androidx.compose.material3.Text("Send on Telegram") }
         },
         dismissButton = {
             androidx.compose.material3.TextButton(onClick = { CrashLog.clear(ctx); text = null }) { androidx.compose.material3.Text("Close") }

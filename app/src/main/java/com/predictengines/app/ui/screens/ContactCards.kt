@@ -1,0 +1,128 @@
+package com.predictengines.app.ui.screens
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import com.predictengines.app.BuildConfig
+import com.predictengines.app.ui.components.AppCard
+import com.predictengines.app.ui.components.PillChip
+import com.predictengines.app.ui.components.PrimaryButton
+import com.predictengines.app.ui.components.SecondaryButton
+import com.predictengines.app.ui.theme.IndigoPrimary
+import com.predictengines.app.ui.theme.TextMuted
+import java.time.LocalDate
+import java.time.temporal.IsoFields
+
+/** Where messages to the developer go. */
+internal object Contact {
+    const val WHATSAPP = "233558507926"
+    const val TELEGRAM = "Benbrymo"
+
+    fun header() = "${BuildConfig.VERSION_NAME} · ${android.os.Build.MODEL} · Android ${android.os.Build.VERSION.RELEASE}"
+
+    private fun open(ctx: Context, url: String) {
+        try { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        catch (e: Throwable) { Toast.makeText(ctx, "Couldn't open the app. Please try again.", Toast.LENGTH_LONG).show() }
+    }
+
+    /** Opens a WhatsApp chat with the message already typed. */
+    fun whatsApp(ctx: Context, text: String) = open(ctx, "https://wa.me/$WHATSAPP?text=" + Uri.encode(text.take(3500)))
+
+    /** Telegram cannot be given a typed message, so it is copied: open the chat and paste it. */
+    fun telegram(ctx: Context, text: String) {
+        try {
+            val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            cm.setPrimaryClip(ClipData.newPlainText("Priwin", text))
+            Toast.makeText(ctx, "Message copied. Paste it in the chat.", Toast.LENGTH_LONG).show()
+        } catch (e: Throwable) { }
+        open(ctx, "https://t.me/$TELEGRAM")
+    }
+}
+
+/** A request, complaint or feedback, sent to the developer on WhatsApp or Telegram. */
+@Composable
+internal fun ContactCard() {
+    val ctx = LocalContext.current
+    var kind by remember { mutableStateOf("Feedback") }
+    var text by remember { mutableStateOf("") }
+    fun message() = "[$kind] Priwin ${Contact.header()}\n\n${text.trim()}"
+    AppCard(
+        title = "Contact us",
+        subtitle = "Send a request, a complaint or feedback. It opens WhatsApp or Telegram with your message ready.",
+        accentColor = IndigoPrimary
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("Request", "Complaint", "Feedback").forEach { k -> PillChip(k, selected = kind == k, onClick = { kind = k }) }
+        }
+        OutlinedTextField(value = text, onValueChange = { text = it.take(1500) }, label = { Text("Your message") }, minLines = 3, modifier = Modifier.fillMaxWidth())
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            PrimaryButton("WhatsApp", onClick = { Contact.whatsApp(ctx, message()) }, enabled = text.isNotBlank(), modifier = Modifier.weight(1f))
+            SecondaryButton("Telegram", onClick = { Contact.telegram(ctx, message()) }, enabled = text.isNotBlank(), modifier = Modifier.weight(1f))
+        }
+    }
+}
+
+private data class Q(val ask: String, val answers: List<String>)
+
+private val QUESTIONS = listOf(
+    Q("How useful were this week's picks?", listOf("Very useful", "Okay", "Not useful")),
+    Q("Which list do you use most?", listOf("Handicap", "Goals", "Korners", "Slips")),
+    Q("What should we add next?", listOf("More leagues", "Cards", "Live updates", "Something else")),
+    Q("How easy is the app to use?", listOf("Very easy", "Okay", "Confusing"))
+)
+
+/** One small question a week, inside the page (never a popup). Tap an answer; sending it is optional. */
+@Composable
+internal fun SurveyCard() {
+    val ctx = LocalContext.current
+    val prefs = remember { ctx.applicationContext.getSharedPreferences("survey", Context.MODE_PRIVATE) }
+    val today = LocalDate.now()
+    val week = "${today.get(IsoFields.WEEK_BASED_YEAR)}-${today.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)}"
+    val q = QUESTIONS[(today.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)) % QUESTIONS.size]
+    var answer by remember { mutableStateOf(prefs.getString("a_$week", null)) }
+    var hidden by remember { mutableStateOf(prefs.getBoolean("h_$week", false)) }
+    if (hidden) return
+    AppCard(
+        title = "Quick question",
+        subtitle = q.ask,
+        accentColor = IndigoPrimary,
+        trailing = {
+            TextButton(onClick = { hidden = true; prefs.edit().putBoolean("h_$week", true).apply() }) { Text("✕", color = TextMuted) }
+        }
+    ) {
+        if (answer == null) {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(q.answers) { a ->
+                    PillChip(a, selected = false, onClick = { answer = a; prefs.edit().putString("a_$week", a).apply() })
+                }
+            }
+        } else {
+            Text("Thanks! You said: $answer", style = MaterialTheme.typography.bodyMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton(onClick = { Contact.telegram(ctx, "[Survey] ${q.ask} → $answer (${Contact.header()})") }) { Text("Send on Telegram", color = IndigoPrimary) }
+                TextButton(onClick = { Contact.whatsApp(ctx, "[Survey] ${q.ask} → $answer (${Contact.header()})") }) { Text("WhatsApp", color = IndigoPrimary) }
+            }
+        }
+    }
+}

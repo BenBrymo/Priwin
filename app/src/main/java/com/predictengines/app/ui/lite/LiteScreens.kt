@@ -325,6 +325,7 @@ fun LiteAboutScreen(state: AppUiState, onCheck: () -> Unit, onReplayIntro: () ->
                 }
             }
         }
+        com.predictengines.app.ui.screens.ContactCard()
         Text("Version ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.labelSmall, color = TextMuted)
     }
 }
