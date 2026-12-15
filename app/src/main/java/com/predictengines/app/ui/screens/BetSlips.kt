@@ -116,14 +116,18 @@ internal fun LazyListScope.flexItems(
     val legs = ranked.filter { (_, tp) -> seen.add("${tp.leagueId}|${tp.date}|${tp.home}|${tp.away}") }
         .map { (rank, tp) -> legChance(state, listName, tp).let { c -> Slips.Leg(rank, tp, c?.first, c?.second) } }
     if (legs.isEmpty()) return
-    val flex = history.suggested()
+    val suggested = history.suggested()
+    val mine = com.predictengines.app.data.FlexPlan.manual[source]
+    val flex = mine ?: suggested
     item(key = "flexhead_$keyBase") {
         AppCard(
             title = "Flex plan",
-            subtitle = if (flex == null) "Not enough record yet to suggest a flex for this list."
+            subtitle = if (flex == null) "Not enough record yet to suggest a flex for this list. Set one below."
+            else if (mine != null) "Your flex $flex: a slip still wins when $flex or fewer of its games lose" + (if (suggested != null) " (suggested $suggested)" else "")
             else "Suggested flex $flex: a slip still wins when $flex or fewer of its games lose",
             accentColor = DrawAmber
         ) {
+            FlexStepper(source, flex ?: 3, suggested, isMine = mine != null)
         }
     }
     if (flex == null) return
@@ -138,6 +142,29 @@ internal fun LazyListScope.flexItems(
     if (sizes.size > 1) item(key = "flexall_$keyBase") {
         val all = Slips.Slip(1, legs, legs.size)
         BetSlipCard(all, source, state, onOpen, listName, flex = flex, titleOverride = "All games on one slip · ${legs.size} picks · riskier, bigger payout")
+    }
+}
+
+/** Lets the flex of a list's slips be set by hand; "Use suggested" goes back to the flex worked out from the list's record. */
+@Composable
+private fun FlexStepper(source: String, value: Int, suggested: Int?, isMine: Boolean) {
+    androidx.compose.foundation.layout.Row(
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)
+    ) {
+        Text("Flex", style = MaterialTheme.typography.labelLarge, color = TextMuted)
+        androidx.compose.material3.TextButton(
+            onClick = { com.predictengines.app.data.FlexPlan.setManual(source, value - 1) }, enabled = value > 0
+        ) { Text("−", style = MaterialTheme.typography.titleLarge) }
+        Text("$value", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = if (isMine) WinGreen else TextPrimary)
+        androidx.compose.material3.TextButton(
+            onClick = { com.predictengines.app.data.FlexPlan.setManual(source, value + 1) }, enabled = value < com.predictengines.app.data.FlexPlan.MAX_MANUAL
+        ) { Text("+", style = MaterialTheme.typography.titleLarge) }
+        if (isMine && suggested != null) androidx.compose.material3.TextButton(onClick = { com.predictengines.app.data.FlexPlan.setManual(source, null) }) {
+            Text("Use suggested ($suggested)", color = WinGreen)
+        } else if (isMine) androidx.compose.material3.TextButton(onClick = { com.predictengines.app.data.FlexPlan.setManual(source, null) }) {
+            Text("Clear", color = TextMuted)
+        }
     }
 }
 
@@ -268,7 +295,7 @@ internal fun FlexWeekLine(state: AppUiState, source: String, picks: List<TopPick
             }
         } else {
             val hist = com.predictengines.app.data.FlexPlan.history(state, source)
-            val sug = hist.suggested()
+            val sug = com.predictengines.app.data.FlexPlan.manual[source] ?: hist.suggested()
             if (sug != null && hist.weekCount > 0) out += "Suggested flex $sug (${hist.line(sug)})"
             else if (sug != null) out += "Suggested flex $sug"
         }

@@ -545,7 +545,7 @@ private fun TopPicksList(
                 subtitle = "A week of games cut into slips of about 25 to 30; a slip lands when no more than the flex of its games lose",
                 accentColor = WinGreen
             ) {
-                (1..3).forEach { f ->
+                ((1..3).toList() + listOfNotNull(com.predictengines.app.data.FlexPlan.manual[source]).filter { it > 3 }).forEach { f ->
                     fh.lines(f).forEachIndexed { i, t ->
                         Text(
                             t, style = MaterialTheme.typography.labelMedium.let { if (i == 0) it else MaterialTheme.typography.labelSmall },

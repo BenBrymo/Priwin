@@ -332,6 +332,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             if (n > 0) viewModelScope.launch { invalidateCache(); _state.value.selected?.let { reloadKeepingView(it) } }
             n
         }
+        com.predictengines.app.data.FlexPlan.load = { k -> repo.secPref(k) }
+        com.predictengines.app.data.FlexPlan.save = { k, v -> repo.setSecPref(k, v) }
+        com.predictengines.app.data.FlexPlan.loadSaved()
         com.predictengines.app.data.EarlyPack.load = { k -> repo.secPref(k) }
         com.predictengines.app.data.EarlyPack.save = { k, v -> repo.setSecPref(k, v) }
         com.predictengines.app.data.SecondaryCheck.linkNames = { a, b -> linkNames(a, b) }

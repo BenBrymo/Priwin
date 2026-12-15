@@ -11,6 +11,27 @@ import java.time.temporal.TemporalAdjusters
  * in the past weeks is worked out from the list's own record.
  */
 object FlexPlan {
+    /** Flex numbers set by hand, per list (source). A list without an entry uses the suggested flex. */
+    val manual = androidx.compose.runtime.mutableStateMapOf<String, Int>()
+    const val MAX_MANUAL = 15
+    var load: (String) -> String? = { null }
+    var save: (String, String) -> Unit = { _, _ -> }
+
+    fun loadSaved() {
+        manual.clear()
+        load("flex_manual").orEmpty().split('\n').forEach { line ->
+            val i = line.lastIndexOf('=')
+            val v = if (i > 0) line.substring(i + 1).toIntOrNull() else null
+            if (v != null) manual[line.substring(0, i)] = v.coerceIn(0, MAX_MANUAL)
+        }
+    }
+
+    /** Sets a list's flex by hand; null goes back to the suggested flex. */
+    fun setManual(source: String, flex: Int?) {
+        if (flex == null) manual.remove(source) else manual[source] = flex.coerceIn(0, MAX_MANUAL)
+        save("flex_manual", manual.entries.joinToString("\n") { "${it.key}=${it.value}" })
+    }
+
     const val MAX_SLIP = 30
     const val SHORT_HISTORY = 4
     const val MAX_FLEX = 5

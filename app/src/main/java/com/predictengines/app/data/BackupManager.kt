@@ -104,7 +104,7 @@ class BackupManager(context: Context) {
                 }
             }
             val p = JSONObject()
-            for ((k, v) in prefs.all) if (v is String && !(forPack && k.startsWith("early_")) && (k == KEY_CUSTOM || (k.startsWith("krypto_") || (k.startsWith("loki_") || k.startsWith("trend_") || k.startsWith("cp_") || k.startsWith("results_") || k.startsWith("post_") || k.startsWith("lite_list_") || k.startsWith("choice_") || k.startsWith("chnote_") || k.startsWith("sec_") || k.startsWith("early_"))) || k == KEY_HIDDEN || k == KEY_LAST || k == KEY_AUTO || k.startsWith("info_"))) p.put(k, v)
+            for ((k, v) in prefs.all) if (v is String && !(forPack && (k.startsWith("early_") || k.startsWith("flex_"))) && (k == KEY_CUSTOM || (k.startsWith("krypto_") || (k.startsWith("loki_") || k.startsWith("trend_") || k.startsWith("cp_") || k.startsWith("results_") || k.startsWith("post_") || k.startsWith("lite_list_") || k.startsWith("choice_") || k.startsWith("chnote_") || k.startsWith("sec_") || k.startsWith("early_") || k.startsWith("flex_"))) || k == KEY_HIDDEN || k == KEY_LAST || k == KEY_AUTO || k.startsWith("info_"))) p.put(k, v)
             put(PREFS_FILE, p.toString().toByteArray())
         }
         return count
@@ -149,8 +149,8 @@ class BackupManager(context: Context) {
             entries[PREFS_FILE]?.let { raw ->
                 val p = JSONObject(String(raw))
                 val edit = prefs.edit()
-                prefs.all.keys.filter { it == KEY_CUSTOM || (it.startsWith("krypto_") || (it.startsWith("loki_") || it.startsWith("trend_") || it.startsWith("cp_") || it.startsWith("results_") || it.startsWith("post_") || it.startsWith("lite_list_") || it.startsWith("choice_") || it.startsWith("chnote_") || it.startsWith("sec_") || it.startsWith("early_"))) || it == KEY_HIDDEN || it == KEY_LAST || it == KEY_AUTO || it.startsWith("info_") }.forEach { edit.remove(it) }
-                for (k in p.keys()) if (k == KEY_CUSTOM || (k.startsWith("krypto_") || (k.startsWith("loki_") || k.startsWith("trend_") || k.startsWith("cp_") || k.startsWith("results_") || k.startsWith("post_") || k.startsWith("lite_list_") || k.startsWith("choice_") || k.startsWith("chnote_") || k.startsWith("sec_") || k.startsWith("early_"))) || k == KEY_HIDDEN || k == KEY_LAST || k == KEY_AUTO || k.startsWith("info_")) edit.putString(k, p.getString(k))
+                prefs.all.keys.filter { it == KEY_CUSTOM || (it.startsWith("krypto_") || (it.startsWith("loki_") || it.startsWith("trend_") || it.startsWith("cp_") || it.startsWith("results_") || it.startsWith("post_") || it.startsWith("lite_list_") || it.startsWith("choice_") || it.startsWith("chnote_") || it.startsWith("sec_") || it.startsWith("early_") || it.startsWith("flex_"))) || it == KEY_HIDDEN || it == KEY_LAST || it == KEY_AUTO || it.startsWith("info_") }.forEach { edit.remove(it) }
+                for (k in p.keys()) if (k == KEY_CUSTOM || (k.startsWith("krypto_") || (k.startsWith("loki_") || k.startsWith("trend_") || k.startsWith("cp_") || k.startsWith("results_") || k.startsWith("post_") || k.startsWith("lite_list_") || k.startsWith("choice_") || k.startsWith("chnote_") || k.startsWith("sec_") || k.startsWith("early_") || k.startsWith("flex_"))) || k == KEY_HIDDEN || k == KEY_LAST || k == KEY_AUTO || k.startsWith("info_")) edit.putString(k, p.getString(k))
                 edit.commit()
             }
             // when this pack was made (shown as "data updated" in Priwin Picks)
