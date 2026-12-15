@@ -89,11 +89,14 @@ internal fun unprovenLists(state: AppUiState, qualified: Map<String, Set<Int>>):
     }.toSet()
 
 /** This week's picks of a list, strongest first for the Best mix, each with its place in the list. */
+const val MAX_GAMES = 50
+
 internal fun weekRanked(picks: List<TopPick>, source: String): List<Pair<Int, TopPick>> {
     val coming = picks.filter { !DateUtils.isPlayed(it.date, it.time) }
     val week = coming.mapNotNull { ReportBuilder.weekStartOf(it.date) }.minOrNull()
     val inWeek = coming.filter { ReportBuilder.weekStartOf(it.date) == week }
-    return (if (source == Trends.SOURCE) inWeek.sortedByDescending { it.pick.strength } else inWeek).mapIndexed { i, p -> (i + 1) to p }
+    // same order as Priwin; Priwin Picks keeps at most 50 games a list (the limit of the betting app)
+    return (if (source == Trends.SOURCE) inWeek.sortedByDescending { it.pick.strength } else inWeek).take(MAX_GAMES).mapIndexed { i, p -> (i + 1) to p }
 }
 
 /** The strongest single picks for today and tomorrow (Trend picks first, topped up from the Top 20 list). */
