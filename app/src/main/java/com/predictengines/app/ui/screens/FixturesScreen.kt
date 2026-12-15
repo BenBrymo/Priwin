@@ -170,6 +170,7 @@ fun FixturesScreen(
     }
     val lite = com.predictengines.app.BuildConfig.LITE
     Column(modifier = Modifier.fillMaxSize()) {
+        if (!lite) FirstKickoffs(state)
         if (!lite) ScrollableTabRow(
             selectedTabIndex = shownSections.indexOf(section).coerceAtLeast(0), containerColor = Color.Transparent, contentColor = IndigoPrimary,
             edgePadding = 8.dp
@@ -587,7 +588,7 @@ private fun TopPicksList(
                                 style = MaterialTheme.typography.labelSmall,
                                 color = TextMuted
                             )
-                            val near = Countdown.summary(list.map { (_, p) -> p.date to p.time }, rememberNow())
+                            val near = Countdown.summaryWith(list.map { (_, p) -> Triple(p.date, p.time, "${p.home} v ${p.away}") }, rememberNow())
                             if (near != null) {
                                 Text(near.first, style = MaterialTheme.typography.labelMedium, color = urgencyColor(near.second))
                             }
@@ -1129,7 +1130,7 @@ private fun LazyListScope.weekGroups(
                             style = MaterialTheme.typography.labelSmall,
                             color = TextMuted
                         )
-                        val near = Countdown.summary(list.map { it.fixture.date to it.fixture.time }, rememberNow())
+                        val near = Countdown.summaryWith(list.map { Triple(it.fixture.date, it.fixture.time, "${it.fixture.homeTeam} v ${it.fixture.awayTeam}") }, rememberNow())
                         if (near != null) {
                             Text(near.first, style = MaterialTheme.typography.labelMedium, color = urgencyColor(near.second))
                         }

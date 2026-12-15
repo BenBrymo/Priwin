@@ -66,6 +66,7 @@ internal fun KornerOptions(tp: TopPick, source: String, choices: Map<String, Str
     val gid = KornerNA.gameId(tp)
     val chosen = choices[com.predictengines.app.data.ListChoices.id(source, tp)]
     var open by rememberSaveable(gid) { mutableStateOf(false) }
+    var ask by rememberSaveable(gid) { mutableStateOf(false) }
     val off = KornerNA.marks.filter { it.startsWith(gid) }.map { it.removePrefix(gid) }.toSet()
     val unit = if (tp.pick.trends.firstOrNull()?.key?.startsWith("P") == true) 5.0 else 1.0
     val opts = remember(tp.pick.trends, off) { KornersEngine.options(tp.pick.trends, off, unit = unit) }
@@ -92,7 +93,7 @@ internal fun KornerOptions(tp: TopPick, source: String, choices: Map<String, Str
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (o.key != tp.pick.key) TextButton(onClick = { com.predictengines.app.data.ListChoices.onChoose?.invoke(source, tp, o.key) }) {
+                    if (o.key != tp.pick.key) TextButton(onClick = { com.predictengines.app.data.ListChoices.onChoose?.invoke(source, tp, o.key); ask = notes[com.predictengines.app.data.ListChoices.id(source, tp)].isNullOrEmpty() }) {
                         Text("Use this pick", color = IndigoPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall)
                     }
                     TextButton(onClick = { KornerNA.toggle(ctx, gid + o.key) }) { Text("Not on my app", color = TextMuted, style = MaterialTheme.typography.labelSmall) }
@@ -113,7 +114,7 @@ internal fun KornerOptions(tp: TopPick, source: String, choices: Map<String, Str
     }
     if (chosen != null) {
         val gameKey = com.predictengines.app.data.ListChoices.id(source, tp)
-        ChoiceReasons(gameKey, notes[gameKey].orEmpty())
+        ChoiceReasons(gameKey, notes[gameKey].orEmpty(), prompt = ask, onPrompted = { ask = false })
         TextButton(onClick = { com.predictengines.app.data.ListChoices.onChoose?.invoke(source, tp, null) }) {
             Text("Back to the model's pick", color = IndigoPrimary, style = MaterialTheme.typography.labelMedium)
         }

@@ -365,6 +365,8 @@ fun DataScreen(
             LokiSettings(state, onSetLokiOn, onSetLokiParam)
         }
 
+        WeekGamesCard(state)
+
         run {
             var showSecondary by remember { mutableStateOf(false) }
             if (showSecondary) SecondaryCheckDialog(state) { showSecondary = false }

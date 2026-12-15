@@ -50,17 +50,29 @@ data class Countdown(val text: String, val urgency: Urgency, val withinHours: Bo
             games.any { (d, t) -> of(d, t, now)?.urgency == Urgency.RED }
 
         /** One line for a week header, e.g. "Next kickoff in 2 days · 3 today"; null when nothing is still to be played. */
-        fun summary(games: Collection<Pair<String, String>>, now: LocalDateTime = LocalDateTime.now()): Pair<String, Urgency>? {
-            val upcoming = games.mapNotNull { (d, t) -> of(d, t, now)?.let { c -> Triple(DateUtils.sortKey(d, t), c, d) } }
+        fun summary(games: Collection<Pair<String, String>>, now: LocalDateTime = LocalDateTime.now()): Pair<String, Urgency>? =
+            summaryWith(games.map { Triple(it.first, it.second, "") }, now)
+
+        /** Like [summary] but with the kick-off time and the first game(s) named: "Kicking off today 16:00 · Man U v Arsenal, Man City v Leeds". Each triple is (date, time, "Home v Away"). */
+        fun summaryWith(games: Collection<Triple<String, String, String>>, now: LocalDateTime = LocalDateTime.now()): Pair<String, Urgency>? {
+            val upcoming = games.mapNotNull { (d, t, n) -> of(d, t, now)?.let { c -> listOf(DateUtils.sortKey(d, t), c, d, t, n) } }
             if (upcoming.isEmpty()) return null
-            val next = upcoming.minByOrNull { it.first }!!
-            val today = upcoming.count { it.second.urgency == Urgency.RED }
-            val head = when (next.second.urgency) {
-                Urgency.RED -> "Kicking off today"
-                else -> "Next kickoff: " + next.second.text.replaceFirstChar { it.lowercase(Locale.ROOT) }
+            val nextKey = upcoming.minOf { it[0] as Long }
+            val firstOnes = upcoming.filter { it[0] as Long == nextKey }
+            val next = firstOnes.first()
+            val c = next[1] as Countdown
+            val clock = (next[3] as String).trim().take(5)
+            val today = upcoming.count { (it[1] as Countdown).urgency == Urgency.RED }
+            val dow = DateUtils.parse(next[2] as String)?.dayOfWeek?.getDisplayName(java.time.format.TextStyle.SHORT, Locale.getDefault()).orEmpty()
+            val head = when (c.urgency) {
+                Urgency.RED -> "Kicking off today" + if (clock.isNotBlank()) " $clock" else ""
+                Urgency.ORANGE -> "Next kickoff: " + c.text.replaceFirstChar { it.lowercase(Locale.ROOT) }
+                else -> "Next kickoff: " + c.text.replaceFirstChar { it.lowercase(Locale.ROOT) } + if (clock.isNotBlank()) " ($dow $clock)" else ""
             }
-            val tail = if (today > 0 && next.second.urgency == Urgency.RED) " · $today today" else ""
-            return (head + tail) to next.second.urgency
+            val names = firstOnes.map { it[4] as String }.filter { it.isNotBlank() }
+            val namesText = if (names.isEmpty()) "" else " · " + names.take(3).joinToString(", ") + if (names.size > 3) " +${names.size - 3} more" else ""
+            val tail = if (today > 0 && c.urgency == Urgency.RED) " · $today today" else ""
+            return (head + namesText + tail) to c.urgency
         }
     }
 }

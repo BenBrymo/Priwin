@@ -24,8 +24,9 @@ import com.predictengines.app.ui.theme.TextPrimary
 
 /** "Why I chose it": a dropdown of reasons (several can be ticked) saved with the choice for [gameId]. */
 @Composable
-internal fun ChoiceReasons(gameId: String, notes: List<String>) {
+internal fun ChoiceReasons(gameId: String, notes: List<String>, prompt: Boolean = false, onPrompted: () -> Unit = {}) {
     var open by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(prompt) { if (prompt) { open = true; onPrompted() } }
     var typing by remember { mutableStateOf(false) }
     var text by remember { mutableStateOf("") }
     fun save(list: List<String>) { ListChoices.onNotes?.invoke(gameId, list) }
