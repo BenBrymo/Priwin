@@ -325,6 +325,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         com.predictengines.app.data.FixtureOverview.stamp = { l -> repo.fixtureStamp(l) }
         com.predictengines.app.data.SecondaryCheck.mainMatches = { l -> repo.loadMatchesMain(l) }
         com.predictengines.app.data.SecondaryCheck.onChanged = { _ -> viewModelScope.launch { invalidateCache(); _state.value.selected?.let { reloadKeepingView(it) } } }
+        com.predictengines.app.data.SecondaryCheck.linkNames = { a, b -> linkNames(a, b) }
         com.predictengines.app.data.SecondaryCheck.load = { k -> repo.secPref(k) }
         com.predictengines.app.data.SecondaryCheck.save = { k, v -> repo.setSecPref(k, v) }
         com.predictengines.app.data.KryptoTracker.scores = { id -> trackerScores(id) }

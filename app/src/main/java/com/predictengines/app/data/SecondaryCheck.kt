@@ -89,6 +89,9 @@ object SecondaryCheck {
     /** Called after a switch, link or choice changes, so the lists can be worked out again. */
     var onChanged: (String) -> Unit = {}
 
+    /** Joins two spellings of one club everywhere in the app (the app's team-name links). Set by the view model. */
+    var linkNames: (String, String) -> Unit = { _, _ -> }
+
     fun fileName(leagueId: String) = "secondary_${leagueId.filter { it.isLetterOrDigit() || it == '_' }}.csv"
 
     fun enabled(leagueId: String): Boolean = load("sec_on_$leagueId") == "1"

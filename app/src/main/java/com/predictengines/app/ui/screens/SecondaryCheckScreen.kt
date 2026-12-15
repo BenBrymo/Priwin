@@ -180,6 +180,24 @@ private fun SecondaryContent(state: AppUiState, onClose: () -> Unit) {
                         }
                     }
                 }
+                val stray = r.rows.filter { it.kind == Kind.ONLY_MAIN }.flatMap { listOf(it.home, it.away) }.distinct().filter { it !in r.links.values }.sorted()
+                if (stray.isNotEmpty()) item {
+                    AppCard(
+                        title = "Same club, spelled two ways (${stray.size})",
+                        subtitle = "These names are in your main file but match no team in the secondary file. Often it is the same club under another spelling, so its games look missing. Tap the right club to join the two names. This changes your team-name links in the whole app, not your files.",
+                        accentColor = LossRed
+                    ) {
+                        val targets = r.links.values.distinct()
+                        stray.forEach { name ->
+                            Text(name, color = TextPrimary, fontWeight = FontWeight.SemiBold)
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items(TeamMatcher.suggest(name, targets).take(4)) { cand ->
+                                    PillChip("same as $cand", selected = false, onClick = { SecondaryCheck.linkNames(name, cand); rev++ })
+                                }
+                            }
+                        }
+                    }
+                }
                 item {
                     AppCard(title = "Linked teams (${r.links.size})", onClick = { showLinked = !showLinked }) {
                         if (!showLinked) Text("Tap to see them. ${r.autoLinks.size} were linked by name, ${r.links.size - r.autoLinks.size} by you.", color = TextMuted)
