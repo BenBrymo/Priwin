@@ -117,14 +117,14 @@ internal fun LazyListScope.flexItems(
         .map { (rank, tp) -> legChance(state, listName, tp).let { c -> Slips.Leg(rank, tp, c?.first, c?.second) } }
     if (legs.isEmpty()) return
     val suggested = history.suggested()
-    val mine = if (com.predictengines.app.BuildConfig.LITE) null else com.predictengines.app.data.FlexPlan.manual[source]
+    val mine = com.predictengines.app.data.FlexPlan.manual[source]
     val rate = com.predictengines.app.data.FlexPlan.hitRate(state, source)
     val sizes = com.predictengines.app.data.FlexPlan.sizes(legs.size)
     // a longer slip gets a bigger flex: worked out from the list's own hit rate (your own number, when set, wins)
     fun listFlexOf(n: Int): Int? = mine ?: com.predictengines.app.data.FlexPlan.flexFor(n, rate) ?: suggested
-    // a number set on one slip wins over the list's number (Priwin only)
+    // a number set on one slip wins over the list's number (set in Priwin; Priwin Picks gets them with the data pack)
     fun slipKey(i: Int) = "$source#$i"
-    fun slipMine(i: Int): Int? = if (com.predictengines.app.BuildConfig.LITE) null else com.predictengines.app.data.FlexPlan.manual[slipKey(i)]
+    fun slipMine(i: Int): Int? = com.predictengines.app.data.FlexPlan.manual[slipKey(i)]
     fun flexOf(n: Int, i: Int = 0): Int? = slipMine(i) ?: listFlexOf(n)
     val flex = listFlexOf(sizes.firstOrNull() ?: legs.size)
     item(key = "flexhead_$keyBase") {

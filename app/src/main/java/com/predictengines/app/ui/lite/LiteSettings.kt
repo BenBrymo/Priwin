@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Help
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -50,21 +51,24 @@ import com.predictengines.app.ui.screens.ContactCard
 import com.predictengines.app.ui.theme.*
 import com.predictengines.app.viewmodel.AppUiState
 
-private enum class Page { LIST, LOOK, HELP, CONTACT, ABOUT }
+private enum class Page { LIST, PREMIUM, LOOK, HELP, CONTACT, ABOUT }
 
 /** Settings for Priwin Picks: one tidy list, each row opens its own page. */
 @Composable
 fun LiteSettingsScreen(state: AppUiState, onCheck: () -> Unit) {
-    var page by remember { mutableStateOf(Page.LIST) }
+    var page by remember { mutableStateOf(if (com.predictengines.app.data.PremiumLite.openPage) Page.PREMIUM else Page.LIST) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { com.predictengines.app.data.PremiumLite.openPage = false }
     var contactText by remember { mutableStateOf("") }
     BackHandler(enabled = page != Page.LIST) { page = Page.LIST }
     when (page) {
         Page.LIST -> SettingsList(
+            onPremium = { page = Page.PREMIUM },
             onLook = { page = Page.LOOK },
             onHelp = { page = Page.HELP },
             onContact = { contactText = ""; page = Page.CONTACT },
             onAbout = { page = Page.ABOUT }
         )
+        Page.PREMIUM -> SubPage("Premium", { page = Page.LIST }) { LitePremiumContent() }
         Page.LOOK -> SubPage("Appearance", { page = Page.LIST }) { AppearanceContent() }
         Page.HELP -> SubPage("Help", { page = Page.LIST }, scroll = false) {
             HelpChat(onReport = { q -> contactText = "I couldn't find an answer to: $q"; page = Page.CONTACT })
@@ -87,7 +91,7 @@ private fun SubPage(title: String, onBack: () -> Unit, scroll: Boolean = true, c
 }
 
 @Composable
-private fun SettingsList(onLook: () -> Unit, onHelp: () -> Unit, onContact: () -> Unit, onAbout: () -> Unit) {
+private fun SettingsList(onPremium: () -> Unit, onLook: () -> Unit, onHelp: () -> Unit, onContact: () -> Unit, onAbout: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
         Text("Settings", style = MaterialTheme.typography.headlineMedium, color = TextPrimary)
         Spacer(Modifier.height(12.dp))
@@ -106,6 +110,7 @@ private fun SettingsList(onLook: () -> Unit, onHelp: () -> Unit, onContact: () -
         }
         Spacer(Modifier.height(12.dp))
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(CardSurface)) {
+            Row1(Icons.Filled.Star, "Premium", "Early picks on Monday, your user ID and code", onPremium)
             Row1(Icons.Filled.Palette, "Appearance", "Dark, light or follow your phone", onLook)
             Row1(Icons.Filled.Help, "Help", "Quick answers to common questions", onHelp)
             Row1(Icons.Filled.Chat, "Contact us", "Request, complaint or feedback", onContact)

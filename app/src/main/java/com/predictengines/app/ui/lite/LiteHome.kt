@@ -323,6 +323,7 @@ fun LiteHomeScreen(
         }
         item { Appear(8) { SectionHeader("Track record") } }
         item { Appear(9) { RecordStrip(insights) } }
+        item { PremiumHomeBanner(onOpen = { com.predictengines.app.data.PremiumLite.openPage = true; onAbout() }) }
         item { com.predictengines.app.ui.screens.SurveyCard() }
         item {
             Text(
