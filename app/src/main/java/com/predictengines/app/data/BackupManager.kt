@@ -78,22 +78,28 @@ class BackupManager(context: Context) {
                 zip.write(bytes)
                 zip.closeEntry()
             }
+            // files are streamed, so a big file is never held in memory whole
+            fun putFile(name: String, f: File) {
+                zip.putNextEntry(ZipEntry(name))
+                f.inputStream().use { it.copyTo(zip) }
+                zip.closeEntry()
+            }
             put(MARKER, JSONObject().put("app", "Priwin").put("version", 1).put("at", System.currentTimeMillis()).toString().toByteArray())
             for (name in TOP_FILES) {
                 val f = File(files, name)
-                if (f.exists()) { put(name, f.readBytes()); count++ }
+                if (f.exists()) { putFile(name, f); count++ }
             }
             val league = File(files, LEAGUE_DIR)
             if (league.exists()) {
                 league.walkTopDown().filter { it.isFile }.forEach { f ->
-                    put(LEAGUE_DIR + "/" + f.relativeTo(league).path.replace(File.separatorChar, '/'), f.readBytes())
+                    putFile(LEAGUE_DIR + "/" + f.relativeTo(league).path.replace(File.separatorChar, '/'), f)
                     count++
                 }
             }
             val photos = File(files, PHOTO_DIR)
             if (photos.exists()) {
                 photos.walkTopDown().filter { it.isFile }.forEach { f ->
-                    put(PHOTO_DIR + "/" + f.name, f.readBytes())
+                    putFile(PHOTO_DIR + "/" + f.name, f)
                     count++
                 }
             }
