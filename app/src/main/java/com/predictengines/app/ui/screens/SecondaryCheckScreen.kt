@@ -199,13 +199,14 @@ private fun SecondaryContent(state: AppUiState, onClose: () -> Unit) {
                             PillChip("${k.label} ${counts[k] ?: 0}", selected = filter == k, onClick = { filter = if (filter == k) null else k }, accent = kindColor(k))
                         }
                     }
+                    r.shiftNote?.let { Text(it + " Treated as the same games. The lists use the secondary dates.", color = DrawAmber, modifier = Modifier.padding(top = 6.dp)) }
                     if (r.skippedGames > 0) Text("${r.skippedGames} secondary games were not checked because a team is not linked.", color = TextMuted, modifier = Modifier.padding(top = 6.dp))
                 }
                 val chosen = SecondaryCheck.secondaryChosen(leagueId!!)
                 items(r.rows.filter { filter == null || it.kind == filter }) { row ->
                     AppCard(title = "${row.home} v ${row.away}", accentColor = kindColor(row.kind), subtitle = row.kind.label) {
                         when (row.kind) {
-                            Kind.MATCH -> Text("${row.mainScore} in both files · ${row.mainDate}", color = TextMuted)
+                            Kind.MATCH -> Text("${row.mainScore} in both files · ${row.mainDate}" + if (row.shift != 0) " (secondary: ${row.secDate})" else "", color = TextMuted)
                             Kind.SCORE -> {
                                 Text("Main: ${row.mainScore}   ·   Secondary: ${row.secScore}   (${row.mainDate})", color = TextPrimary)
                                 val sec = row.key in chosen
@@ -215,7 +216,9 @@ private fun SecondaryContent(state: AppUiState, onClose: () -> Unit) {
                                 }
                                 Text("Main is used unless you change it. Nothing is changed in the files.", color = TextMuted)
                             }
-                            Kind.DATE -> Text("Main ${row.mainDate} · Secondary ${row.secDate} · ${row.days} days apart. Same score? ${if (row.mainScore == row.secScore) "Yes (${row.mainScore})" else "No: main ${row.mainScore}, secondary ${row.secScore}"}. Check which date is right.", color = TextPrimary)
+                            Kind.DATE -> Text(
+                                if (row.mainScore == row.secScore) "Same score (${row.mainScore}). Main says ${row.mainDate}, secondary says ${row.secDate}: main is ${row.days} ${if (row.days == 1) "day" else "days"} ${if (row.shift > 0) "later" else "earlier"}. Treated as the same game, not postponed. The lists use the secondary date."
+                                else "Main ${row.mainDate} · Secondary ${row.secDate} · ${row.days} days apart, and the score differs: main ${row.mainScore}, secondary ${row.secScore}. Check which is right.", color = TextPrimary)
                             Kind.ONLY_SEC -> Text("${row.secScore} on ${row.secDate}. New in the secondary file, so it is added to the early pack only.", color = TextPrimary)
                             Kind.ONLY_MAIN -> Text("${row.mainScore} on ${row.mainDate}. In the main file but not the secondary one. It may have been postponed. It is left out of the early pack.", color = TextPrimary)
                         }

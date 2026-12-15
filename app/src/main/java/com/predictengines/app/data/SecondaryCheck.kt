@@ -19,6 +19,8 @@ object SecondaryCheck {
     const val SAME_DAYS = 2
     /** Same pairing further apart than this is not the same game (another season). */
     const val FAR_DAYS = 45
+    /** Same teams and same score this close (days) is one game, even when the dates disagree. */
+    const val SAME_SCORE_DAYS = 30
 
     enum class Kind(val label: String) {
         MATCH("Match"),
@@ -39,7 +41,9 @@ object SecondaryCheck {
         val secScore: String?,
         val days: Int = 0,
         /** The secondary file's game, with team names as the main file spells them. */
-        val sec: Match? = null
+        val sec: Match? = null,
+        /** Main date minus secondary date, in days (positive = the main file is later). */
+        val shift: Int = 0
     )
 
     data class Result(
@@ -51,7 +55,9 @@ object SecondaryCheck {
         val autoLinks: Set<String>,
         val skippedGames: Int,
         val secFrom: String?,
-        val secTo: String?
+        val secTo: String?,
+        /** Set when many games are off by the same number of days. */
+        val shiftNote: String? = null
     )
 
     // ---- saved links and choices -------------------------------------------------------------
@@ -106,10 +112,19 @@ object SecondaryCheck {
         val chosen = secondaryChosen(leagueId)
         val drop = res.rows.filter { it.kind == Kind.ONLY_MAIN }.map { it.key }.toHashSet()
         val swap = res.rows.filter { it.kind == Kind.SCORE && it.key in chosen && it.sec != null }.associate { it.key to it.sec!! }
+        // The secondary file's date is used for a game both files have (the main file's dates can be a day off).
+        val redate = res.rows.filter {
+            it.sec != null && it.mainDate != null && it.mainDate != it.sec.date &&
+                (it.kind == Kind.MATCH || it.kind == Kind.SCORE || (it.kind == Kind.DATE && it.mainScore == it.secScore))
+        }.associate { it.key to it.sec!!.date }
         val kept = main.mapNotNull { m ->
             val k = "${m.date}|${m.homeTeam}|${m.awayTeam}"
             if (k in drop) null
-            else swap[k]?.let { s -> m.copy(homeGoals = s.homeGoals, awayGoals = s.awayGoals, extras = s.extras ?: m.extras) } ?: m
+            else {
+                var x = swap[k]?.let { s -> m.copy(homeGoals = s.homeGoals, awayGoals = s.awayGoals, extras = s.extras ?: m.extras) } ?: m
+                redate[k]?.let { d -> x = x.copy(date = d) }
+                x
+            }
         }
         return kept + res.rows.filter { it.kind == Kind.ONLY_SEC }.mapNotNull { it.sec }
     }
@@ -142,29 +157,36 @@ object SecondaryCheck {
             val a = links[g.awayTeam]
             if (h == null || a == null) { skipped++; continue }
             val gd = day(g.date)
-            var best = -1
-            var bestDiff = Int.MAX_VALUE
-            for (i in byPair[h + "|" + a].orEmpty()) {
-                if (i in used) continue
-                val md = day(main[i].date)
-                val diff = if (gd != null && md != null) Math.abs(ChronoUnit.DAYS.between(gd, md)).toInt() else if (main[i].date == g.date) 0 else 9999
-                if (diff < bestDiff) { bestDiff = diff; best = i }
-            }
             val secScore = "${g.homeGoals}-${g.awayGoals}"
-            if (best < 0 || bestDiff > FAR_DAYS) {
+            // every unused main game with the same two teams, with how far apart the dates are
+            val cands = byPair[h + "|" + a].orEmpty().filter { it !in used }.map { i ->
+                val md = day(main[i].date)
+                val signed = if (gd != null && md != null) ChronoUnit.DAYS.between(gd, md).toInt() else if (main[i].date == g.date) 0 else 9999
+                i to signed
+            }
+            // 1) same teams and same score: the same game, whatever the dates say
+            var pick = cands.filter { (i, d) -> Math.abs(d) <= SAME_SCORE_DAYS && main[i].homeGoals == g.homeGoals && main[i].awayGoals == g.awayGoals }
+                .minByOrNull { Math.abs(it.second) }
+            // 2) otherwise the nearest date: close = a score difference, further = a date difference
+            if (pick == null) pick = cands.filter { Math.abs(it.second) <= FAR_DAYS }.minByOrNull { Math.abs(it.second) }
+            if (pick == null) {
                 rows.add(Row(Kind.ONLY_SEC, "${g.date}|$h|$a", h, a, null, g.date, null, secScore, 0, g.copy(homeTeam = h, awayTeam = a)))
                 continue
             }
+            val best = pick.first
+            val signed = pick.second
+            val bestDiff = Math.abs(signed)
             used.add(best)
             val m = main[best]
             val mainScore = "${m.homeGoals}-${m.awayGoals}"
             val key = "${m.date}|$h|$a"
             val kind = when {
+                mainScore == secScore && bestDiff <= SAME_DAYS -> Kind.MATCH
+                mainScore == secScore -> Kind.DATE
                 bestDiff > SAME_DAYS -> Kind.DATE
-                mainScore != secScore -> Kind.SCORE
-                else -> Kind.MATCH
+                else -> Kind.SCORE
             }
-            rows.add(Row(kind, key, h, a, m.date, g.date, mainScore, secScore, bestDiff, g.copy(homeTeam = h, awayTeam = a)))
+            rows.add(Row(kind, key, h, a, m.date, g.date, mainScore, secScore, bestDiff, g.copy(homeTeam = h, awayTeam = a), signed))
         }
 
         // Games the main file has, inside the secondary file's dates, that the secondary file lacks.
@@ -184,6 +206,13 @@ object SecondaryCheck {
 
         val order = listOf(Kind.SCORE, Kind.DATE, Kind.ONLY_MAIN, Kind.ONLY_SEC, Kind.MATCH)
         val sorted = rows.sortedWith(compareBy<Row> { order.indexOf(it.kind) }.thenByDescending { it.mainDate ?: it.secDate ?: "" })
-        return Result(sorted, secTeams.filter { it !in links }.sorted(), links, auto, skipped, from?.toString(), to?.toString())
+        // Many games off by the same number of days: say so (it points at the data source, not at single games).
+        val matched = rows.filter { it.sec != null && it.mainDate != null && it.mainScore == it.secScore }
+        val common = matched.filter { it.shift != 0 }.groupingBy { it.shift }.eachCount().maxByOrNull { it.value }
+        val note = if (common != null && common.value >= 5 && common.value * 10 >= matched.size * 3) {
+            val n = Math.abs(common.key)
+            "${common.value} of ${matched.size} games with the same score are $n ${if (n == 1) "day" else "days"} ${if (common.key > 0) "later" else "earlier"} in the main file than in the secondary file."
+        } else null
+        return Result(sorted, secTeams.filter { it !in links }.sorted(), links, auto, skipped, from?.toString(), to?.toString(), note)
     }
 }
