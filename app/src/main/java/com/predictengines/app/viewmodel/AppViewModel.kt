@@ -325,6 +325,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         com.predictengines.app.data.FixtureOverview.stamp = { l -> repo.fixtureStamp(l) }
         com.predictengines.app.data.SecondaryCheck.mainMatches = { l -> repo.loadMatchesMain(l) }
         com.predictengines.app.data.SecondaryCheck.onChanged = { _ -> viewModelScope.launch { invalidateCache(); _state.value.selected?.let { reloadKeepingView(it) } } }
+        com.predictengines.app.data.NearDates.duplicateCount = { l -> repo.duplicateAddedResults(l).size }
+        com.predictengines.app.data.NearDates.removeDuplicates = { l ->
+            autoBackupIfDue(force = true)
+            val n = repo.removeDuplicateAddedResults(l)
+            if (n > 0) viewModelScope.launch { invalidateCache(); _state.value.selected?.let { reloadKeepingView(it) } }
+            n
+        }
         com.predictengines.app.data.SecondaryCheck.linkNames = { a, b -> linkNames(a, b) }
         com.predictengines.app.data.SecondaryCheck.load = { k -> repo.secPref(k) }
         com.predictengines.app.data.SecondaryCheck.save = { k, v -> repo.setSecPref(k, v) }
@@ -415,7 +422,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     statsUsedMarkets = usedMarkets,
                     statsIgnoredMarkets = ignoredMarkets,
                     fixtures = data.fixtures,
-                    scores = data.matches.associateBy { m -> scoreKey(m.date, m.homeTeam, m.awayTeam) },
+                    scores = com.predictengines.app.data.NearDates.index(data.matches),
                     addedScoreKeys = data.added.map { m -> scoreKey(m.date, m.homeTeam, m.awayTeam) }.toSet(),
                     statsRows = data.stats,
                     homeTeam = keepHome ?: data.teams.getOrNull(0),
@@ -580,7 +587,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         // a postponed game that now has a score is back to normal
                         val mine = post.filter { it.startsWith(league.id + "|") }
                         if (mine.isNotEmpty()) {
-                            val known = data.matches.mapTo(HashSet()) { scoreKey(it.date, it.homeTeam, it.awayTeam) }
+                            val known = com.predictengines.app.data.NearDates.keys(data.matches)
                             post = post - mine.filter { it.substringAfter('|') in known }.toSet()
                         }
                         val fxs = data.fixtures.filter { !it.isPostponed(league.id, post) }
@@ -828,7 +835,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val played = repo.loadMatches(league)
         if (played.isEmpty()) return 0
         val teams = played.flatMap { listOf(it.homeTeam, it.awayTeam) }.distinct().sorted()
-        val known = played.mapTo(HashSet()) { scoreKey(it.date, it.homeTeam, it.awayTeam) }
+        val known = com.predictengines.app.data.NearDates.keys(played)
         val now = java.time.LocalDateTime.now()
         val postponedNow = _state.value.postponed
         return fixtures.count { f ->
@@ -842,7 +849,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     /** Played games of a league that have no score in the matches file or among your entries. */
     private fun countMissing(fixtures: List<FixtureItem>, matches: List<Match>): Int {
         val now = java.time.LocalDateTime.now()
-        val known = matches.mapTo(HashSet()) { scoreKey(it.date, it.homeTeam, it.awayTeam) }
+        val known = com.predictengines.app.data.NearDates.keys(matches)
         return fixtures.count { fx ->
             val h = fx.home; val a = fx.away
             h != null && a != null && fx.fixture.date.isNotBlank() &&

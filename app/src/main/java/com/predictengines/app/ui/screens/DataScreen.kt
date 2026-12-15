@@ -367,6 +367,8 @@ fun DataScreen(
 
         WeekGamesCard(state)
 
+        TidyScoresCard(state)
+
         run {
             var showSecondary by remember { mutableStateOf(false) }
             if (showSecondary) SecondaryCheckDialog(state) { showSecondary = false }

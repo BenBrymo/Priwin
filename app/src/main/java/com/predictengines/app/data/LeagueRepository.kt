@@ -424,13 +424,36 @@ class LeagueRepository(context: Context) {
         } catch (e: Exception) { main }
     }
 
+    /** Typed-in scores (as saved) that copy a game the matches file already has under a different date. */
+    fun duplicateAddedResults(league: League): List<Match> {
+        val added = loadAddedResults(league)
+        if (added.isEmpty()) return emptyList()
+        val base = baseMatches(league)
+        if (base.isEmpty()) return emptyList()
+        val all = TeamNames.unifyMatches(base + added)
+        val basePairs = all.take(base.size).groupBy { it.homeTeam + "|" + it.awayTeam }
+        val addedU = all.drop(base.size)
+        return added.filterIndexed { i, _ -> NearDates.isTwin(addedU[i], basePairs) }
+    }
+
+    /** Removes those copies from the typed-in scores. The matches file is not touched. Returns how many were removed. */
+    fun removeDuplicateAddedResults(league: League): Int {
+        val dups = duplicateAddedResults(league)
+        dups.forEach { removeResult(league, it) }
+        return dups.size
+    }
+
     /** The league's games from the matches file and your entered scores only, without any secondary data. */
     fun loadMatchesMain(league: League): List<Match> {
         val base = baseMatches(league)
         val added = loadAddedResults(league)
         val all = TeamNames.unifyMatches(base + added)
         val baseU = all.take(base.size)
-        val addedU = all.drop(base.size)
+        val addedAll = all.drop(base.size)
+        // A typed-in score that copies a game the matches file already has (same teams and score, a day or two apart) is
+        // the same game: the matches file's copy is kept, so no game counts twice.
+        val basePairs = baseU.groupBy { it.homeTeam + "|" + it.awayTeam }
+        val addedU = addedAll.filter { !NearDates.isTwin(it, basePairs) }
         val mine = addedU.map { "${it.date}|${it.homeTeam}|${it.awayTeam}" }.toHashSet()
         val fileExtras = baseU.filter { it.extras != null }.associate { "${it.date}|${it.homeTeam}|${it.awayTeam}" to it.extras }
         return baseU.filter { "${it.date}|${it.homeTeam}|${it.awayTeam}" !in mine } +

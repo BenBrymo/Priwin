@@ -107,3 +107,38 @@ internal fun WeekGamesCard(state: AppUiState) {
         if (games != null && skip.isNotEmpty()) Text("No games, skip: " + skip.joinToString(", "), style = MaterialTheme.typography.labelMedium, color = TextMuted, modifier = Modifier.padding(top = 4.dp))
     }
 }
+
+/** Data tab: typed-in scores that copy a game the matches file already has (the one-day-late copies). */
+@Composable
+internal fun TidyScoresCard(state: AppUiState) {
+    val league = state.selected ?: return
+    var rev by remember { mutableStateOf(0) }
+    var confirm by remember { mutableStateOf(false) }
+    var done by remember(league.id) { mutableStateOf<Int?>(null) }
+    val count by produceState(0, league.id, rev, state.scores.size, state.isLoading) {
+        if (!state.isLoading) value = withContext(Dispatchers.IO) { com.predictengines.app.data.NearDates.duplicateCount(league) }
+    }
+    if (count == 0 && done == null) return
+    AppCard(
+        title = "Tidy duplicate scores",
+        subtitle = if (count > 0) "${league.name}: $count of the scores you typed in are also in the matches file, under a date one or two days different. They are the same games. Removing the typed-in copies leaves each game once. A backup is saved first and the matches file is not touched."
+        else "${league.name}: no duplicate scores left.",
+        accentColor = DrawAmber
+    ) {
+        done?.let { Text("Removed $it.", style = MaterialTheme.typography.labelMedium, color = TextMuted) }
+        if (count > 0) com.predictengines.app.ui.components.SecondaryButton("Remove $count duplicate scores", onClick = { confirm = true })
+    }
+    if (confirm) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { confirm = false },
+        title = { Text("Remove $count duplicate scores?") },
+        text = { Text("Only the scores you typed in for ${league.name} that the matches file already has. A backup is saved first.") },
+        confirmButton = {
+            androidx.compose.material3.TextButton(onClick = {
+                confirm = false
+                done = com.predictengines.app.data.NearDates.removeDuplicates(league)
+                rev++
+            }) { Text("Remove") }
+        },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = { confirm = false }) { Text("Cancel") } }
+    )
+}
