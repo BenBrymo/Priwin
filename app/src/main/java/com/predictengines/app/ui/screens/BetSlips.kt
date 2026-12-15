@@ -117,12 +117,16 @@ internal fun LazyListScope.flexItems(
         .map { (rank, tp) -> legChance(state, listName, tp).let { c -> Slips.Leg(rank, tp, c?.first, c?.second) } }
     if (legs.isEmpty()) return
     val suggested = history.suggested()
-    val mine = com.predictengines.app.data.FlexPlan.manual[source]
+    val mine = if (com.predictengines.app.BuildConfig.LITE) null else com.predictengines.app.data.FlexPlan.manual[source]
     val rate = com.predictengines.app.data.FlexPlan.hitRate(state, source)
     val sizes = com.predictengines.app.data.FlexPlan.sizes(legs.size)
     // a longer slip gets a bigger flex: worked out from the list's own hit rate (your own number, when set, wins)
-    fun flexOf(n: Int): Int? = mine ?: com.predictengines.app.data.FlexPlan.flexFor(n, rate) ?: suggested
-    val flex = flexOf(sizes.firstOrNull() ?: legs.size)
+    fun listFlexOf(n: Int): Int? = mine ?: com.predictengines.app.data.FlexPlan.flexFor(n, rate) ?: suggested
+    // a number set on one slip wins over the list's number (Priwin only)
+    fun slipKey(i: Int) = "$source#$i"
+    fun slipMine(i: Int): Int? = if (com.predictengines.app.BuildConfig.LITE) null else com.predictengines.app.data.FlexPlan.manual[slipKey(i)]
+    fun flexOf(n: Int, i: Int = 0): Int? = slipMine(i) ?: listFlexOf(n)
+    val flex = listFlexOf(sizes.firstOrNull() ?: legs.size)
     item(key = "flexhead_$keyBase") {
         AppCard(
             title = "Flex plan",
@@ -136,7 +140,10 @@ internal fun LazyListScope.flexItems(
             },
             accentColor = DrawAmber
         ) {
-            FlexStepper(source, flex ?: 3, suggested, isMine = mine != null)
+            if (!com.predictengines.app.BuildConfig.LITE) {
+                FlexStepper(source, flex ?: 3, suggested, isMine = mine != null, resetLabel = "Use suggested")
+                Text("This number is for every slip of the list. Use the − and + under a slip to change just that slip.", style = MaterialTheme.typography.labelSmall, color = TextMuted)
+            }
         }
     }
     if (flex == null) return
@@ -144,18 +151,24 @@ internal fun LazyListScope.flexItems(
     sizes.forEachIndexed { i, n ->
         val part = Slips.Slip(i + 1, legs.subList(from, from + n), n); from += n
         item(key = "flex_${keyBase}_$i") {
-            BetSlipCard(part, source, state, onOpen, listName, flex = flexOf(n), titleOverride = "Part ${i + 1} of ${sizes.size} · ${part.legs.size} picks")
+            Column {
+                BetSlipCard(part, source, state, onOpen, listName, flex = flexOf(n, i + 1), titleOverride = "Part ${i + 1} of ${sizes.size} · ${part.legs.size} picks")
+                if (!com.predictengines.app.BuildConfig.LITE) FlexStepper(slipKey(i + 1), flexOf(n, i + 1) ?: 3, listFlexOf(n), isMine = slipMine(i + 1) != null, resetLabel = "Use list flex")
+            }
         }
     }
     if (sizes.size > 1) item(key = "flexall_$keyBase") {
         val all = Slips.Slip(1, legs, legs.size)
-        BetSlipCard(all, source, state, onOpen, listName, flex = flexOf(legs.size), titleOverride = "All games on one slip · ${legs.size} picks · riskier, bigger payout")
+        Column {
+            BetSlipCard(all, source, state, onOpen, listName, flex = flexOf(legs.size, 0), titleOverride = "All games on one slip · ${legs.size} picks · riskier, bigger payout")
+            if (!com.predictengines.app.BuildConfig.LITE) FlexStepper(slipKey(0), flexOf(legs.size, 0) ?: 3, listFlexOf(legs.size), isMine = slipMine(0) != null, resetLabel = "Use list flex")
+        }
     }
 }
 
 /** Lets the flex of a list's slips be set by hand; "Use suggested" goes back to the flex worked out from the list's record. */
 @Composable
-private fun FlexStepper(source: String, value: Int, suggested: Int?, isMine: Boolean) {
+private fun FlexStepper(source: String, value: Int, suggested: Int?, isMine: Boolean, resetLabel: String = "Use suggested") {
     androidx.compose.foundation.layout.Row(
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
         horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)
@@ -169,7 +182,7 @@ private fun FlexStepper(source: String, value: Int, suggested: Int?, isMine: Boo
             onClick = { com.predictengines.app.data.FlexPlan.setManual(source, value + 1) }, enabled = value < com.predictengines.app.data.FlexPlan.MAX_MANUAL
         ) { Text("+", style = MaterialTheme.typography.titleLarge) }
         if (isMine && suggested != null) androidx.compose.material3.TextButton(onClick = { com.predictengines.app.data.FlexPlan.setManual(source, null) }) {
-            Text("Use suggested ($suggested)", color = WinGreen)
+            Text("$resetLabel ($suggested)", color = WinGreen)
         } else if (isMine) androidx.compose.material3.TextButton(onClick = { com.predictengines.app.data.FlexPlan.setManual(source, null) }) {
             Text("Clear", color = TextMuted)
         }
