@@ -30,8 +30,16 @@ class MainActivity : ComponentActivity() {
         )
         // Keep the daily pick reminder's alarm in step with its settings.
         com.predictengines.app.reminders.ReminderScheduler.sync(this)
+        com.predictengines.app.ui.theme.ThemeMode.load(this)
         setContent {
             PredictEnginesTheme {
+                val light = com.predictengines.app.ui.theme.ThemeMode.isLight
+                androidx.compose.runtime.LaunchedEffect(light) {
+                    enableEdgeToEdge(
+                        statusBarStyle = if (light) SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT) else SystemBarStyle.dark(Color.TRANSPARENT),
+                        navigationBarStyle = if (light) SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT) else SystemBarStyle.dark(Color.TRANSPARENT)
+                    )
+                }
                 if (BuildConfig.LITE) com.predictengines.app.ui.lite.LiteRoot(viewModel) else AppRoot(viewModel)
                 CrashDialog()
             }

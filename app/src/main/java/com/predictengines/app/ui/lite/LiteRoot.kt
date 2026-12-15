@@ -22,7 +22,8 @@ import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Bookmarks
 import androidx.compose.material.icons.outlined.Bookmarks
-import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.outlined.Shuffle
 import androidx.compose.material.icons.outlined.Assessment
@@ -84,7 +85,7 @@ private enum class LiteTab(val label: String, val icon: ImageVector, val iconOff
     BUILD("Build", Icons.Filled.Shuffle, Icons.Outlined.Shuffle),
     BETS("Bets", Icons.Filled.Bookmarks, Icons.Outlined.Bookmarks),
     LEAGUES("Leagues", Icons.Filled.SportsSoccer, Icons.Outlined.SportsSoccer),
-    ABOUT("About", Icons.Filled.Info, Icons.Outlined.Info)
+    ABOUT("Settings", Icons.Filled.Settings, Icons.Outlined.Settings)
 }
 
 private fun ageConfirmed(ctx: Context) = ctx.getSharedPreferences("lite", Context.MODE_PRIVATE).getBoolean("age_ok", false)
@@ -215,7 +216,7 @@ fun LiteRoot(vm: AppViewModel) {
                                     onSaveScores = vm::saveScores,
                                     scoreHints = vm::scoreHints
                                 )
-                                LiteTab.ABOUT -> LiteAboutScreen(state, onCheck = { vm.updatePack(force = true) })
+                                LiteTab.ABOUT -> LiteSettingsScreen(state, onCheck = { vm.updatePack(force = true) })
                             }
                         }
                     }

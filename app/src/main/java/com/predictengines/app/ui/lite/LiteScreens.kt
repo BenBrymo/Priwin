@@ -304,9 +304,8 @@ fun LiteRecordScreen(state: AppUiState) {
 /** Data freshness, updates, and the responsible-gambling notes. */
 @Composable
 fun LiteAboutScreen(state: AppUiState, onCheck: () -> Unit, onReplayIntro: () -> Unit = {}) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("About Priwin Picks", style = MaterialTheme.typography.headlineMedium, color = TextPrimary)
-        AppCard(
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                AppCard(
             title = "Picks",
             subtitle = if (state.packAt > 0L) "Updated ${packDate(state.packAt)}" else "Using the picks that came with the app",
             accentColor = IndigoPrimary
@@ -325,7 +324,6 @@ fun LiteAboutScreen(state: AppUiState, onCheck: () -> Unit, onReplayIntro: () ->
                 }
             }
         }
-        com.predictengines.app.ui.screens.ContactCard()
         Text("Version ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.labelSmall, color = TextMuted)
     }
 }

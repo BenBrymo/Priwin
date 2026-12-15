@@ -63,10 +63,10 @@ internal object Contact {
 
 /** A request, complaint or feedback, sent to the developer on WhatsApp or Telegram. */
 @Composable
-internal fun ContactCard() {
+internal fun ContactCard(initialText: String = "", initialKind: String = "Feedback") {
     val ctx = LocalContext.current
-    var kind by remember { mutableStateOf("Feedback") }
-    var text by remember { mutableStateOf("") }
+    var kind by remember { mutableStateOf(initialKind) }
+    var text by remember { mutableStateOf(initialText) }
     fun message() = "[$kind] Priwin ${Contact.header()}\n\n${text.trim()}"
     AppCard(
         title = "Contact us",
