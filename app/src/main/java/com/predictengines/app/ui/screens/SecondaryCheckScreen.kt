@@ -65,6 +65,7 @@ private fun kindColor(k: Kind): Color = when (k) {
     Kind.DATE -> DrawAmber
     Kind.ONLY_SEC -> IndigoPrimary
     Kind.ONLY_MAIN -> DrawAmber
+    Kind.DUP -> LossRed
 }
 
 @Composable
@@ -75,6 +76,7 @@ private fun SecondaryContent(state: AppUiState, onClose: () -> Unit) {
     var filter by remember { mutableStateOf<Kind?>(null) }
     var showLinked by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var confirmRemove by remember { mutableStateOf(false) }
     val league = state.leagues.firstOrNull { it.id == leagueId }
     fun fileFor(id: String) = File(context.filesDir, SecondaryCheck.fileName(id))
 
@@ -113,6 +115,25 @@ private fun SecondaryContent(state: AppUiState, onClose: () -> Unit) {
         if (l == null) emptyList() else SecondaryCheck.mainMatches(l).let { m -> (m.map { it.homeTeam } + m.map { it.awayTeam }).distinct().sorted() }
     }
 
+    if (confirmRemove) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { confirmRemove = false },
+        title = { Text("Remove the secondary data?") },
+        text = { Text("The secondary file for ${league?.name ?: "this league"} is deleted from the phone, \"Use in the lists\" is turned off and your score choices are cleared. The lists go back to the main data only. Your main file is not touched.") },
+        confirmButton = {
+            TextButton(onClick = {
+                val id = leagueId
+                if (id != null) {
+                    fileFor(id).delete()
+                    secText = null
+                    filter = null
+                    SecondaryCheck.forget(id)
+                    rev++
+                }
+                confirmRemove = false
+            }) { Text("Remove", color = LossRed) }
+        },
+        dismissButton = { TextButton(onClick = { confirmRemove = false }) { Text("Cancel") } }
+    )
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Secondary data check", style = MaterialTheme.typography.titleLarge, color = TextPrimary, modifier = Modifier.weight(1f))
@@ -141,6 +162,7 @@ private fun SecondaryContent(state: AppUiState, onClose: () -> Unit) {
                     else Text("${r.second} games · ${r.first.secFrom ?: "?"} to ${r.first.secTo ?: "?"}", color = TextPrimary)
                     error?.let { Text(it, color = LossRed) }
                     SecondaryButton(if (secText == null) "Pick secondary file" else "Replace file", onClick = { picker.launch(arrayOf("*/*")) })
+                    if (secText != null) SecondaryButton("Remove secondary data", onClick = { confirmRemove = true })
                 }
             }
             item {
@@ -238,6 +260,7 @@ private fun SecondaryContent(state: AppUiState, onClose: () -> Unit) {
                                 if (row.mainScore == row.secScore) "Same score (${row.mainScore}). Main says ${row.mainDate}, secondary says ${row.secDate}: main is ${row.days} ${if (row.days == 1) "day" else "days"} ${if (row.shift > 0) "later" else "earlier"}. Treated as the same game, not postponed. The lists use the secondary date."
                                 else "Main ${row.mainDate} · Secondary ${row.secDate} · ${row.days} days apart, and the score differs: main ${row.mainScore}, secondary ${row.secScore}. Check which is right.", color = TextPrimary)
                             Kind.ONLY_SEC -> Text("${row.secScore} on ${row.secDate}. New in the secondary file, so it is added to the early pack only.", color = TextPrimary)
+                            Kind.DUP -> Text("${row.mainScore} is in your main file twice: dated ${row.mainDate} and ${row.secDate}. It is one game. The copy dated ${row.mainDate} does not match the secondary file, so it is the extra one. Not postponed. With Use in the lists on, the extra copy is left out.", color = TextPrimary)
                             Kind.ONLY_MAIN -> Text("${row.mainScore} on ${row.mainDate}. In the main file but not the secondary one. It may have been postponed. It is left out of the early pack.", color = TextPrimary)
                         }
                     }

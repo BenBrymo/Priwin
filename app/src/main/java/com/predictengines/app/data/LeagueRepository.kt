@@ -430,18 +430,7 @@ class LeagueRepository(context: Context) {
         val added = loadAddedResults(league)
         val all = TeamNames.unifyMatches(base + added)
         val baseU = all.take(base.size)
-        val addedAll = all.drop(base.size)
-        // A score you added for a fixture whose date is a day or two off from the same game (same teams, same score)
-        // in the matches file is the same game: the matches file's copy is kept, so no game counts twice.
-        val basePairs = baseU.groupBy { it.homeTeam + "|" + it.awayTeam }
-        val addedU = addedAll.filter { a ->
-            val ad = DateUtils.parse(a.date)
-            ad == null || basePairs[a.homeTeam + "|" + a.awayTeam].orEmpty().none { b ->
-                val bd = DateUtils.parse(b.date)
-                b.date != a.date && b.homeGoals == a.homeGoals && b.awayGoals == a.awayGoals && bd != null &&
-                    Math.abs(java.time.temporal.ChronoUnit.DAYS.between(bd, ad)) <= 3
-            }
-        }
+        val addedU = all.drop(base.size)
         val mine = addedU.map { "${it.date}|${it.homeTeam}|${it.awayTeam}" }.toHashSet()
         val fileExtras = baseU.filter { it.extras != null }.associate { "${it.date}|${it.homeTeam}|${it.awayTeam}" to it.extras }
         return baseU.filter { "${it.date}|${it.homeTeam}|${it.awayTeam}" !in mine } +

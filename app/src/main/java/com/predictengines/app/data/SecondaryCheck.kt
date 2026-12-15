@@ -27,6 +27,7 @@ object SecondaryCheck {
         SCORE("Score differs"),
         DATE("Date differs"),
         ONLY_SEC("Only in secondary"),
+        DUP("Duplicate in main"),
         ONLY_MAIN("Only in main")
     }
 
@@ -94,6 +95,12 @@ object SecondaryCheck {
 
     fun fileName(leagueId: String) = "secondary_${leagueId.filter { it.isLetterOrDigit() || it == '_' }}.csv"
 
+    /** Forgets the secondary data of a league: switch off, your score choices cleared. Team links are kept. */
+    fun forget(leagueId: String) {
+        save("sec_pick_$leagueId", "")
+        setEnabled(leagueId, false)
+    }
+
     fun enabled(leagueId: String): Boolean = load("sec_on_$leagueId") == "1"
 
     fun setEnabled(leagueId: String, on: Boolean) {
@@ -113,7 +120,7 @@ object SecondaryCheck {
     fun merge(leagueId: String, main: List<Match>, sec: List<Match>): List<Match> {
         val res = compare(leagueId, main, sec)
         val chosen = secondaryChosen(leagueId)
-        val drop = res.rows.filter { it.kind == Kind.ONLY_MAIN }.map { it.key }.toHashSet()
+        val drop = res.rows.filter { it.kind == Kind.ONLY_MAIN || it.kind == Kind.DUP }.map { it.key }.toHashSet()
         val swap = res.rows.filter { it.kind == Kind.SCORE && it.key in chosen && it.sec != null }.associate { it.key to it.sec!! }
         // The secondary file's date is used for a game both files have (the main file's dates can be a day off).
         val redate = res.rows.filter {
@@ -203,11 +210,19 @@ object SecondaryCheck {
                 val d = day(m.date) ?: return@forEachIndexed
                 if (d.isBefore(from) || d.isAfter(to)) return@forEachIndexed
                 if (m.homeTeam !in linkedMain || m.awayTeam !in linkedMain) return@forEachIndexed
-                rows.add(Row(Kind.ONLY_MAIN, "${m.date}|${m.homeTeam}|${m.awayTeam}", m.homeTeam, m.awayTeam, m.date, null, "${m.homeGoals}-${m.awayGoals}", null))
+                // the same game is already in the main file with a date a day or two apart: a duplicate, not a postponement
+                val twin = used.firstOrNull { j ->
+                    val o = main[j]
+                    val od = day(o.date)
+                    o.homeTeam == m.homeTeam && o.awayTeam == m.awayTeam && o.homeGoals == m.homeGoals && o.awayGoals == m.awayGoals &&
+                        od != null && Math.abs(ChronoUnit.DAYS.between(od, d)) <= 3
+                }
+                val kind = if (twin != null) Kind.DUP else Kind.ONLY_MAIN
+                rows.add(Row(kind, "${m.date}|${m.homeTeam}|${m.awayTeam}", m.homeTeam, m.awayTeam, m.date, twin?.let { main[it].date }, "${m.homeGoals}-${m.awayGoals}", null))
             }
         }
 
-        val order = listOf(Kind.SCORE, Kind.DATE, Kind.ONLY_MAIN, Kind.ONLY_SEC, Kind.MATCH)
+        val order = listOf(Kind.SCORE, Kind.DATE, Kind.DUP, Kind.ONLY_MAIN, Kind.ONLY_SEC, Kind.MATCH)
         val sorted = rows.sortedWith(compareBy<Row> { order.indexOf(it.kind) }.thenByDescending { it.mainDate ?: it.secDate ?: "" })
         // Many games off by the same number of days: say so (it points at the data source, not at single games).
         val matched = rows.filter { it.sec != null && it.mainDate != null && it.mainScore == it.secScore }
