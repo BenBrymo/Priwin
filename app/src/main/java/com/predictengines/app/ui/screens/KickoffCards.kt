@@ -142,3 +142,17 @@ internal fun TidyScoresCard(state: AppUiState) {
         dismissButton = { androidx.compose.material3.TextButton(onClick = { confirm = false }) { Text("Cancel") } }
     )
 }
+
+/** A thin progress bar with the current step, shown while the app works out the picks again (settling, recalculating). */
+@Composable
+internal fun BusyBar(state: AppUiState, label: String) {
+    val busy = state.isLoading || state.topPicksLoading || state.importBusy
+    if (!busy) return
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+        androidx.compose.material3.LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = IndigoPrimary)
+        Text(
+            state.loadStep.ifBlank { label },
+            style = MaterialTheme.typography.labelMedium, color = TextMuted, modifier = Modifier.padding(top = 4.dp)
+        )
+    }
+}

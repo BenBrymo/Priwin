@@ -139,6 +139,7 @@ private fun SecondaryContent(state: AppUiState, onClose: () -> Unit) {
             Text("Secondary data check", style = MaterialTheme.typography.titleLarge, color = TextPrimary, modifier = Modifier.weight(1f))
             TextButton(onClick = onClose) { Text("Close", color = IndigoPrimary) }
         }
+        BusyBar(state, "Settling picks and working out the lists again...")
         LazyColumn(
             Modifier.fillMaxSize(),
             contentPadding = PaddingValues(16.dp),

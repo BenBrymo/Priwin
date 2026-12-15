@@ -88,6 +88,7 @@ private fun TrackerContent(state: AppUiState, onClose: () -> Unit) {
             )
             TextButton(onClick = onClose) { Text("Close", color = IndigoPrimary) }
         }
+        BusyBar(state, "Removing the tags and working out the picks again...")
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             item { PillChip(text = "All rules", selected = rule == null, onClick = { rule = null }) }
             items(Kryptonites.RULES) { r -> PillChip(text = r.name, selected = rule == r.id, onClick = { rule = r.id }) }
