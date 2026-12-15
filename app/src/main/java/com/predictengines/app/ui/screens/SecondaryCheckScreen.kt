@@ -81,13 +81,17 @@ private fun SecondaryContent(state: AppUiState, onClose: () -> Unit) {
     var secText by remember(leagueId) { mutableStateOf(leagueId?.let { id -> fileFor(id).takeIf { it.exists() }?.readText(Charsets.UTF_8) }) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         val id = leagueId
+        if (uri == null) android.widget.Toast.makeText(context, "No file picked", android.widget.Toast.LENGTH_SHORT).show()
         if (uri != null && id != null) {
             val text = try { context.contentResolver.openInputStream(uri)?.use { String(it.readBytes(), Charsets.UTF_8) } } catch (e: Exception) { null }
             if (text == null) error = "Couldn't read that file."
             else {
                 val parsed = CsvParser.parseMatches(text)
                 if (parsed.error != null) error = parsed.error
-                else { error = null; fileFor(id).writeText(text, Charsets.UTF_8); secText = text; rev++ }
+                else {
+                    error = null; fileFor(id).writeText(text, Charsets.UTF_8); secText = text; rev++
+                    android.widget.Toast.makeText(context, "Read ${parsed.rows.size} games" + (if (parsed.skipped > 0) " (${parsed.skipped} rows skipped)" else ""), android.widget.Toast.LENGTH_LONG).show()
+                }
             }
         }
     }
@@ -95,9 +99,11 @@ private fun SecondaryContent(state: AppUiState, onClose: () -> Unit) {
     val result by produceState<Pair<SecondaryCheck.Result, Int>?>(null, leagueId, secText, rev) {
         val id = leagueId; val l = league; val t = secText
         value = if (id == null || l == null || t == null) null else withContext(Dispatchers.IO) {
-            val sec: List<Match> = CsvParser.parseMatches(t).rows
-            val main = SecondaryCheck.mainMatches(l)
-            SecondaryCheck.compare(id, main, sec) to sec.size
+            try {
+                val sec: List<Match> = CsvParser.parseMatches(t).rows
+                val main = SecondaryCheck.mainMatches(l)
+                SecondaryCheck.compare(id, main, sec) to sec.size
+            } catch (e: Throwable) { error = "Check failed: ${e.javaClass.simpleName} ${e.message}"; null }
         }
     }
 
@@ -130,7 +136,8 @@ private fun SecondaryContent(state: AppUiState, onClose: () -> Unit) {
                 ) {
                     val r = result
                     if (secText == null) Text("No secondary file yet for ${league?.name ?: "this league"}.", color = TextMuted)
-                    else if (r != null) Text("${r.second} games · ${r.first.secFrom ?: "?"} to ${r.first.secTo ?: "?"}", color = TextPrimary)
+                    else if (r == null) Text("Checking the file...", color = TextMuted)
+                    else Text("${r.second} games · ${r.first.secFrom ?: "?"} to ${r.first.secTo ?: "?"}", color = TextPrimary)
                     error?.let { Text(it, color = LossRed) }
                     SecondaryButton(if (secText == null) "Pick secondary file" else "Replace file", onClick = { picker.launch(arrayOf("*/*")) })
                 }
