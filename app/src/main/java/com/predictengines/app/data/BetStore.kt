@@ -12,7 +12,9 @@ data class Bet(
     val addedAt: Long,
     val legs: List<Leg>,
     val stake: Double? = null,
-    val odds: Double? = null
+    val odds: Double? = null,
+    /** How many lost picks the slip can take and still win (a flex win is paid like a normal win). */
+    val flex: Int = 0
 ) {
     data class Leg(
         val leagueId: String, val leagueName: String, val date: String, val time: String,
@@ -41,6 +43,11 @@ data class Bet(
     /** Won = every pick landed. Lost = 3 or more lost. Close = finished (or past the point of winning) with 1-2 lost. */
     fun status(marks: Map<String, PredictionRecord>): Status {
         val p = progress(marks)
+        if (flex > 0) return when {
+            p.wrong > flex -> Status.LOST
+            p.waiting > 0 -> Status.RUNNING
+            else -> Status.WON
+        }
         return when {
             p.wrong >= Slips.BAD_LOSSES -> Status.LOST
             p.waiting > 0 -> Status.RUNNING
@@ -54,7 +61,7 @@ data class Bet(
         val s = stake ?: return null
         val p = progress(marks)
         return when {
-            p.wrong > 0 -> -s
+            p.wrong > flex -> -s
             p.waiting == 0 && odds != null -> s * odds - s
             else -> null
         }
@@ -80,7 +87,8 @@ class BetStore(context: Context) {
                     )
                 },
                 stake = if (o.has("stake")) o.getDouble("stake") else null,
-                odds = if (o.has("odds")) o.getDouble("odds") else null
+                odds = if (o.has("odds")) o.getDouble("odds") else null,
+                flex = o.optInt("fx", 0)
             )
         }
     } catch (e: Exception) {
@@ -93,6 +101,7 @@ class BetStore(context: Context) {
             val o = JSONObject().put("id", b.id).put("title", b.title).put("source", b.source).put("at", b.addedAt)
             b.stake?.let { o.put("stake", it) }
             b.odds?.let { o.put("odds", it) }
+            if (b.flex > 0) o.put("fx", b.flex)
             o.put("legs", JSONArray().also { arr ->
                 b.legs.forEach { g ->
                     arr.put(

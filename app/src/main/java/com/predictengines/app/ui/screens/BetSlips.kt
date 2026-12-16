@@ -53,8 +53,6 @@ private fun sourceName(source: String) = if (source == com.predictengines.app.da
 
 /** The slip as a trackable bet, with an id that stays the same for the same games and picks. */
 private fun slipBet(slip: Slips.Slip, source: String): Bet {
-    // games that have already been played cannot be bet on, so they are left out of the bet (the id still comes from the whole slip)
-    val open = slip.legs.filter { !DateUtils.isPlayed(it.pick.date, it.pick.time) }
     val ids = slip.legs.map { it.pick.let { tp -> PredictionRecord.idOf(tp.leagueId, tp.date, tp.home, tp.away, source, tp.pick.key) } }
     val week = com.predictengines.app.data.ReportBuilder.weekStartOf(slip.legs.first().pick.date)
     val weekText = week?.let { " · week of ${it.dayOfMonth} ${it.month.getDisplayName(java.time.format.TextStyle.SHORT, Locale.getDefault())}" } ?: ""
@@ -62,7 +60,7 @@ private fun slipBet(slip: Slips.Slip, source: String): Bet {
         id = "$source#${ids.joinToString(",").hashCode()}",
         title = "${sourceName(source)} · Slip ${slip.number}$weekText",
         source = source, addedAt = System.currentTimeMillis(),
-        legs = open.map { l ->
+        legs = slip.legs.map { l ->
             val tp = l.pick
             Bet.Leg(tp.leagueId, tp.leagueName, tp.date, tp.time, tp.home, tp.away, tp.homeDisplay, tp.awayDisplay, tp.pick.key, com.predictengines.app.data.LiteLabels.clean(tp.pick.label.substringBefore(" · ")))
         }
@@ -283,12 +281,7 @@ private fun BetSlipCard(slip: Slips.Slip, source: String, state: AppUiState, onO
     val oddsKey = remember(slip, source) { com.predictengines.app.data.SlipOdds.keyOf(source, slip.legs.map { it.pick }) }
     val sportyOdds = com.predictengines.app.data.SlipOdds.odds[oddsKey]
     // the slip's flex and Sportybet odds travel with the bet; a flex win is paid like a normal win
-    val endedCount = slip.legs.count { DateUtils.isPlayed(it.pick.date, it.pick.time) }
-    val bet = remember(slip, source, flex, sportyOdds, endedCount) {
-        val b = slipBet(slip, source)
-        // the Sportybet odds are for the whole slip; with games left out they would be too high, so they are not filled in
-        b.copy(flex = (flex ?: 0).coerceAtMost((b.legs.size - 1).coerceAtLeast(0)), odds = if (endedCount == 0) sportyOdds else null)
-    }
+    val bet = remember(slip, source, flex, sportyOdds) { slipBet(slip, source).copy(flex = flex ?: 0, odds = sportyOdds) }
     val added = bets?.added?.contains(bet.id) == true
     Box(
         if (bets == null) Modifier else Modifier.pointerInput(bet.id) {
@@ -325,7 +318,6 @@ private fun BetSlipCard(slip: Slips.Slip, source: String, state: AppUiState, onO
                 when {
                     c == true -> Text("✓", style = MaterialTheme.typography.titleLarge, color = WinGreen)
                     c == false -> Text("✗", style = MaterialTheme.typography.titleLarge, color = LossRed)
-                    DateUtils.isPlayed(tp.date, tp.time) && com.predictengines.app.BuildConfig.LITE -> Text("Ended", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = TextMuted)
                     DateUtils.isPlayed(tp.date, tp.time) -> Text("awaiting", style = MaterialTheme.typography.labelSmall, color = DrawAmber)
                     leg.hit != null && !com.predictengines.app.BuildConfig.LITE -> Text("${Math.round(leg.hit)}%", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
                 }
@@ -344,8 +336,8 @@ private fun BetSlipCard(slip: Slips.Slip, source: String, state: AppUiState, onO
                 style = MaterialTheme.typography.labelSmall, color = TextMuted
             )
         }
-        SlipOddsRow(oddsKey, sportyOdds, endedCount)
-        if (bets != null && endedCount < slip.legs.size) {
+        SlipOddsRow(oddsKey, sportyOdds)
+        if (bets != null) {
             Spacer(Modifier.height(6.dp))
             val ctx = androidx.compose.ui.platform.LocalContext.current
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -415,7 +407,7 @@ internal fun FlexWeekLine(state: AppUiState, source: String, picks: List<TopPick
 
 /** Priwin: type the slip's total odds from Sportybet. Priwin Picks: shows them when Priwin shared them. */
 @Composable
-private fun SlipOddsRow(key: String, value: Double?, ended: Int = 0) {
+private fun SlipOddsRow(key: String, value: Double?) {
     fun fmt(v: Double) = if (v == Math.floor(v)) v.toLong().toString() else v.toString()
     if (!com.predictengines.app.BuildConfig.LITE) {
         var text by remember(key) { mutableStateOf(value?.let { fmt(it) } ?: "") }
@@ -427,6 +419,6 @@ private fun SlipOddsRow(key: String, value: Double?, ended: Int = 0) {
             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal)
         )
     } else if (value != null) {
-        Text(if (ended > 0) "Odds from Sportybet: ${fmt(value)} (full slip) · $ended ${if (ended == 1) "game" else "games"} already played, so yours will be lower. Enter your own." else "Odds from Sportybet: ${fmt(value)} · your own odds may differ", style = MaterialTheme.typography.labelMedium, color = DrawAmber, modifier = Modifier.padding(top = 6.dp))
+        Text("Odds from Sportybet: ${fmt(value)} · your own odds may differ", style = MaterialTheme.typography.labelMedium, color = DrawAmber, modifier = Modifier.padding(top = 6.dp))
     }
 }

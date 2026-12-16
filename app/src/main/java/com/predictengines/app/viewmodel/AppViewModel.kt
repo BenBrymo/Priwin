@@ -338,6 +338,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         com.predictengines.app.data.SlipLayout.load = { k -> repo.secPref(k) }
         com.predictengines.app.data.SlipLayout.save = { k, v -> repo.setSecPref(k, v) }
         com.predictengines.app.data.SlipLayout.loadSaved()
+        com.predictengines.app.ui.lite.PublishedTop.loadSaved()
+        com.predictengines.app.data.SlipOdds.loadSaved()
         com.predictengines.app.data.EarlyPack.load = { k -> repo.secPref(k) }
         com.predictengines.app.data.EarlyPack.save = { k, v -> repo.setSecPref(k, v) }
         com.predictengines.app.data.SecondaryCheck.linkNames = { a, b -> linkNames(a, b) }
@@ -900,7 +902,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
         val hide = PerformanceReport.HIDDEN_SUFFIX
-        listPicks.add(
+        if (!com.predictengines.app.BuildConfig.LITE) listPicks.add(
             entries(ListPicksStore.TOP, top) + entries(ListPicksStore.HANDICAP, hcp) + entries(ListPicksStore.OVER15, o15) +
                 entries(ListPicksStore.TOP + hide, held.first) + entries(ListPicksStore.HANDICAP + hide, held.second) +
                 entries(ListPicksStore.OVER15 + hide, held.third) + entries(ListPicksStore.LOKI, loki) + entries(ListPicksStore.CORNERS, corners) + entries(ListPicksStore.H1U15, h15) + entries(ListPicksStore.H1U25, h25) + entries(ListPicksStore.H1O05, o1) + entries(ListPicksStore.H2O05, o2) + entries(ListPicksStore.TEAM13, tg) + entries(ListPicksStore.TEAMC65, tc) + entries(ListPicksStore.UNDER35, cc) + entries(ListPicksStore.OVER25, o25) + entries(ListPicksStore.GG, gg) + entries(ListPicksStore.UNDER25, u25) + entries(ListPicksStore.KORNERS, kor) + replaced.flatMap { (src, l) -> entries(src, l) } + entries(ListPicksStore.CARDS, cds) + entries(ListPicksStore.BOOKINGS, bkp) + entries(ListPicksStore.TRENDS, trends) + entries(ListPicksStore.GOALSMIX, com.predictengines.app.data.GoalsMix.merge(o15, o25, u25)) +
@@ -1978,6 +1980,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
      * Only games on or after [AppUiState.autoSettleFrom], once each, and only when the score changes.
      */
     private fun autoSettleLoaded(league: League): Job? {
+        // Priwin Picks never settles: it shows the results that come in the data pack
+        if (com.predictengines.app.BuildConfig.LITE) return null
         if (!settling.compareAndSet(false, true)) return null
         return viewModelScope.launch {
             try {
@@ -2100,6 +2104,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val n = withContext(Dispatchers.IO) {
                 try {
+                    // Priwin decides each list's 50 games for Priwin Picks when the pack is made
+                    if (pack) com.predictengines.app.ui.lite.PublishedTop.refresh(_state.value)
                     getApplication<Application>().contentResolver.openOutputStream(uri, "wt")?.use { backup.write(it, forPack = pack) }
                 } catch (e: Exception) {
                     null
@@ -2119,6 +2125,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     savedPlayers = withContext(Dispatchers.IO) { playersStore.load() }
                     com.predictengines.app.data.FlexPlan.loadSaved()
                     com.predictengines.app.data.SlipLayout.loadSaved()
+                    com.predictengines.app.ui.lite.PublishedTop.loadSaved()
+                    com.predictengines.app.data.SlipOdds.loadSaved()
                     invalidateCache()
                     _state.update { it.copy(players = savedPlayers.players, answeredReds = savedPlayers.answered, news = savedPlayers.news, leagues = leagues, kryptoModes = repo.kryptoModes(), liteListModes = repo.liteListModes(), listChoices = repo.listChoices(), listChoiceNotes = repo.listChoiceNotes(), kryptoConfig = repo.loadKryptoConfig(), lokiConfig = repo.loadLokiConfig(), hiddenLeagues = repo.hiddenLeagues(), duplicateLeagues = repo.duplicateLeagues(), marks = marks, nameLinks = links, extras = extras, autoSettleFrom = repo.autoSettleFrom(), listEntries = listPicks.load().values.toList(), cpBans = repo.captainBans(), cpConfig = repo.loadCaptainConfig(), trendConfig = repo.loadTrendConfig(), postponed = repo.postponed(), bestOnly = repo.bestOnlyLists(), packAt = backup.packTime()) }
                     val start = leagues.firstOrNull { it.id == repo.lastLeagueId() } ?: leagues.first()
