@@ -94,8 +94,17 @@ const val MAX_GAMES = 50
 internal fun weekRanked(picks: List<TopPick>, source: String): List<Pair<Int, TopPick>> {
     val coming = picks.filter { !DateUtils.isPlayed(it.date, it.time) }
     val week = coming.mapNotNull { ReportBuilder.weekStartOf(it.date) }.minOrNull()
-    val inWeek = coming.filter { ReportBuilder.weekStartOf(it.date) == week }
-    // same order as Priwin; Priwin Picks keeps at most 50 games a list (the limit of the betting app)
+    // games already played stay in the list (so places and slips do not shift); the slip shows them as Ended
+    val inWeek = picks.filter { ReportBuilder.weekStartOf(it.date) == week }
+    // Priwin decides the (at most 50) games of each list and shares them in the data pack; Priwin Picks shows exactly those
+    if (com.predictengines.app.BuildConfig.LITE && week != null && !(source == com.predictengines.app.data.ListPicksStore.HANDICAP && com.predictengines.app.data.PremiumLite.useEarly())) {
+        val pub = PublishedTop.current(source, week.toString())
+        if (pub != null) {
+            val byKey = inWeek.associateBy { com.predictengines.app.data.SlipLayout.keyOf(it) }
+            return pub.keys.mapNotNull { byKey[it] }.mapIndexed { i, p -> (i + 1) to p }
+        }
+    }
+    // until a pack with that list arrives (and in Priwin): Priwin's order, first 50
     return (if (source == Trends.SOURCE) inWeek.sortedByDescending { it.pick.strength } else inWeek).take(MAX_GAMES).mapIndexed { i, p -> (i + 1) to p }
 }
 
