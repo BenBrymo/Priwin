@@ -51,7 +51,7 @@ object PremiumLite {
 
     fun code(ctx: Context): String = prefs(ctx).getString("code", "").orEmpty()
 
-    fun status(ctx: Context, today: LocalDate = LocalDate.now()): Status {
+    fun status(ctx: Context, today: LocalDate = TrustedClock.today(ctx)): Status {
         @Suppress("UNUSED_EXPRESSION") tick
         val raw = code(ctx)
         if (raw.isBlank()) return Status.None
@@ -70,13 +70,14 @@ object PremiumLite {
 
     fun isPremium(): Boolean = BuildConfig.LITE && appCtx?.let { status(it) is Status.Active } == true
 
-    private fun beforeThursday(today: LocalDate = LocalDate.now()) = today.dayOfWeek.value <= java.time.DayOfWeek.WEDNESDAY.value
+    private fun today(): LocalDate = appCtx?.let { TrustedClock.today(it) } ?: LocalDate.now()
+    private fun beforeThursday(today: LocalDate = today()) = today.dayOfWeek.value <= java.time.DayOfWeek.WEDNESDAY.value
 
     /** Free users do not see this week's slips and lists from Monday to Wednesday; they open for everyone on Thursday. */
-    fun locked(): Boolean = BuildConfig.LITE && appCtx != null && !isPremium() && beforeThursday()
+    fun locked(): Boolean = BuildConfig.LITE && appCtx != null && !isPremium() && (!TrustedClock.synced(appCtx!!) || beforeThursday())
 
     /** Premium members see the early list in the Handicap lists until Thursday's pack arrives. */
-    fun useEarly(): Boolean = isPremium() && tops.isNotEmpty() && onlineWeek == EarlyPack.weekId() && beforeThursday()
+    fun useEarly(): Boolean = isPremium() && tops.isNotEmpty() && onlineWeek == EarlyPack.weekId(today()) && beforeThursday()
 
     /** Saves a typed code. Returns an error text, or null when the code fits this phone. */
     fun setCode(ctx: Context, text: String): String? {
@@ -108,6 +109,7 @@ object PremiumLite {
                 c.setRequestProperty("User-Agent", "PriwinPicks")
                 val f = File(app.filesDir, "early.txt")
                 if (c.responseCode == 200) f.writeText(c.inputStream.use { String(it.readBytes(), Charsets.UTF_8) })
+                TrustedClock.note(app, c.getHeaderFieldDate("Date", 0L))
                 c.disconnect()
                 if (f.exists()) apply(app, f.readText())
             } catch (e: Throwable) {
@@ -146,7 +148,7 @@ object PremiumLite {
     }
 
     /** Whole days until Thursday, when the normal lists arrive (0 on Thursday itself, and after it). */
-    fun daysToThursday(today: LocalDate = LocalDate.now()): Int {
+    fun daysToThursday(today: LocalDate = today()): Int {
         val d = java.time.DayOfWeek.THURSDAY.value - today.dayOfWeek.value
         return if (d < 0) 0 else d
     }

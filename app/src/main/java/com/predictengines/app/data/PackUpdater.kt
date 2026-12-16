@@ -56,6 +56,7 @@ class PackUpdater(context: Context, private val backup: BackupManager) {
                 prefs.getString("modified", null)?.let { c.setRequestProperty("If-Modified-Since", it) }
             }
             val code = c.responseCode
+            TrustedClock.note(appContext, c.getHeaderFieldDate("Date", 0L))
             if (code == HttpURLConnection.HTTP_NOT_MODIFIED) {
                 prefs.edit().putLong("checked", now).apply()
                 return Result.UpToDate

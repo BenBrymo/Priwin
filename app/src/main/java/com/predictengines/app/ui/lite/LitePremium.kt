@@ -168,19 +168,28 @@ fun PremiumHomeBanner(onOpen: () -> Unit) {
 private fun Modifier.clickableNoRipple(onClick: () -> Unit): Modifier = this.then(Modifier.clickable(onClick = onClick))
 
 
-/** Hides this week's slips and lists behind frosted glass for free users from Monday to Wednesday. */
+/**
+ * Free users, Monday to Wednesday: no real slips are drawn at all. They see frosted-glass placeholder cards with a note on top,
+ * the same on every phone, so nothing real is hidden underneath.
+ */
 @Composable
 fun LockedGate(modifier: Modifier = Modifier, compact: Boolean = false, content: @Composable () -> Unit) {
     val ctx = LocalContext.current
     LaunchedEffect(Unit) { PremiumLite.refresh(ctx) }
     if (!PremiumLite.locked()) { content(); return }
-    val blurOk = android.os.Build.VERSION.SDK_INT >= 31
     val days = PremiumLite.daysToThursday()
+    val synced = com.predictengines.app.data.TrustedClock.synced(ctx)
+    val glass = androidx.compose.ui.graphics.Brush.linearGradient(
+        listOf(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.10f), androidx.compose.ui.graphics.Color.Transparent, androidx.compose.ui.graphics.Color.White.copy(alpha = 0.06f))
+    )
     Box(modifier) {
-        Box(if (blurOk) Modifier.blur(18.dp) else Modifier) { content() }
+        if (compact) Row(Modifier.fillMaxWidth().padding(end = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            repeat(2) { GlassCard(Modifier.weight(1f).height(130.dp), glass) }
+        } else Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            repeat(4) { GlassCard(Modifier.fillMaxWidth().height(130.dp), glass) }
+        }
         Box(
-            Modifier.matchParentSize().background(DeepSpace.copy(alpha = if (blurOk) 0.55f else 0.97f))
-                .pointerInput(Unit) { detectTapGestures { } },
+            Modifier.matchParentSize().pointerInput(Unit) { detectTapGestures { } },
             contentAlignment = androidx.compose.ui.Alignment.Center
         ) {
             if (compact) Row(
@@ -195,12 +204,24 @@ fun LockedGate(modifier: Modifier = Modifier, compact: Boolean = false, content:
             ) {
                 Text("This week's picks are locked", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
                 Text(
-                    "They open for everyone on Thursday" + if (days > 0) " (in $days ${if (days == 1) "day" else "days"})." else ".",
+                    if (!synced) "Connect to the internet once to check the date."
+                    else "They open for everyone on Thursday" + if (days > 0) " (in $days ${if (days == 1) "day" else "days"})." else ".",
                     style = MaterialTheme.typography.bodyMedium, color = TextSecondary
                 )
                 Text("Premium members get them on Monday.", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
                 PrimaryButton("See premium", onClick = { PremiumLite.openPage = true; PremiumLite.goSettings() })
             }
+        }
+    }
+}
+
+@Composable
+private fun GlassCard(modifier: Modifier, sheen: androidx.compose.ui.graphics.Brush) {
+    Box(modifier.clip(RoundedCornerShape(16.dp)).background(CardSurface.copy(alpha = 0.75f)).background(sheen)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Box(Modifier.fillMaxWidth(0.55f).height(14.dp).clip(RoundedCornerShape(4.dp)).background(OutlineSubtle))
+            Box(Modifier.fillMaxWidth(0.8f).height(12.dp).clip(RoundedCornerShape(4.dp)).background(OutlineSubtle.copy(alpha = 0.7f)))
+            Box(Modifier.fillMaxWidth(0.4f).height(12.dp).clip(RoundedCornerShape(4.dp)).background(OutlineSubtle.copy(alpha = 0.5f)))
         }
     }
 }
