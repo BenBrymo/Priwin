@@ -649,9 +649,9 @@ private fun TopPicksList(
             } else if (open) {
                 // Priwin: the Flex plan of the coming week (split, order and flex by hand); Priwin Picks gets the same
                 if (!com.predictengines.app.BuildConfig.LITE && (source in ListPicksStore.GROUPS || source == ListPicksStore.GOALSMIX) && week != null && week == upcomingWeek) {
-                    flexItems("flexp_$key", list, source, source, state, flexHistoryCached(state, source), onOpenTopPick)
+                    flexItems("flexp_$key", list.filter { !com.predictengines.app.data.SlipLayout.isOut(source, it.second) }, source, source, state, flexHistoryCached(state, source), onOpenTopPick)
                 }
-                slipItems("row_$key", list, source, source, state, onOpenTopPick, weekTitle = title)
+                slipItems("row_$key", list.filter { !com.predictengines.app.data.SlipLayout.isOut(source, it.second) }, source, source, state, onOpenTopPick, weekTitle = title)
             }
         }
     }

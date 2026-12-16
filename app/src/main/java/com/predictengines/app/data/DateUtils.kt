@@ -61,6 +61,13 @@ object DateUtils {
         return d.atTime(m / 60 % 24, m % 60).plusMinutes(MATCH_MINUTES).isBefore(now)
     }
 
+    /** True once the kickoff time has passed (or is within [graceMinutes] of passing). It says nothing about whether the game has finished. */
+    fun hasStarted(date: String, time: String, graceMinutes: Long = 0, now: LocalDateTime = LocalDateTime.now()): Boolean {
+        val d = parse(date) ?: return false
+        val m = minutesOf(time) ?: return d.isBefore(now.toLocalDate())
+        return !d.atTime(m / 60 % 24, m % 60).minusMinutes(graceMinutes).isAfter(now)
+    }
+
     /** Sort key: unparseable dates go last, original order is preserved by the stable sort. */
     fun sortKey(date: String, time: String): Long {
         val d = parse(date) ?: return Long.MAX_VALUE

@@ -83,6 +83,18 @@ object SlipLayout {
         return l.copy(slips = l.slips.mapIndexed { k, x -> if (k == slip) s else x })
     }
 
+    /** Is this game removed from its list (for the week of its date)? */
+    fun isOut(source: String, tp: TopPick): Boolean {
+        val l = layouts[source] ?: return false
+        return l.out.isNotEmpty() && keyOf(tp) in l.out && ReportBuilder.weekStartOf(tp.date)?.toString() == l.week
+    }
+
+    /** Cuts the games (in their order) into slips of the given sizes. */
+    fun cut(keys: List<String>, counts: List<Int>): List<List<String>> {
+        var i = 0
+        return counts.map { n -> keys.subList(i, i + n).also { i += n } }
+    }
+
     fun addSlip(l: Layout) = l.copy(slips = l.slips + listOf(emptyList<String>()))
 
     /** Removes a slip; its games join the slip before it (or after it, for the first slip). */

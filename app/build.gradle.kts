@@ -5,7 +5,7 @@ plugins {
 }
 
 // The one place the version is set: it feeds versionName and the APK file names.
-val appVersion = "23.2"
+val appVersion = "23.3"
 
 android {
     namespace = "com.predictengines.app"
@@ -15,7 +15,7 @@ android {
         applicationId = "com.predictengines.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 200
+        versionCode = 201
         versionName = appVersion
 
         // Priwin (pro) is the power-user app; the lite flavor is "Priwin Picks" for normal bettors.

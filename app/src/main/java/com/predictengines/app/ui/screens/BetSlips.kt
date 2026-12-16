@@ -53,8 +53,8 @@ private fun sourceName(source: String) = if (source == com.predictengines.app.da
 
 /** The slip as a trackable bet, with an id that stays the same for the same games and picks. */
 private fun slipBet(slip: Slips.Slip, source: String): Bet {
-    // games that have already been played cannot be bet on, so they are left out of the bet (the id still comes from the whole slip)
-    val open = slip.legs.filter { !DateUtils.isPlayed(it.pick.date, it.pick.time) }
+    // games that have already started cannot be bet on, so they are left out of the bet (the id still comes from the whole slip)
+    val open = slip.legs.filter { !DateUtils.hasStarted(it.pick.date, it.pick.time) }
     val ids = slip.legs.map { it.pick.let { tp -> PredictionRecord.idOf(tp.leagueId, tp.date, tp.home, tp.away, source, tp.pick.key) } }
     val week = com.predictengines.app.data.ReportBuilder.weekStartOf(slip.legs.first().pick.date)
     val weekText = week?.let { " · week of ${it.dayOfMonth} ${it.month.getDisplayName(java.time.format.TextStyle.SHORT, Locale.getDefault())}" } ?: ""
@@ -172,6 +172,10 @@ internal fun LazyListScope.flexItems(
                 androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)) {
                     if (editing) {
                         TextButton(onClick = { change(com.predictengines.app.data.SlipLayout.addSlip(baseLayout())) }) { Text("Add slip") }
+                        SplitButton(shownLegs.size) { counts ->
+                            val keys = shownLegs.map { com.predictengines.app.data.SlipLayout.keyOf(it.pick) }
+                            change(baseLayout().copy(slips = com.predictengines.app.data.SlipLayout.cut(keys, counts)))
+                        }
                         TextButton(onClick = { com.predictengines.app.data.SlipLayout.editing[source] = false }) { Text("Done", color = WinGreen) }
                     } else TextButton(onClick = { change(baseLayout()); com.predictengines.app.data.SlipLayout.editing[source] = true }) { Text("Edit slips") }
                     if (layout != null) TextButton(onClick = { com.predictengines.app.data.SlipLayout.reset(source); com.predictengines.app.data.SlipLayout.editing[source] = false }) { Text("Back to automatic", color = TextMuted) }
@@ -193,12 +197,12 @@ internal fun LazyListScope.flexItems(
             }
         }
     }
-    if (editing && outLegs.isNotEmpty()) item(key = "flexout_$keyBase") {
-        AppCard(title = "Left out (${outLegs.size})", subtitle = "These games are not in any slip.", accentColor = TextMuted) {
+    if (!com.predictengines.app.BuildConfig.LITE && outLegs.isNotEmpty()) item(key = "flexout_$keyBase") {
+        AppCard(title = "Removed (${outLegs.size})", subtitle = "These games are removed from this list. Undo brings one back.", accentColor = TextMuted) {
             outLegs.forEach { lg ->
                 androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("${lg.pick.homeDisplay} v ${lg.pick.awayDisplay}", style = MaterialTheme.typography.bodySmall, color = TextPrimary, modifier = Modifier.weight(1f), maxLines = 1)
-                    TextButton(onClick = { change(com.predictengines.app.data.SlipLayout.moveTo(baseLayout(), com.predictengines.app.data.SlipLayout.keyOf(lg.pick), parts.lastIndex)) }) { Text("Put back") }
+                    TextButton(onClick = { change(com.predictengines.app.data.SlipLayout.moveTo(baseLayout(), com.predictengines.app.data.SlipLayout.keyOf(lg.pick), parts.lastIndex)) }) { Text("Undo", color = WinGreen) }
                 }
             }
         }
@@ -212,6 +216,38 @@ internal fun LazyListScope.flexItems(
     }
 }
 
+/** Priwin: type how many games go in each slip, e.g. "30, 20". It only saves when the numbers add up to the games of the list. */
+@Composable
+private fun SplitButton(total: Int, onSplit: (List<Int>) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    var text by remember { mutableStateOf("") }
+    TextButton(onClick = { open = true }) { Text("Split by numbers") }
+    if (!open) return
+    val counts = text.split(',', ' ', ';').mapNotNull { it.trim().toIntOrNull() }.filter { it > 0 }
+    val sum = counts.sum()
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = { open = false },
+        title = { Text("Split into slips") },
+        text = {
+            Column {
+                Text("This list has $total games. Type how many games go in each slip, separated by commas. Example: 30, 20")
+                androidx.compose.material3.OutlinedTextField(text, { text = it.filter { c -> c.isDigit() || c == ',' || c == ' ' }.take(60) }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+                Text(
+                    when {
+                        counts.isEmpty() -> ""
+                        sum == total -> "${counts.size} slips · all $total games used"
+                        sum < total -> "${total - sum} games left to place"
+                        else -> "${sum - total} too many"
+                    },
+                    style = MaterialTheme.typography.labelMedium, color = if (sum == total) WinGreen else DrawAmber, modifier = Modifier.padding(top = 6.dp)
+                )
+            }
+        },
+        confirmButton = { TextButton(enabled = counts.isNotEmpty() && sum == total, onClick = { open = false; onSplit(counts) }) { Text("Split", color = WinGreen) } },
+        dismissButton = { TextButton(onClick = { open = false }) { Text("Cancel") } }
+    )
+}
+
 /** Priwin: arrows and a move menu for every game of one slip. [onChange] receives a function that edits the arrangement. */
 @Composable
 private fun SlipEditor(part: List<Slips.Leg>, slip: Int, slips: Int, onChange: ((com.predictengines.app.data.SlipLayout.Layout) -> com.predictengines.app.data.SlipLayout.Layout) -> Unit) {
@@ -220,6 +256,14 @@ private fun SlipEditor(part: List<Slips.Leg>, slip: Int, slips: Int, onChange: (
         part.forEach { lg ->
             val key = L.keyOf(lg.pick)
             var menu by remember { mutableStateOf(false) }
+            var confirm by remember { mutableStateOf(false) }
+            if (confirm) androidx.compose.material3.AlertDialog(
+                onDismissRequest = { confirm = false },
+                title = { Text("Remove this game?") },
+                text = { Text("${lg.pick.homeDisplay} v ${lg.pick.awayDisplay} leaves this list, its slips and the 50 shared with Priwin Picks. The list fills up with the next game. You can undo it under Removed.") },
+                confirmButton = { TextButton(onClick = { confirm = false; onChange { L.moveTo(it, key, -1) } }) { Text("Remove", color = LossRed) } },
+                dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } }
+            )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("${lg.pick.homeDisplay} v ${lg.pick.awayDisplay}", style = MaterialTheme.typography.bodySmall, color = TextPrimary, modifier = Modifier.weight(1f), maxLines = 1)
                 TextButton(onClick = { onChange { L.shift(it, slip, key, -1) } }) { Text("▲") }
@@ -228,12 +272,11 @@ private fun SlipEditor(part: List<Slips.Leg>, slip: Int, slips: Int, onChange: (
                     TextButton(onClick = { menu = true }) { Text("Move") }
                     androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         for (t in 0 until slips) if (t != slip) androidx.compose.material3.DropdownMenuItem(text = { Text("To slip ${t + 1}") }, onClick = { menu = false; onChange { L.moveTo(it, key, t) } })
-                        androidx.compose.material3.DropdownMenuItem(text = { Text("Leave out") }, onClick = { menu = false; onChange { L.moveTo(it, key, -1) } })
+                        androidx.compose.material3.DropdownMenuItem(text = { Text("Remove from list", color = LossRed) }, onClick = { menu = false; confirm = true })
                     }
                 }
             }
         }
-        if (slips > 1) TextButton(onClick = { onChange { L.removeSlip(it, slip) } }) { Text("Remove this slip (games join the next to it)", color = LossRed) }
     }
 }
 
@@ -283,7 +326,7 @@ private fun BetSlipCard(slip: Slips.Slip, source: String, state: AppUiState, onO
     val oddsKey = remember(slip, source) { com.predictengines.app.data.SlipOdds.keyOf(source, slip.legs.map { it.pick }) }
     val sportyOdds = com.predictengines.app.data.SlipOdds.odds[oddsKey]
     // the slip's flex and Sportybet odds travel with the bet; a flex win is paid like a normal win
-    val endedCount = slip.legs.count { DateUtils.isPlayed(it.pick.date, it.pick.time) }
+    val endedCount = slip.legs.count { DateUtils.hasStarted(it.pick.date, it.pick.time) }
     val bet = remember(slip, source, flex, sportyOdds, endedCount) {
         val b = slipBet(slip, source)
         // the Sportybet odds are for the whole slip; with games left out they would be too high, so they are not filled in
@@ -325,7 +368,7 @@ private fun BetSlipCard(slip: Slips.Slip, source: String, state: AppUiState, onO
                 when {
                     c == true -> Text("✓", style = MaterialTheme.typography.titleLarge, color = WinGreen)
                     c == false -> Text("✗", style = MaterialTheme.typography.titleLarge, color = LossRed)
-                    DateUtils.isPlayed(tp.date, tp.time) && com.predictengines.app.BuildConfig.LITE -> Text("Ended", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = TextMuted)
+                    DateUtils.hasStarted(tp.date, tp.time) && com.predictengines.app.BuildConfig.LITE -> Text("Started", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = TextMuted)
                     DateUtils.isPlayed(tp.date, tp.time) -> Text("awaiting", style = MaterialTheme.typography.labelSmall, color = DrawAmber)
                     leg.hit != null && !com.predictengines.app.BuildConfig.LITE -> Text("${Math.round(leg.hit)}%", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
                 }
@@ -427,6 +470,6 @@ private fun SlipOddsRow(key: String, value: Double?, ended: Int = 0) {
             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal)
         )
     } else if (value != null) {
-        Text(if (ended > 0) "Odds from Sportybet: ${fmt(value)} (full slip) · $ended ${if (ended == 1) "game" else "games"} already played, so yours will be lower. Enter your own." else "Odds from Sportybet: ${fmt(value)} · your own odds may differ", style = MaterialTheme.typography.labelMedium, color = DrawAmber, modifier = Modifier.padding(top = 6.dp))
+        Text(if (ended > 0) "Odds from Sportybet: ${fmt(value)} (full slip) · $ended ${if (ended == 1) "game" else "games"} already started, so yours will be lower. Enter your own." else "Odds from Sportybet: ${fmt(value)} · your own odds may differ", style = MaterialTheme.typography.labelMedium, color = DrawAmber, modifier = Modifier.padding(top = 6.dp))
     }
 }
