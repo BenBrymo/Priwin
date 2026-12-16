@@ -3,7 +3,7 @@ package com.predictengines.app.engine
 import kotlin.math.exp
 
 /**
- * "A team scores 1 to 3 goals" (1, 2 or 3: not nothing and not four or more), from Poisson's expected goals of each side.
+ * "A team scores 1 to 3 goals" (1, 2 or 3: not nothing and not four or more), from Brymo: how often each side scored 1 to 3 goals in its own recent games at its venue.
  * Each game offers whichever side is likelier. A single Poisson tops out near 73% (at about 1.8 expected goals), so the
  * cut-off sits just under that.
  */

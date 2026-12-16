@@ -155,9 +155,11 @@ fun FixturesScreen(
     // lists Captain Planet hid (you approved) lose their tab; their picks are still tracked
     val cpHidden = remember(state.cpBans) { com.predictengines.app.data.CaptainPlanet.hiddenLists(state.cpBans) }
     // dropped lists: no tab and no new picks (their old record stays in the Report)
-    val hiddenLists = remember(cpHidden) { cpHidden + setOf("Corners", "1H Under 1.5", "1H Over 0.5", "2H Over 0.5", "Corners Over") }
-    val listOfSection = remember { mapOf(2 to "Top 20", 3 to "Handicap", 4 to "Over 1.5", 5 to "Loki", 6 to "Corners", 7 to "1H Under 1.5", 8 to "1H Under 2.5", 9 to "1H Over 0.5", 10 to "2H Over 0.5", 11 to "Team 1-3 goals", 12 to "Corners Over", 13 to "Under 3.5", 15 to "Korners", 16 to "Cards", 17 to "Booking points", 18 to "Over 2.5", 19 to "Under 2.5", 20 to "GG") }
-    val shownSections = remember(hiddenLists) { (0..20).filter { listOfSection[it] !in hiddenLists } }
+    // Priwin shows one "Goals mix" list instead of Over 1.5, Over 2.5 and Under 2.5; Priwin Picks has no Goals mix
+    val hiddenLists = remember(cpHidden) { cpHidden + setOf("Corners", "1H Under 1.5", "1H Over 0.5", "2H Over 0.5", "Corners Over") + (if (com.predictengines.app.BuildConfig.LITE) setOf("Goals mix") else setOf("Over 1.5", "Over 2.5", "Under 2.5")) }
+    val listOfSection = remember { mapOf(2 to "Top 20", 3 to "Handicap", 4 to "Over 1.5", 5 to "Loki", 6 to "Corners", 7 to "1H Under 1.5", 8 to "1H Under 2.5", 9 to "1H Over 0.5", 10 to "2H Over 0.5", 11 to "Team 1-3 goals", 12 to "Corners Over", 13 to "Under 3.5", 15 to "Korners", 16 to "Cards", 17 to "Booking points", 18 to "Over 2.5", 19 to "Under 2.5", 20 to "GG", 21 to "Goals mix") }
+    val goalsMix = remember(state.over15Picks, state.over25Picks, state.under25Picks) { com.predictengines.app.data.GoalsMix.merge(state.over15Picks, state.over25Picks, state.under25Picks) }
+    val shownSections = remember(hiddenLists) { (0..21).filter { listOfSection[it] !in hiddenLists } }
     val crumbCtx = androidx.compose.ui.platform.LocalContext.current
     androidx.compose.runtime.LaunchedEffect(section) { com.predictengines.app.CrashLog.crumb(crumbCtx, "Fixtures list ${listOfSection[section] ?: if (section == 14) "Trends" else section.toString()}") }
     androidx.compose.runtime.LaunchedEffect(shownSections) { if (section !in shownSections) section = 0 }
@@ -196,6 +198,9 @@ fun FixturesScreen(
             })
             if ("Over 1.5" !in hiddenLists) Tab(selected = section == 4, onClick = { section = 4 }, text = {
                 TabLabel("Over 1.5", tabToday[3])
+            })
+            if ("Goals mix" !in hiddenLists) Tab(selected = section == 21, onClick = { section = 21 }, text = {
+                TabLabel("Goals mix", Countdown.anyToday(goalsMix.map { it.date to it.time }, now))
             })
             if ("Loki" !in hiddenLists) Tab(selected = section == 5, onClick = { section = 5 }, text = {
                 TabLabel("Loki", tabToday[4])
@@ -315,7 +320,7 @@ fun FixturesScreen(
             else if (section == 11) TopPicksList(
                 state, onOpenTopPick, onDecide = onDecide, onBestOnly = onBestOnly, allPicks = state.teamGoalPicks, prefix = "tg", source = "Team 1-3 goals", showBest = false,
                 title = "Team to score 1-3 goals, each week",
-                subtitle = "every game where one side has a 70%+ chance of scoring 1, 2 or 3 goals (not none, not 4+), from Poisson's expected goals · the likelier side per game · strongest first · tap a card to open the analysis",
+                subtitle = "every game where one side has a 70%+ chance of scoring 1, 2 or 3 goals (not none, not 4+), from Brymo: how often the side scored 1 to 3 goals in its own games at its venue (5+ games) · the likelier side per game · strongest first · tap a card to open the analysis",
                 emptyText = "No upcoming games have a side at 70%+ yet (needs enough played matches in the league)."
             )
             else if (section == 12) TopPicksList(
@@ -335,6 +340,12 @@ fun FixturesScreen(
                 title = "Over 2.5 goals, each week",
                 subtitle = "Brymo's goals line: both teams High Scoring (average 3 goals or more a game) · the higher team's over-2.5 rate is the percentage · tap a card to open the analysis",
                 emptyText = "No upcoming games have an Over 2.5 pick yet."
+            )
+            else if (section == 21) TopPicksList(
+                state, onOpenTopPick, onDecide = onDecide, onBestOnly = onBestOnly, allPicks = goalsMix, prefix = "gmx", source = "Goals mix", showBest = false,
+                title = "Goals mix, each week",
+                subtitle = "Over 1.5, Over 2.5 and Under 2.5 in one list · one pick per game, the strongest of the three · tap a card to open the analysis",
+                emptyText = "No upcoming games have a goals pick yet."
             )
             else if (section == 20) TopPicksList(
                 state, onOpenTopPick, onDecide = onDecide, onBestOnly = onBestOnly, allPicks = state.ggPicks, prefix = "gg", source = "GG", showBest = false,
@@ -601,7 +612,7 @@ private fun TopPicksList(
                             if (near != null) {
                                 Text(near.first, style = MaterialTheme.typography.labelMedium, color = urgencyColor(near.second))
                             }
-                            if (bySection == null && source in ListPicksStore.GROUPS) FlexWeekLine(state, source, list.map { it.second })
+                            if (bySection == null && (source in ListPicksStore.GROUPS || source == ListPicksStore.GOALSMIX)) FlexWeekLine(state, source, list.map { it.second })
                         }
                         Icon(
                             if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
@@ -637,7 +648,7 @@ private fun TopPicksList(
                 }
             } else if (open) {
                 // Priwin: the Flex plan of the coming week (split, order and flex by hand); Priwin Picks gets the same
-                if (!com.predictengines.app.BuildConfig.LITE && source in ListPicksStore.GROUPS && week != null && week == upcomingWeek) {
+                if (!com.predictengines.app.BuildConfig.LITE && (source in ListPicksStore.GROUPS || source == ListPicksStore.GOALSMIX) && week != null && week == upcomingWeek) {
                     flexItems("flexp_$key", list, source, source, state, flexHistoryCached(state, source), onOpenTopPick)
                 }
                 slipItems("row_$key", list, source, source, state, onOpenTopPick, weekTitle = title)

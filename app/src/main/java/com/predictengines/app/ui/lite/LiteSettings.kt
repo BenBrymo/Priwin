@@ -40,6 +40,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -162,9 +164,18 @@ private fun HelpChat(onReport: (String) -> Unit) {
     var last by remember { mutableStateOf<String?>(null) }
     var rated by remember { mutableStateOf(false) }
     val hits = HelpTopics.search(query)
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    val scroll = rememberScrollState()
+    var questionY by remember { mutableStateOf(0f) }
+    // a tapped question moves up to the top, with its answer right under it
+    androidx.compose.runtime.LaunchedEffect(chat.size) {
+        if (chat.size >= 2) { kotlinx.coroutines.delay(80); scroll.animateScrollTo(questionY.toInt()) }
+    }
+    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Bubble(Msg(false, "Hi! Tap a question below or search for what you need."))
-        chat.forEach { Bubble(it) }
+        chat.forEachIndexed { i, m ->
+            val isLastQuestion = last != null && i == chat.size - 2 && m.fromUser
+            Bubble(m, if (isLastQuestion) Modifier.androidx_onPos { questionY = it } else Modifier)
+        }
         if (last != null && !rated) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PillChip("Helpful", selected = false, onClick = { rated = true; chat = chat + Msg(false, "Glad it helped!") })
@@ -198,11 +209,15 @@ private fun HelpChat(onReport: (String) -> Unit) {
 }
 
 @Composable
-private fun Bubble(m: Msg) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = if (m.fromUser) Arrangement.End else Arrangement.Start) {
+private fun Bubble(m: Msg, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth(), horizontalArrangement = if (m.fromUser) Arrangement.End else Arrangement.Start) {
         Box(
             Modifier.widthIn(max = 320.dp).clip(RoundedCornerShape(16.dp))
                 .background(if (m.fromUser) IndigoPrimary else CardSurfaceAlt).padding(horizontal = 14.dp, vertical = 10.dp)
         ) { Text(m.text, style = MaterialTheme.typography.bodyMedium, color = if (m.fromUser) OnAccent else TextPrimary) }
     }
 }
+
+/** Reports the top edge of this item inside its scrolling parent. */
+private fun Modifier.androidx_onPos(onY: (Float) -> Unit): Modifier =
+    this.then(Modifier.onGloballyPositioned { onY(it.positionInParent().y) })

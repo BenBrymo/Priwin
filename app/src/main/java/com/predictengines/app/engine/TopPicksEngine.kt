@@ -203,7 +203,7 @@ object TopPicksEngine {
             val side = if (key == TeamGoalsEngine.KEY_HOME) fx.fixture.homeTeam else fx.fixture.awayTeam
             ConsensusPick(
                 key = key, label = "$side to score 1-3 goals", group = TeamGoalsEngine.GROUP,
-                backers = listOf(ConsensusVote("Poisson", p)), against = emptyList(), abstain = emptyList(), modelCount = 3, strength = p
+                backers = listOf(ConsensusVote("Brymo", p)), against = emptyList(), abstain = emptyList(), modelCount = 3, strength = p
             )
         }
 

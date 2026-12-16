@@ -903,7 +903,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         listPicks.add(
             entries(ListPicksStore.TOP, top) + entries(ListPicksStore.HANDICAP, hcp) + entries(ListPicksStore.OVER15, o15) +
                 entries(ListPicksStore.TOP + hide, held.first) + entries(ListPicksStore.HANDICAP + hide, held.second) +
-                entries(ListPicksStore.OVER15 + hide, held.third) + entries(ListPicksStore.LOKI, loki) + entries(ListPicksStore.CORNERS, corners) + entries(ListPicksStore.H1U15, h15) + entries(ListPicksStore.H1U25, h25) + entries(ListPicksStore.H1O05, o1) + entries(ListPicksStore.H2O05, o2) + entries(ListPicksStore.TEAM13, tg) + entries(ListPicksStore.TEAMC65, tc) + entries(ListPicksStore.UNDER35, cc) + entries(ListPicksStore.OVER25, o25) + entries(ListPicksStore.GG, gg) + entries(ListPicksStore.UNDER25, u25) + entries(ListPicksStore.KORNERS, kor) + replaced.flatMap { (src, l) -> entries(src, l) } + entries(ListPicksStore.CARDS, cds) + entries(ListPicksStore.BOOKINGS, bkp) + entries(ListPicksStore.TRENDS, trends) +
+                entries(ListPicksStore.OVER15 + hide, held.third) + entries(ListPicksStore.LOKI, loki) + entries(ListPicksStore.CORNERS, corners) + entries(ListPicksStore.H1U15, h15) + entries(ListPicksStore.H1U25, h25) + entries(ListPicksStore.H1O05, o1) + entries(ListPicksStore.H2O05, o2) + entries(ListPicksStore.TEAM13, tg) + entries(ListPicksStore.TEAMC65, tc) + entries(ListPicksStore.UNDER35, cc) + entries(ListPicksStore.OVER25, o25) + entries(ListPicksStore.GG, gg) + entries(ListPicksStore.UNDER25, u25) + entries(ListPicksStore.KORNERS, kor) + replaced.flatMap { (src, l) -> entries(src, l) } + entries(ListPicksStore.CARDS, cds) + entries(ListPicksStore.BOOKINGS, bkp) + entries(ListPicksStore.TRENDS, trends) + entries(ListPicksStore.GOALSMIX, com.predictengines.app.data.GoalsMix.merge(o15, o25, u25)) +
                 entries(com.predictengines.app.data.CaptainPlanet.HIDDEN_SOURCE, captain)
         )
         _state.update { it.copy(listEntries = listPicks.load().values.toList(), cpBans = repo.captainBans(), cpConfig = repo.loadCaptainConfig()) }
@@ -953,7 +953,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 fun glVote(k: String) = gl?.takeIf { it.first == k }?.let { listOf(com.predictengines.app.data.ConsensusVote("Brymo", it.second)) }.orEmpty()
                 // first-half goals chances (from the matches file's HTHG/HTAG) for their own two lists; none without half-time data
                 val h1 = FirstHalfEngine.predict(home, away, before)
-                val tg = poisson?.let { TeamGoalsEngine.best(it.expectedHomeGoals, it.expectedAwayGoals) }
+                val tg = BrymoEngine.teamGoals(home, away, before)
                 FixtureSummary(
                     consensus,
                     ConsensusEngine.handicapPick(home, away, brymo),

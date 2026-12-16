@@ -216,6 +216,30 @@ object BrymoEngine {
         return max(h, a)
     }
 
+    /**
+     * "A team scores 1 to 3 goals", the Brymo way: from each side's own games at its venue (the home side's home games, the
+     * away side's away games; all its games when it has fewer than 5 there), how often it scored 1, 2 or 3 goals (not none,
+     * not 4+). Each game offers the likelier side when that share reaches [TeamGoalsEngine.BAR]. Needs 5+ games.
+     * Returns the key and the chance (%), or null.
+     */
+    fun teamGoals(homeTeam: String, awayTeam: String, matches: List<Match>): Pair<String, Double>? {
+        fun rate(team: String, home: Boolean): Double? {
+            val venue = matches.filter { if (home) it.homeTeam == team else it.awayTeam == team }
+            val goals = (if (venue.size >= 5) venue else matches.filter { it.homeTeam == team || it.awayTeam == team })
+                .map { if (it.homeTeam == team) it.homeGoals else it.awayGoals }
+            if (goals.size < 5) return null
+            return goals.count { it in 1..3 } * 100.0 / goals.size
+        }
+        val h = rate(homeTeam, true)
+        val a = rate(awayTeam, false)
+        val best = when {
+            h == null && a == null -> return null
+            a == null || (h != null && h >= a) -> TeamGoalsEngine.KEY_HOME to h!!
+            else -> TeamGoalsEngine.KEY_AWAY to a!!
+        }
+        return if (best.second >= TeamGoalsEngine.BAR) best else null
+    }
+
     fun predict(homeTeam: String, awayTeam: String, matches: List<Match>): BrymoResult {
         val homeTags = analyzeTeam(homeTeam, matches)
         val awayTags = analyzeTeam(awayTeam, matches)
