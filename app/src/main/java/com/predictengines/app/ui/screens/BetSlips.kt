@@ -93,6 +93,16 @@ private object SlipCache {
     }
 }
 
+private val histCache = HashMap<String, Triple<Any, Any, com.predictengines.app.data.FlexPlan.History>>()
+
+/** The flex record of a list, worked out again only when the picks or the marks change. */
+internal fun flexHistoryCached(state: AppUiState, source: String): com.predictengines.app.data.FlexPlan.History {
+    histCache[source]?.let { (e, m, h) -> if (e === state.listEntries && m === state.marks) return h }
+    val h = com.predictengines.app.data.FlexPlan.history(state, source)
+    histCache[source] = Triple(state.listEntries, state.marks, h)
+    return h
+}
+
 /** One slip card per Flex-plan slip of a week's list (one pick per game). */
 internal fun LazyListScope.slipItems(
     keyBase: String, ranked: List<Pair<Int, TopPick>>, listName: String, source: String,
@@ -134,7 +144,7 @@ internal fun LazyListScope.flexItems(
     fun baseLayout() = layout ?: com.predictengines.app.data.SlipLayout.Layout(week, autoParts.map { p -> p.map { com.predictengines.app.data.SlipLayout.keyOf(it.pick) } }, emptyList())
     fun change(l: com.predictengines.app.data.SlipLayout.Layout) = com.predictengines.app.data.SlipLayout.put(source, l)
     // a longer slip gets a bigger flex: worked out from the list's own hit rate (your own number, when set, wins)
-    fun listFlexOf(n: Int): Int? = mine ?: com.predictengines.app.data.FlexPlan.flexFor(n, rate) ?: suggested
+    fun listFlexOf(n: Int): Int? = mine ?: com.predictengines.app.data.FlexPlan.flexFor(n, rate) ?: suggested ?: (if (com.predictengines.app.BuildConfig.LITE) null else 3)
     // a number set on one slip wins over the list's number (set in Priwin; Priwin Picks gets them with the data pack)
     fun slipKey(i: Int) = "$source#$i"
     fun slipMine(i: Int): Int? = com.predictengines.app.data.FlexPlan.manual[slipKey(i)]

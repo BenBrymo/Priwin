@@ -574,6 +574,7 @@ private fun TopPicksList(
                 )
             }
         }
+        val upcomingWeek = groups.filter { (_, l) -> l.any { !DateUtils.isPlayed(it.second.date, it.second.time) } }.mapNotNull { it.first }.minOrNull()
         for ((week, list) in groups) {
             if (week in olderWeeks && !showOlder) continue
             val key = "$prefix|${week ?: "none"}"
@@ -635,6 +636,10 @@ private fun TopPicksList(
                     )
                 }
             } else if (open) {
+                // Priwin: the Flex plan of the coming week (split, order and flex by hand); Priwin Picks gets the same
+                if (!com.predictengines.app.BuildConfig.LITE && source in ListPicksStore.GROUPS && week != null && week == upcomingWeek) {
+                    flexItems("flexp_$key", list, source, source, state, flexHistoryCached(state, source), onOpenTopPick)
+                }
                 slipItems("row_$key", list, source, source, state, onOpenTopPick, weekTitle = title)
             }
         }
