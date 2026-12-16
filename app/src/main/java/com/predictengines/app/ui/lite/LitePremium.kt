@@ -2,6 +2,17 @@ package com.predictengines.app.ui.lite
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.CardGiftcard
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Payments
+import androidx.compose.material.icons.filled.WorkspacePremium
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -75,15 +86,9 @@ fun LitePremiumContent() {
                 PrimaryButton("Continue for $PRICE", onClick = { Contact.whatsApp(ctx, "Hello, I want to continue Priwin Picks premium ($PRICE). My user ID is $id.") })
             }
             is PremiumLite.Status.NotYet -> AppCard(title = "Your code is ready", subtitle = "It starts on ${status.startsOn}.", accentColor = IndigoPrimary) {}
-            else -> AppCard(
-                title = "Get the picks early",
-                subtitle = "Premium members get the week's picks on Monday. Everyone else gets them on Thursday.",
-                accentColor = IndigoPrimary
-            ) {
-                Text("Try it free for 3 weeks. Then $PRICE, paid by Mobile Money.", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
-                Spacer(Modifier.height(8.dp))
-                PrimaryButton("Start free trial", onClick = { Contact.whatsApp(ctx, "Hello, I want the 3 week free trial of Priwin Picks premium. My user ID is $id.") })
-            }
+            else -> PremiumBanner(
+                cta = "Start free trial", onCta = { Contact.whatsApp(ctx, "Hello, I want the 3 week free trial of Priwin Picks premium. My user ID is $id.") }
+            )
         }
 
         AppCard(title = "Your user ID", subtitle = null, accentColor = IndigoPrimary) {
@@ -142,21 +147,23 @@ private fun Preview() {
     }
 }
 
-/** A small card for the Home screen. */
+/** The Home screen's premium spot: the big banner for free users (closable for 3 days), a small status line for members. */
 @Composable
 fun PremiumHomeBanner(onOpen: () -> Unit) {
     val ctx = LocalContext.current
     LaunchedEffect(Unit) { PremiumLite.refresh(ctx) }
     val status = PremiumLite.status(ctx)
-    val text = when {
-        status is PremiumLite.Status.Active && PremiumLite.tops.isNotEmpty() -> "Early picks are in This week's slips: ${PremiumLite.tops.size} games"
-        status is PremiumLite.Status.Active -> "Premium: this week's early list comes on Monday"
-        status is PremiumLite.Status.Expired -> "Your premium has ended. Tap to continue"
-        else -> "Premium: get the week's picks on Monday, not Thursday"
+    if (status !is PremiumLite.Status.Active) {
+        if (!PremiumLite.bannerHidden(ctx)) PremiumBanner(
+            cta = if (status is PremiumLite.Status.Expired) "Continue for $PRICE" else "Unlock premium",
+            onCta = onOpen, onClose = { PremiumLite.snoozeBanner(ctx) }
+        )
+        return
     }
+    val text = if (PremiumLite.tops.isNotEmpty()) "Early picks are in This week's slips: ${PremiumLite.tops.size} games" else "Premium: this week's early list comes on Monday"
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(CardSurface)
-            .clickableNoRipple(onOpen).padding(horizontal = 14.dp, vertical = 12.dp),
+            .clickable(onClick = onOpen).padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
     ) {
         Box(Modifier.size(8.dp).clip(RoundedCornerShape(50)).background(WinGreen))
@@ -166,8 +173,67 @@ fun PremiumHomeBanner(onOpen: () -> Unit) {
     }
 }
 
-private fun Modifier.clickableNoRipple(onClick: () -> Unit): Modifier = this.then(Modifier.clickable(onClick = onClick))
+/** A colourful premium advert: moving gradient, frosted glass panel, three reasons and a strong button. */
+@Composable
+fun PremiumBanner(cta: String, onCta: () -> Unit, onClose: (() -> Unit)? = null) {
+    val move by androidx.compose.animation.core.rememberInfiniteTransition(label = "bannerGradient").animateFloat(
+        initialValue = 0f, targetValue = 1f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(7000, easing = androidx.compose.animation.core.LinearEasing), androidx.compose.animation.core.RepeatMode.Reverse),
+        label = "move"
+    )
+    val w = 900f
+    val brush = androidx.compose.ui.graphics.Brush.linearGradient(
+        colors = listOf(Color(0xFF0B6E5E), Color(0xFF1ED760), Color(0xFF22D3EE), Color(0xFF6D4AFF)),
+        start = androidx.compose.ui.geometry.Offset(-w + move * w, 0f),
+        end = androidx.compose.ui.geometry.Offset(move * w + w, 700f)
+    )
+    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(brush).padding(14.dp)) {
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                .background(Color.White.copy(alpha = 0.14f))
+                .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(18.dp))
+                .padding(18.dp),
+            horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Icon(Icons.Filled.WorkspacePremium, contentDescription = null, tint = Color(0xFFFFD54F), modifier = Modifier.size(44.dp))
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("UPGRADE", style = MaterialTheme.typography.titleLarge, color = Color.White, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                Box(Modifier.clip(RoundedCornerShape(8.dp)).background(Color(0xFFFFD54F)).padding(horizontal = 8.dp, vertical = 2.dp)) {
+                    Text("PRO", style = MaterialTheme.typography.labelLarge, color = Color.Black, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                }
+            }
+            Text("Get slips as early as Monday", style = MaterialTheme.typography.titleSmall, color = Color.White)
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                BannerPoint(Icons.Filled.Bolt, "Early picks in your slips", "See the week's games days before everyone")
+                BannerPoint(Icons.Filled.CardGiftcard, "Try it free for 3 weeks", "No payment to start")
+                BannerPoint(Icons.Filled.Payments, "$PRICE", "Pay by Mobile Money, stop any time")
+            }
+            Box(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(50))
+                    .background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0xFFFFF176), Color(0xFFFFB300))))
+                    .clickable(onClick = onCta).padding(vertical = 14.dp),
+                contentAlignment = androidx.compose.ui.Alignment.Center
+            ) { Text(cta, style = MaterialTheme.typography.titleMedium, color = Color.Black, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
+        }
+        if (onClose != null) IconButton(onClick = onClose, modifier = Modifier.align(androidx.compose.ui.Alignment.TopEnd)) {
+            Icon(Icons.Filled.Close, contentDescription = "Hide for now", tint = Color.White.copy(alpha = 0.85f))
+        }
+    }
+}
 
+@Composable
+private fun BannerPoint(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, sub: String) {
+    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.size(34.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.22f)), contentAlignment = androidx.compose.ui.Alignment.Center) {
+            Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+        }
+        Column {
+            Text(title, style = MaterialTheme.typography.titleSmall, color = Color.White)
+            Text(sub, style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.85f))
+        }
+    }
+}
 
 /**
  * Free users, Monday to Wednesday: no real slips are drawn at all. They see frosted-glass placeholder cards with a note on top,
@@ -194,26 +260,40 @@ fun LockedGate(modifier: Modifier = Modifier, compact: Boolean = false, content:
             contentAlignment = androidx.compose.ui.Alignment.Center
         ) {
             if (compact) Row(
-                Modifier.padding(12.dp).clip(RoundedCornerShape(12.dp)).background(CardSurface).padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
+                Modifier.padding(12.dp).clip(RoundedCornerShape(14.dp)).background(CardSurface).padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text("Locked until Thursday", style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
-                TextButton(onClick = { PremiumLite.openPage = true; PremiumLite.goSettings() }) { Text("See premium") }
+                Icon(Icons.Filled.Lock, contentDescription = "Locked", tint = DrawAmber)
+                if (synced) ThursdayCountdown(MaterialTheme.typography.titleMedium) else Text("Go online once", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+                UnlockButton()
             } else Column(
-                Modifier.padding(24.dp).clip(RoundedCornerShape(16.dp)).background(CardSurface).padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                Modifier.padding(24.dp).clip(RoundedCornerShape(20.dp)).background(CardSurface).padding(24.dp),
+                horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text("This week's picks are locked", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-                Text(
-                    if (!synced) "Connect to the internet once to check the date."
-                    else "They open for everyone on Thursday" + if (days > 0) " (in $days ${if (days == 1) "day" else "days"})." else ".",
-                    style = MaterialTheme.typography.bodyMedium, color = TextSecondary
-                )
-                Text("Premium members get them on Monday.", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
-                PrimaryButton("See premium", onClick = { PremiumLite.openPage = true; PremiumLite.goSettings() })
+                Icon(Icons.Filled.Lock, contentDescription = "Locked", tint = DrawAmber, modifier = Modifier.size(44.dp))
+                if (synced) ThursdayCountdown(MaterialTheme.typography.headlineMedium) else Text("Go online once", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+                UnlockButton()
             }
         }
     }
+}
+
+/** A live countdown to Thursday (the trusted date), ticking every second. */
+@Composable
+private fun ThursdayCountdown(style: androidx.compose.ui.text.TextStyle) {
+    val ctx = LocalContext.current
+    var left by remember { mutableStateOf(PremiumLite.msToThursday(ctx)) }
+    LaunchedEffect(Unit) { while (true) { left = PremiumLite.msToThursday(ctx); kotlinx.coroutines.delay(1000) } }
+    val t = left / 1000
+    val d = t / 86400
+    val text = (if (d > 0) "${d}d " else "") + "%02d:%02d:%02d".format((t % 86400) / 3600, (t % 3600) / 60, t % 60)
+    Text(text, style = style, color = TextPrimary, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+}
+
+@Composable
+private fun UnlockButton() {
+    PrimaryButton("Unlock", onClick = { PremiumLite.openPage = true; PremiumLite.goSettings() })
 }
 
 @Composable

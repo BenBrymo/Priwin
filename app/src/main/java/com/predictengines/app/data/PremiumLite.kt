@@ -147,6 +147,19 @@ object PremiumLite {
         }
     }
 
+    /** Milliseconds until Thursday 00:00 (UTC), by the trusted clock. */
+    fun msToThursday(ctx: Context): Long {
+        val now = TrustedClock.nowMillis(ctx)
+        val d = java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneOffset.UTC).toLocalDate()
+        val add = ((java.time.DayOfWeek.THURSDAY.value - d.dayOfWeek.value) + 7) % 7
+        val target = d.plusDays(add.toLong()).atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+        return (target - now).coerceAtLeast(0L)
+    }
+
+    /** The Home banner can be closed; it comes back after 3 days. */
+    fun bannerHidden(ctx: Context): Boolean = tick >= 0 && TrustedClock.nowMillis(ctx) < prefs(ctx).getLong("banner_until", 0L)
+    fun snoozeBanner(ctx: Context) { prefs(ctx).edit().putLong("banner_until", TrustedClock.nowMillis(ctx) + 3L * 24 * 3600 * 1000).apply(); tick++ }
+
     /** Whole days until Thursday, when the normal lists arrive (0 on Thursday itself, and after it). */
     fun daysToThursday(today: LocalDate = today()): Int {
         val d = java.time.DayOfWeek.THURSDAY.value - today.dayOfWeek.value
