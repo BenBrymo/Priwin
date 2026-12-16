@@ -94,7 +94,8 @@ const val MAX_GAMES = 50
 internal fun weekRanked(picks: List<TopPick>, source: String): List<Pair<Int, TopPick>> {
     val coming = picks.filter { !DateUtils.isPlayed(it.date, it.time) }
     val week = coming.mapNotNull { ReportBuilder.weekStartOf(it.date) }.minOrNull()
-    val inWeek = coming.filter { ReportBuilder.weekStartOf(it.date) == week }
+    // games already played stay in the list (so places and slips do not shift); the slip shows them as Ended
+    val inWeek = picks.filter { ReportBuilder.weekStartOf(it.date) == week }
     // Priwin decides the (at most 50) games of each list and shares them in the data pack; Priwin Picks shows exactly those
     if (com.predictengines.app.BuildConfig.LITE && week != null && !(source == com.predictengines.app.data.ListPicksStore.HANDICAP && com.predictengines.app.data.PremiumLite.useEarly())) {
         val pub = PublishedTop.current(source, week.toString())
