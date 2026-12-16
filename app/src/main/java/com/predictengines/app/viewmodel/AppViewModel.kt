@@ -335,6 +335,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         com.predictengines.app.data.FlexPlan.load = { k -> repo.secPref(k) }
         com.predictengines.app.data.FlexPlan.save = { k, v -> repo.setSecPref(k, v) }
         com.predictengines.app.data.FlexPlan.loadSaved()
+        com.predictengines.app.data.SlipLayout.load = { k -> repo.secPref(k) }
+        com.predictengines.app.data.SlipLayout.save = { k, v -> repo.setSecPref(k, v) }
+        com.predictengines.app.data.SlipLayout.loadSaved()
         com.predictengines.app.data.EarlyPack.load = { k -> repo.secPref(k) }
         com.predictengines.app.data.EarlyPack.save = { k, v -> repo.setSecPref(k, v) }
         com.predictengines.app.data.SecondaryCheck.linkNames = { a, b -> linkNames(a, b) }
@@ -2115,6 +2118,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     val extras = withContext(Dispatchers.IO) { extrasStore.loadExtras() }
                     savedPlayers = withContext(Dispatchers.IO) { playersStore.load() }
                     com.predictengines.app.data.FlexPlan.loadSaved()
+                    com.predictengines.app.data.SlipLayout.loadSaved()
                     invalidateCache()
                     _state.update { it.copy(players = savedPlayers.players, answeredReds = savedPlayers.answered, news = savedPlayers.news, leagues = leagues, kryptoModes = repo.kryptoModes(), liteListModes = repo.liteListModes(), listChoices = repo.listChoices(), listChoiceNotes = repo.listChoiceNotes(), kryptoConfig = repo.loadKryptoConfig(), lokiConfig = repo.loadLokiConfig(), hiddenLeagues = repo.hiddenLeagues(), duplicateLeagues = repo.duplicateLeagues(), marks = marks, nameLinks = links, extras = extras, autoSettleFrom = repo.autoSettleFrom(), listEntries = listPicks.load().values.toList(), cpBans = repo.captainBans(), cpConfig = repo.loadCaptainConfig(), trendConfig = repo.loadTrendConfig(), postponed = repo.postponed(), bestOnly = repo.bestOnlyLists(), packAt = backup.packTime()) }
                     val start = leagues.firstOrNull { it.id == repo.lastLeagueId() } ?: leagues.first()

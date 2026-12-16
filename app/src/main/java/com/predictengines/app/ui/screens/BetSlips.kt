@@ -22,6 +22,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.predictengines.app.data.ReportBuilder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -120,13 +124,23 @@ internal fun LazyListScope.flexItems(
     val mine = com.predictengines.app.data.FlexPlan.manual[source]
     val rate = com.predictengines.app.data.FlexPlan.hitRate(state, source)
     val sizes = com.predictengines.app.data.FlexPlan.sizes(legs.size)
+    // the automatic cut, and the arrangement made by hand in Priwin (this week only), if there is one
+    val week = ReportBuilder.weekStartOf(legs.first().pick.date)?.toString() ?: ""
+    var f0 = 0
+    val autoParts = sizes.map { n -> legs.subList(f0, f0 + n).also { f0 += n } }
+    val layout = com.predictengines.app.data.SlipLayout.current(source, week)
+    val (parts, outLegs) = if (layout != null) com.predictengines.app.data.SlipLayout.arrange(layout, legs) else (autoParts to emptyList<Slips.Leg>())
+    val editing = !com.predictengines.app.BuildConfig.LITE && com.predictengines.app.data.SlipLayout.editing[source] == true
+    fun baseLayout() = layout ?: com.predictengines.app.data.SlipLayout.Layout(week, autoParts.map { p -> p.map { com.predictengines.app.data.SlipLayout.keyOf(it.pick) } }, emptyList())
+    fun change(l: com.predictengines.app.data.SlipLayout.Layout) = com.predictengines.app.data.SlipLayout.put(source, l)
     // a longer slip gets a bigger flex: worked out from the list's own hit rate (your own number, when set, wins)
     fun listFlexOf(n: Int): Int? = mine ?: com.predictengines.app.data.FlexPlan.flexFor(n, rate) ?: suggested
     // a number set on one slip wins over the list's number (set in Priwin; Priwin Picks gets them with the data pack)
     fun slipKey(i: Int) = "$source#$i"
     fun slipMine(i: Int): Int? = com.predictengines.app.data.FlexPlan.manual[slipKey(i)]
     fun flexOf(n: Int, i: Int = 0): Int? = slipMine(i) ?: listFlexOf(n)
-    val flex = listFlexOf(sizes.firstOrNull() ?: legs.size)
+    val flex = listFlexOf(parts.firstOrNull()?.size ?: legs.size)
+    val shownLegs = parts.flatten()
     item(key = "flexhead_$keyBase") {
         AppCard(
             title = "Flex plan",
@@ -134,7 +148,7 @@ internal fun LazyListScope.flexItems(
                 flex == null -> "Not enough record yet to suggest a flex for this list. Set one below."
                 mine != null -> "Your flex $mine on every slip: a slip still wins when $mine or fewer of its games lose" + (if (suggested != null) " (suggested $suggested)" else "")
                 rate != null -> "The flex grows with the slip size, from this list's ${Math.round(rate * 100)}% hit rate: " +
-                    (sizes.distinct() + listOf(legs.size)).distinct().sorted().joinToString(", ") { n -> "$n games: flex ${com.predictengines.app.data.FlexPlan.flexFor(n, rate)}" } +
+                    (parts.map { it.size }.distinct() + listOf(shownLegs.size)).distinct().sorted().joinToString(", ") { n -> "$n games: flex ${com.predictengines.app.data.FlexPlan.flexFor(n, rate)}" } +
                     ". A bigger flex wins more often but pays less."
                 else -> "Suggested flex $flex: a slip still wins when $flex or fewer of its games lose"
             },
@@ -143,26 +157,71 @@ internal fun LazyListScope.flexItems(
             if (!com.predictengines.app.BuildConfig.LITE) {
                 FlexStepper(source, flex ?: 3, suggested, isMine = mine != null, resetLabel = "Use suggested")
                 Text("This number is for every slip of the list. Use the − and + under a slip to change just that slip.", style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)) {
+                    if (editing) {
+                        TextButton(onClick = { change(com.predictengines.app.data.SlipLayout.addSlip(baseLayout())) }) { Text("Add slip") }
+                        TextButton(onClick = { com.predictengines.app.data.SlipLayout.editing[source] = false }) { Text("Done", color = WinGreen) }
+                    } else TextButton(onClick = { change(baseLayout()); com.predictengines.app.data.SlipLayout.editing[source] = true }) { Text("Edit slips") }
+                    if (layout != null) TextButton(onClick = { com.predictengines.app.data.SlipLayout.reset(source); com.predictengines.app.data.SlipLayout.editing[source] = false }) { Text("Back to automatic", color = TextMuted) }
+                }
+                if (layout != null) Text("Arranged by hand for this week. Priwin Picks shows the same slips after you publish the data pack.", style = MaterialTheme.typography.labelSmall, color = WinGreen)
             }
         }
     }
     if (flex == null) return
-    var from = 0
-    sizes.forEachIndexed { i, n ->
-        val part = Slips.Slip(i + 1, legs.subList(from, from + n), n); from += n
+    parts.forEachIndexed { i, part ->
+        if (part.isEmpty() && !editing) return@forEachIndexed
+        val n = part.size
         item(key = "flex_${keyBase}_$i") {
             Column {
-                BetSlipCard(part, source, state, onOpen, listName, flex = flexOf(n, i + 1), titleOverride = "Part ${i + 1} of ${sizes.size} · ${part.legs.size} picks")
-                if (!com.predictengines.app.BuildConfig.LITE) FlexStepper(slipKey(i + 1), flexOf(n, i + 1) ?: 3, listFlexOf(n), isMine = slipMine(i + 1) != null, resetLabel = "Use list flex")
+                if (part.isNotEmpty()) BetSlipCard(Slips.Slip(i + 1, part, n), source, state, onOpen, listName, flex = flexOf(n, i + 1), titleOverride = "Part ${i + 1} of ${parts.size} · $n picks")
+                else Text("Part ${i + 1} of ${parts.size} · empty", style = MaterialTheme.typography.titleSmall, color = TextMuted)
+                if (!com.predictengines.app.BuildConfig.LITE && n > 0) FlexStepper(slipKey(i + 1), flexOf(n, i + 1) ?: 3, listFlexOf(n), isMine = slipMine(i + 1) != null, resetLabel = "Use list flex")
+                if (editing) SlipEditor(part, i, parts.size, onChange = { f -> change(f(baseLayout())) })
             }
         }
     }
-    if (sizes.size > 1) item(key = "flexall_$keyBase") {
-        val all = Slips.Slip(1, legs, legs.size)
-        Column {
-            BetSlipCard(all, source, state, onOpen, listName, flex = flexOf(legs.size, 0), titleOverride = "All games on one slip · ${legs.size} picks · riskier, bigger payout")
-            if (!com.predictengines.app.BuildConfig.LITE) FlexStepper(slipKey(0), flexOf(legs.size, 0) ?: 3, listFlexOf(legs.size), isMine = slipMine(0) != null, resetLabel = "Use list flex")
+    if (editing && outLegs.isNotEmpty()) item(key = "flexout_$keyBase") {
+        AppCard(title = "Left out (${outLegs.size})", subtitle = "These games are not in any slip.", accentColor = TextMuted) {
+            outLegs.forEach { lg ->
+                androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("${lg.pick.homeDisplay} v ${lg.pick.awayDisplay}", style = MaterialTheme.typography.bodySmall, color = TextPrimary, modifier = Modifier.weight(1f), maxLines = 1)
+                    TextButton(onClick = { change(com.predictengines.app.data.SlipLayout.moveTo(baseLayout(), com.predictengines.app.data.SlipLayout.keyOf(lg.pick), parts.lastIndex)) }) { Text("Put back") }
+                }
+            }
         }
+    }
+    if (parts.size > 1) item(key = "flexall_$keyBase") {
+        val all = Slips.Slip(1, shownLegs, shownLegs.size)
+        Column {
+            BetSlipCard(all, source, state, onOpen, listName, flex = flexOf(shownLegs.size, 0), titleOverride = "All games on one slip · ${shownLegs.size} picks · riskier, bigger payout")
+            if (!com.predictengines.app.BuildConfig.LITE) FlexStepper(slipKey(0), flexOf(shownLegs.size, 0) ?: 3, listFlexOf(shownLegs.size), isMine = slipMine(0) != null, resetLabel = "Use list flex")
+        }
+    }
+}
+
+/** Priwin: arrows and a move menu for every game of one slip. [onChange] receives a function that edits the arrangement. */
+@Composable
+private fun SlipEditor(part: List<Slips.Leg>, slip: Int, slips: Int, onChange: ((com.predictengines.app.data.SlipLayout.Layout) -> com.predictengines.app.data.SlipLayout.Layout) -> Unit) {
+    val L = com.predictengines.app.data.SlipLayout
+    Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+        part.forEach { lg ->
+            val key = L.keyOf(lg.pick)
+            var menu by remember { mutableStateOf(false) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("${lg.pick.homeDisplay} v ${lg.pick.awayDisplay}", style = MaterialTheme.typography.bodySmall, color = TextPrimary, modifier = Modifier.weight(1f), maxLines = 1)
+                TextButton(onClick = { onChange { L.shift(it, slip, key, -1) } }) { Text("▲") }
+                TextButton(onClick = { onChange { L.shift(it, slip, key, 1) } }) { Text("▼") }
+                Box {
+                    TextButton(onClick = { menu = true }) { Text("Move") }
+                    androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        for (t in 0 until slips) if (t != slip) androidx.compose.material3.DropdownMenuItem(text = { Text("To slip ${t + 1}") }, onClick = { menu = false; onChange { L.moveTo(it, key, t) } })
+                        androidx.compose.material3.DropdownMenuItem(text = { Text("Leave out") }, onClick = { menu = false; onChange { L.moveTo(it, key, -1) } })
+                    }
+                }
+            }
+        }
+        if (slips > 1) TextButton(onClick = { onChange { L.removeSlip(it, slip) } }) { Text("Remove this slip (games join the next to it)", color = LossRed) }
     }
 }
 
