@@ -31,6 +31,7 @@ class MainActivity : ComponentActivity() {
         // Keep the daily pick reminder's alarm in step with its settings.
         com.predictengines.app.reminders.ReminderScheduler.sync(this)
         com.predictengines.app.ui.theme.ThemeMode.load(this)
+        com.predictengines.app.data.PremiumLite.init(this)
         setContent {
             PredictEnginesTheme {
                 val light = com.predictengines.app.ui.theme.ThemeMode.isLight

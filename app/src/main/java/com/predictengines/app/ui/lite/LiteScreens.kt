@@ -184,6 +184,13 @@ fun LiteSlipsScreen(state: AppUiState, insights: LiteInsights?, onOpenPick: (Top
         item {
             Text("This week's slips", style = MaterialTheme.typography.headlineMedium, color = TextPrimary)
         }
+        if (source == com.predictengines.app.data.ListPicksStore.HANDICAP && com.predictengines.app.data.PremiumLite.useEarly()) item {
+            AppCard(
+                title = "Early picks · Part 1",
+                subtitle = "${ranked.size} games, each team's first game of the week. The full list comes on Thursday.",
+                accentColor = WinGreen
+            ) {}
+        }
         if (lists.size > 1) item {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 itemsIndexed(lists) { i, l -> PillChip(text = l.first, selected = i == sel.coerceIn(0, lists.lastIndex), onClick = { sel = i }) }

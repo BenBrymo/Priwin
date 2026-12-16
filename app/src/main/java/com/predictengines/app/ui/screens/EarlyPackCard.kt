@@ -61,12 +61,12 @@ internal fun EarlyPackCard(state: AppUiState) {
 
     AppCard(
         title = "Early pack (premium)",
-        subtitle = "Monday: turn on \"Use in the lists\" for the leagues with fresh secondary data, then publish. The Handicap picks for each team's first game of the week go in a locked file. A team's second game waits for Thursday's pack.",
+        subtitle = "Monday (Part 1): publish the Handicap picks for every game this week, each team's first game only, at most 50, in the list's order. A team's second game waits for Thursday's pack (Part 2).",
         accentColor = WinGreen
     ) {
         Text(
-            if (enabled.isEmpty()) "No league has secondary data switched on yet (Data, Secondary data check)."
-            else "Secondary data on for: ${enabled.joinToString(", ")}",
+            if (enabled.isEmpty()) "Tip: switch on secondary data for leagues whose weekend results are not in your main file yet."
+            else "Secondary data is on for: ${enabled.joinToString(", ")}",
             style = MaterialTheme.typography.labelMedium, color = TextMuted
         )
         split?.let {

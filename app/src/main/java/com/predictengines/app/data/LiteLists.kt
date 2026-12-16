@@ -44,7 +44,7 @@ object LiteLists {
     fun picksOf(state: AppUiState, source: String): List<TopPick> = when (source) {
         ListPicksStore.TRENDS -> state.trendPicks
         ListPicksStore.TOP -> state.topPicks
-        ListPicksStore.HANDICAP -> state.handicapPicks
+        ListPicksStore.HANDICAP -> if (com.predictengines.app.BuildConfig.LITE && PremiumLite.useEarly()) PremiumLite.tops else state.handicapPicks
         ListPicksStore.OVER15 -> state.over15Picks
         ListPicksStore.LOKI -> state.lokiPicks
         ListPicksStore.CORNERS -> state.cornerPicks

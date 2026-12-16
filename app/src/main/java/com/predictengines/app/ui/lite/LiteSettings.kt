@@ -104,7 +104,10 @@ private fun SettingsList(onPremium: () -> Unit, onLook: () -> Unit, onHelp: () -
             }
             Spacer(Modifier.size(14.dp))
             Column {
-                Text("Priwin Picks", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Priwin Picks", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                    ProBadge()
+                }
                 Text("Version ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodySmall, color = TextMuted)
             }
         }

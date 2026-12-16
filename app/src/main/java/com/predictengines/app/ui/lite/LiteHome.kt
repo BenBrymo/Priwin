@@ -250,7 +250,7 @@ fun LiteHomeScreen(
     val today = LocalDate.now()
     val qualified = insights?.qualified ?: emptyMap()
     // this week's slips from every list that qualifies, the same ones as the Slips tab
-    val slips = remember(state.trendPicks, state.handicapPicks, state.cornerPicks, state.listRates, qualified, state.liteListModes, state.topPicks, state.over15Picks, state.kornerPicks, state.cardPicks, state.bookingPicks, state.over25Picks, state.under25Picks, state.ggPicks, state.totalCornerPicks) {
+    val slips = remember(state.trendPicks, state.handicapPicks, state.cornerPicks, state.listRates, qualified, state.liteListModes, state.topPicks, state.over15Picks, state.kornerPicks, state.cardPicks, state.bookingPicks, state.over25Picks, state.under25Picks, state.ggPicks, state.totalCornerPicks, com.predictengines.app.data.PremiumLite.tops) {
         com.predictengines.app.data.LiteLists.ALL.flatMap { (label, source) ->
             if (source !in qualified) return@flatMap emptyList()
             val picks = com.predictengines.app.data.LiteLists.picksOf(state, source)
@@ -267,7 +267,10 @@ fun LiteHomeScreen(
         item {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
                 Column(Modifier.weight(1f)) {
-                    Text(greeting(), style = MaterialTheme.typography.headlineLarge, color = TextPrimary)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(greeting(), style = MaterialTheme.typography.headlineLarge, color = TextPrimary)
+                        ProBadge()
+                    }
                     Text("18+ · Bet responsibly", style = MaterialTheme.typography.labelMedium, color = TextMuted)
                 }
                 IconButton(onClick = onAbout) { Icon(Icons.Outlined.Settings, contentDescription = "About and settings", tint = TextSecondary) }
@@ -301,6 +304,7 @@ fun LiteHomeScreen(
         item { Appear(4) { SectionHeader("This week's slips", "See all", onSlips) } }
         item {
             Appear(5) {
+              LockedGate(Modifier.fillMaxWidth(), compact = true) {
                 if (slips.isEmpty()) {
                     AppCard(
                         title = "No slips right now",
@@ -312,6 +316,7 @@ fun LiteHomeScreen(
                         items(slips, key = { "${it.first}|${it.second.number}" }) { (label, s) -> SlipTile(s, label, onSlips) }
                     }
                 }
+              }
             }
         }
         item {

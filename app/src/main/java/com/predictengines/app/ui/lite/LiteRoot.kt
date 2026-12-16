@@ -133,6 +133,7 @@ fun LiteRoot(vm: AppViewModel) {
     fun openAnalysis(p: com.predictengines.app.data.TopPick) { backTab = tabIndex; vm.openTopPick(p); tabIndex = LiteTab.LEAGUES.ordinal }
     fun closeAnalysis() { vm.closeFixture(); tabIndex = backTab }
     val tab = LiteTab.entries[tabIndex.coerceIn(0, LiteTab.entries.size - 1)]
+    androidx.compose.runtime.SideEffect { com.predictengines.app.data.PremiumLite.goSettings = { tabIndex = LiteTab.ABOUT.ordinal } }
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(state.message) {
         val msg = state.message
@@ -200,8 +201,8 @@ fun LiteRoot(vm: AppViewModel) {
                                     onAbout = { tabIndex = LiteTab.ABOUT.ordinal },
                                     onBuild = { tabIndex = LiteTab.BUILD.ordinal }
                                 )
-                                LiteTab.SLIPS -> LiteSlipsScreen(state, insights, onOpenPick = { openAnalysis(it) })
-                                LiteTab.BUILD -> LiteBuilderScreen(state, insights, mixer, onOpenPick = { openAnalysis(it) })
+                                LiteTab.SLIPS -> LockedGate(Modifier.fillMaxSize()) { LiteSlipsScreen(state, insights, onOpenPick = { openAnalysis(it) }) }
+                                LiteTab.BUILD -> LockedGate(Modifier.fillMaxSize()) { LiteBuilderScreen(state, insights, mixer, onOpenPick = { openAnalysis(it) }) }
                                 LiteTab.BETS -> LiteBetsScreen(state, onMoney = vm::setBetMoney, onRemove = vm::removeBet, onRemoveLeg = vm::removeBetLeg, onCombine = vm::combineBets, onUndo = vm::undoBets, onOpenSlips = { tabIndex = LiteTab.SLIPS.ordinal })
                                 LiteTab.LEAGUES -> FixturesScreen(
                                     state = state,

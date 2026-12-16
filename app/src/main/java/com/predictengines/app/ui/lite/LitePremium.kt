@@ -23,7 +23,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
@@ -36,7 +39,7 @@ import com.predictengines.app.ui.theme.*
 
 private const val PRICE = "GHS 29 a month"
 
-/** The Premium page: user ID, code box, trial or expiry status, and the early picks. */
+/** The Premium page: status, trial, user ID and code. The early picks themselves are in the slips and lists. */
 @Composable
 fun LitePremiumContent() {
     val ctx = LocalContext.current
@@ -44,23 +47,28 @@ fun LitePremiumContent() {
     val id = remember { PremiumLite.userId(ctx) }
     var typed by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
+    var confirmStop by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { PremiumLite.refresh(ctx) }
     val status = PremiumLite.status(ctx)
-    val picks = PremiumLite.picks
+    val trialOn = status is PremiumLite.Status.Active && status.kind == "trial"
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         when (status) {
             is PremiumLite.Status.Active -> AppCard(
-                title = if (status.kind == "trial") "Free trial" else "Premium",
-                subtitle = (if (status.kind == "trial") "Week ${status.week} of ${status.weeks}" else "Week ${status.week} of ${status.weeks} paid") +
-                    " · ${status.daysLeft} ${if (status.daysLeft == 1) "day" else "days"} left",
+                title = if (status.kind == "trial") "Free trial is on" else "Premium is on",
+                subtitle = "Week ${status.week} of ${status.weeks} · ${status.daysLeft} ${if (status.daysLeft == 1) "day" else "days"} left",
                 accentColor = WinGreen
             ) {
-                Text("You get each week's early picks on Monday. The normal lists come on Thursday.", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+                Text(
+                    "Your early picks are in This week's slips on Monday. The normal lists come on Thursday." +
+                        if (PremiumLite.tops.isNotEmpty()) " This week: ${PremiumLite.tops.size} early games." else "",
+                    style = MaterialTheme.typography.bodyMedium, color = TextSecondary
+                )
                 if (status.daysLeft <= 7) {
                     Spacer(Modifier.height(8.dp))
                     PrimaryButton("Continue for $PRICE", onClick = { Contact.whatsApp(ctx, "Hello, I want to continue Priwin Picks premium ($PRICE). My user ID is $id.") })
                 }
+                if (trialOn) TextButton(onClick = { confirmStop = true }) { Text("Stop free trial", color = TextMuted) }
             }
             is PremiumLite.Status.Expired -> AppCard(title = "Your premium has ended", subtitle = "The normal lists on Thursday are still free.", accentColor = DrawAmber) {
                 PrimaryButton("Continue for $PRICE", onClick = { Contact.whatsApp(ctx, "Hello, I want to continue Priwin Picks premium ($PRICE). My user ID is $id.") })
@@ -77,23 +85,20 @@ fun LitePremiumContent() {
             }
         }
 
-        AppCard(title = "Your user ID", subtitle = "Send this ID with your request. A code only works with its own ID.", accentColor = IndigoPrimary) {
+        AppCard(title = "Your user ID", subtitle = null, accentColor = IndigoPrimary) {
             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 Text(id, style = MaterialTheme.typography.titleLarge, color = TextPrimary, modifier = Modifier.weight(1f))
                 TextButton(onClick = { clip.setText(AnnotatedString(id)) }) { Text("Copy") }
             }
         }
 
-        AppCard(title = "I have a code", subtitle = null, accentColor = IndigoPrimary) {
+        if (!trialOn) AppCard(title = "I have a code", subtitle = null, accentColor = IndigoPrimary) {
             OutlinedTextField(
                 value = typed, onValueChange = { typed = it; error = null },
                 modifier = Modifier.fillMaxWidth(), placeholder = { Text("Paste your code") }, maxLines = 3
             )
             error?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = LossRed, modifier = Modifier.padding(top = 4.dp)) }
-            (status as? PremiumLite.Status.WrongId)?.let {
-                Text("The saved code is for another ID (${it.codeFor}).", style = MaterialTheme.typography.labelMedium, color = LossRed, modifier = Modifier.padding(top = 4.dp))
-            }
-            if (status is PremiumLite.Status.Invalid) Text("The saved code isn't valid.", style = MaterialTheme.typography.labelMedium, color = LossRed, modifier = Modifier.padding(top = 4.dp))
+            if (status is PremiumLite.Status.Invalid) Text("The saved code doesn't work on this phone.", style = MaterialTheme.typography.labelMedium, color = LossRed, modifier = Modifier.padding(top = 4.dp))
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PrimaryButton("Use code", onClick = {
@@ -104,32 +109,16 @@ fun LitePremiumContent() {
             }
         }
 
-        if (status is PremiumLite.Status.Active) EarlyList(picks, PremiumLite.loading, PremiumLite.onlineWeek) else Preview()
+        if (status !is PremiumLite.Status.Active) Preview()
         PremiumLite.note?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = TextMuted) }
     }
-}
-
-@Composable
-private fun EarlyList(picks: List<PremiumLite.EarlyPick>, loading: Boolean, week: String?) {
-    AppCard(
-        title = "Early picks",
-        subtitle = if (loading) "Checking for this week's list..." else if (picks.isEmpty()) "This week's early list isn't open yet. It comes out on Monday." else "${picks.size} games · week of $week",
-        accentColor = WinGreen
-    ) {
-        if (loading) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth(), color = IndigoPrimary)
-        picks.forEach { p ->
-            Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    Text("${p.home} v ${p.away}", style = MaterialTheme.typography.titleSmall, color = TextPrimary, modifier = Modifier.weight(1f))
-                    Box(Modifier.clip(RoundedCornerShape(50)).background(WinGreen.copy(alpha = 0.2f)).padding(horizontal = 8.dp, vertical = 2.dp)) {
-                        Text("Early", style = MaterialTheme.typography.labelSmall, color = WinGreen)
-                    }
-                }
-                Text(p.label, style = MaterialTheme.typography.bodyMedium, color = WinGreen)
-                Text("${p.league} · ${p.date} ${p.time}" + if (p.confidence > 0) " · ${p.confidence}%" else "", style = MaterialTheme.typography.labelSmall, color = TextMuted)
-            }
-        }
-    }
+    if (confirmStop) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { confirmStop = false },
+        title = { Text("Stop the free trial?") },
+        text = { Text("You will go back to the normal lists on Thursday. You can ask for a new code any time.") },
+        confirmButton = { TextButton(onClick = { PremiumLite.clearCode(ctx); confirmStop = false }) { Text("Stop trial") } },
+        dismissButton = { TextButton(onClick = { confirmStop = false }) { Text("Keep it") } }
+    )
 }
 
 /** What a free user sees: that an early list exists, blurred out, and when the normal lists arrive. */
@@ -159,7 +148,7 @@ fun PremiumHomeBanner(onOpen: () -> Unit) {
     LaunchedEffect(Unit) { PremiumLite.refresh(ctx) }
     val status = PremiumLite.status(ctx)
     val text = when {
-        status is PremiumLite.Status.Active && PremiumLite.picks.isNotEmpty() -> "Early picks are ready: ${PremiumLite.picks.size} games"
+        status is PremiumLite.Status.Active && PremiumLite.tops.isNotEmpty() -> "Early picks are in This week's slips: ${PremiumLite.tops.size} games"
         status is PremiumLite.Status.Active -> "Premium: this week's early list comes on Monday"
         status is PremiumLite.Status.Expired -> "Your premium has ended. Tap to continue"
         else -> "Premium: get the week's picks on Monday, not Thursday"
@@ -177,3 +166,50 @@ fun PremiumHomeBanner(onOpen: () -> Unit) {
 }
 
 private fun Modifier.clickableNoRipple(onClick: () -> Unit): Modifier = this.then(Modifier.clickable(onClick = onClick))
+
+
+/** Hides this week's slips and lists behind frosted glass for free users from Monday to Wednesday. */
+@Composable
+fun LockedGate(modifier: Modifier = Modifier, compact: Boolean = false, content: @Composable () -> Unit) {
+    val ctx = LocalContext.current
+    LaunchedEffect(Unit) { PremiumLite.refresh(ctx) }
+    if (!PremiumLite.locked()) { content(); return }
+    val blurOk = android.os.Build.VERSION.SDK_INT >= 31
+    val days = PremiumLite.daysToThursday()
+    Box(modifier) {
+        Box(if (blurOk) Modifier.blur(18.dp) else Modifier) { content() }
+        Box(
+            Modifier.matchParentSize().background(DeepSpace.copy(alpha = if (blurOk) 0.55f else 0.97f))
+                .pointerInput(Unit) { detectTapGestures { } },
+            contentAlignment = androidx.compose.ui.Alignment.Center
+        ) {
+            if (compact) Row(
+                Modifier.padding(12.dp).clip(RoundedCornerShape(12.dp)).background(CardSurface).padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text("Locked until Thursday", style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
+                TextButton(onClick = { PremiumLite.openPage = true; PremiumLite.goSettings() }) { Text("See premium") }
+            } else Column(
+                Modifier.padding(24.dp).clip(RoundedCornerShape(16.dp)).background(CardSurface).padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("This week's picks are locked", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                Text(
+                    "They open for everyone on Thursday" + if (days > 0) " (in $days ${if (days == 1) "day" else "days"})." else ".",
+                    style = MaterialTheme.typography.bodyMedium, color = TextSecondary
+                )
+                Text("Premium members get them on Monday.", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+                PrimaryButton("See premium", onClick = { PremiumLite.openPage = true; PremiumLite.goSettings() })
+            }
+        }
+    }
+}
+
+/** A small PRO badge for premium members. */
+@Composable
+fun ProBadge() {
+    val ctx = LocalContext.current
+    if (PremiumLite.status(ctx) is PremiumLite.Status.Active) Box(Modifier.clip(RoundedCornerShape(50)).background(WinGreen).padding(horizontal = 8.dp, vertical = 2.dp)) {
+        Text("PRO", style = MaterialTheme.typography.labelSmall, color = OnAccent)
+    }
+}

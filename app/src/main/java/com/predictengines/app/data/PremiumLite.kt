@@ -5,7 +5,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.predictengines.app.BuildConfig
-import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -14,21 +13,23 @@ import java.time.LocalDate
 
 /** Priwin Picks premium: a user ID, a code that opens the early weeks, and the locked early list (early.txt, next to pack.zip). */
 object PremiumLite {
-    data class EarlyPick(val league: String, val date: String, val time: String, val home: String, val away: String, val label: String, val confidence: Int)
-
     sealed class Status {
         object None : Status()
         data class Active(val kind: String, val week: Int, val weeks: Int, val daysLeft: Int) : Status()
         data class NotYet(val startsOn: String) : Status()
         object Expired : Status()
-        data class WrongId(val codeFor: String) : Status()
         object Invalid : Status()
     }
 
+    private var appCtx: Context? = null
+    fun init(ctx: Context) { appCtx = ctx.applicationContext }
+
     var openPage by mutableStateOf(false)
-    var picks by mutableStateOf<List<EarlyPick>>(emptyList())
+    /** Set by the Lite screen: switches to the Settings tab. */
+    var goSettings: () -> Unit = {}
+    /** The early Handicap picks of this week, ready to drop into the lists. */
+    var tops by mutableStateOf<List<TopPick>>(emptyList())
         private set
-    /** True when an early list for this week is online (free users only see that it exists). */
     var onlineWeek by mutableStateOf<String?>(null)
         private set
     var loading by mutableStateOf(false)
@@ -54,8 +55,7 @@ object PremiumLite {
         @Suppress("UNUSED_EXPRESSION") tick
         val raw = code(ctx)
         if (raw.isBlank()) return Status.None
-        val d = EarlyPack.decode(raw) ?: return Status.Invalid
-        if (d.userId != userId(ctx)) return Status.WrongId(d.userId)
+        val d = EarlyPack.decode(raw, userId(ctx)) ?: return Status.Invalid
         val weeks = d.keys.keys.mapNotNull { runCatching { LocalDate.parse(it) }.getOrNull() }.sorted()
         if (weeks.isEmpty()) return Status.Invalid
         val thisWeek = LocalDate.parse(EarlyPack.weekId(today))
@@ -68,16 +68,26 @@ object PremiumLite {
         }
     }
 
+    fun isPremium(): Boolean = BuildConfig.LITE && appCtx?.let { status(it) is Status.Active } == true
+
+    private fun beforeThursday(today: LocalDate = LocalDate.now()) = today.dayOfWeek.value <= java.time.DayOfWeek.WEDNESDAY.value
+
+    /** Free users do not see this week's slips and lists from Monday to Wednesday; they open for everyone on Thursday. */
+    fun locked(): Boolean = BuildConfig.LITE && appCtx != null && !isPremium() && beforeThursday()
+
+    /** Premium members see the early list in the Handicap lists until Thursday's pack arrives. */
+    fun useEarly(): Boolean = isPremium() && tops.isNotEmpty() && onlineWeek == EarlyPack.weekId() && beforeThursday()
+
     /** Saves a typed code. Returns an error text, or null when the code fits this phone. */
     fun setCode(ctx: Context, text: String): String? {
-        val d = EarlyPack.decode(text.trim().replace("\\s".toRegex(), "")) ?: return "That code isn't valid. Check that you copied all of it."
-        if (d.userId != userId(ctx)) return "This code was made for another user ID (${d.userId}). Yours is ${userId(ctx)}."
-        prefs(ctx).edit().putString("code", text.trim().replace("\\s".toRegex(), "")).apply()
+        val clean = text.trim()
+        EarlyPack.decode(clean, userId(ctx)) ?: return "That code doesn't work on this phone. Check that you typed all of it, and that it was made for your ID (${userId(ctx)})."
+        prefs(ctx).edit().putString("code", clean).apply()
         tick++
         return null
     }
 
-    fun clearCode(ctx: Context) { prefs(ctx).edit().remove("code").apply(); picks = emptyList(); tick++ }
+    fun clearCode(ctx: Context) { prefs(ctx).edit().remove("code").apply(); tops = emptyList(); tick++ }
 
     private fun earlyUrl(): String? {
         val u = BuildConfig.PACK_URL
@@ -112,15 +122,26 @@ object PremiumLite {
         val week = EarlyPack.weekOf(text)
         onlineWeek = week
         val raw = code(ctx)
-        val d = if (raw.isBlank()) null else EarlyPack.decode(raw)
-        val key = if (d != null && d.userId == userId(ctx) && week != null) d.keys[week] else null
+        val d = if (raw.isBlank()) null else EarlyPack.decode(raw, userId(ctx))
+        val key = if (d != null && week != null) d.keys[week] else null
         val json = if (key != null) EarlyPack.open(text, key) else null
-        picks = if (json == null) emptyList() else {
+        tops = if (json == null) emptyList() else {
             val a = json.getJSONArray("picks")
-            (0 until a.length()).map { i ->
-                val o: JSONObject = a.getJSONObject(i)
-                EarlyPick(o.optString("l"), o.optString("d"), o.optString("t"), o.optString("h"), o.optString("a"), o.optString("p"), o.optInt("c"))
-            }.sortedWith(compareBy({ it.date }, { it.time }))
+            (0 until a.length()).mapNotNull { i ->
+                val o = a.getJSONObject(i)
+                val k = o.optString("k"); val label = o.optString("p")
+                if (k.isBlank() || label.isBlank()) return@mapNotNull null
+                val pick = ConsensusPick(
+                    key = k, label = label, group = o.optString("g"),
+                    backers = listOf(ConsensusVote("Early", o.optDouble("c", 0.0))), against = emptyList(), abstain = emptyList(),
+                    modelCount = 1, strength = o.optDouble("st", 0.0), hit = o.optDouble("ht", 0.0), hitSafe = o.optDouble("hs", 0.0)
+                )
+                TopPick(
+                    leagueId = o.optString("i"), leagueName = o.optString("l"), date = o.optString("d"), time = o.optString("t"),
+                    homeDisplay = o.optString("h"), awayDisplay = o.optString("a"),
+                    home = o.optString("rh").ifBlank { o.optString("h") }, away = o.optString("ra").ifBlank { o.optString("a") }, pick = pick
+                )
+            }
         }
     }
 
