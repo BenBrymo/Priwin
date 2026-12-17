@@ -121,6 +121,8 @@ fun FixturesScreen(
     onHideList: (String, Boolean) -> Unit = { _, _ -> }
 ) {
     var section by rememberSaveable { mutableIntStateOf(0) }
+    // leaving the screen while option edits are waiting: the lists are ranked again
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { com.predictengines.app.data.ListChoices.onFinish?.invoke() } }
     // Worked out here (not inside each sub-tab) and only when their inputs change, so opening a sub-tab is cheap.
     val now = rememberNow()
     val parts = rememberLeagueParts(state, now)

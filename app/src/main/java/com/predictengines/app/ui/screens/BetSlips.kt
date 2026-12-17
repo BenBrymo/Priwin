@@ -160,6 +160,13 @@ internal fun LazyListScope.flexItems(
     val flex = listFlexOf(parts.firstOrNull()?.size ?: legs.size)
     val shownLegs = parts.flatten()
     item(key = "flexhead_$keyBase") {
+        val foldCtx2 = androidx.compose.ui.platform.LocalContext.current
+        val foldKeys = numbers.map { SlipFold.key(source, it, false) } + (if (parts.size > 1) listOf(SlipFold.key(source, 1, true)) else emptyList())
+        val allHidden = foldKeys.all { SlipFold.isHidden(foldCtx2, it) }
+        TextButton(onClick = { foldKeys.forEach { SlipFold.set(foldCtx2, it, !allHidden) } }) { Text(if (allHidden) "Show all slips ▼" else "Hide all slips ▲", color = TextMuted) }
+        if (!com.predictengines.app.BuildConfig.LITE && com.predictengines.app.data.ListChoices.paused(source) && com.predictengines.app.data.ListChoices.pending.isNotEmpty()) {
+            com.predictengines.app.ui.components.PrimaryButton(text = "Finished picks edit (${com.predictengines.app.data.ListChoices.pending.size} edited)", onClick = { com.predictengines.app.data.ListChoices.onFinish?.invoke() })
+        }
         if (!com.predictengines.app.BuildConfig.LITE && !com.predictengines.app.data.CustomLists.isCopy(source)) {
             val keysNow = arranged.map { p -> p.map { com.predictengines.app.data.SlipLayout.keyOf(it.pick) } }
             androidx.compose.runtime.SideEffect { com.predictengines.app.data.SlipSharing.sync(source, week, keysNow) }
@@ -367,6 +374,11 @@ private fun BetSlipCard(slip: Slips.Slip, source: String, state: AppUiState, onO
         b.copy(flex = (flex ?: 0).coerceAtMost((b.legs.size - 1).coerceAtLeast(0)), odds = if (endedCount == 0) sportyOdds else null)
     }
     val added = bets?.added?.contains(bet.id) == true
+    val foldCtx = androidx.compose.ui.platform.LocalContext.current
+    val foldKey = SlipFold.key(source, slip.number, splitExport)
+    val hidden = SlipFold.isHidden(foldCtx, foldKey)
+    var query by remember(foldKey) { mutableStateOf("") }
+    val legsShown = if (hidden) emptyList() else slip.legs.filter { l -> query.isBlank() || l.pick.homeDisplay.contains(query.trim(), true) || l.pick.awayDisplay.contains(query.trim(), true) }
     Box(
         if (bets == null) Modifier else Modifier.pointerInput(bet.id) {
             detectTapGestures(onLongPress = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); bets.toggle(bet) })
@@ -377,9 +389,18 @@ private fun BetSlipCard(slip: Slips.Slip, source: String, state: AppUiState, onO
         subtitle = subtitle,
         accentColor = if (flex != null) (if (wrong > flex) LossRed else WinGreen) else if (wrong > 0) LossRed else WinGreen
     ) {
-        slip.legs.forEach { leg ->
+        if (!hidden && slip.legs.size >= 6) androidx.compose.material3.OutlinedTextField(
+            value = query, onValueChange = { query = it.take(30) }, singleLine = true,
+            label = { Text("Search a game in this slip") }, modifier = Modifier.fillMaxWidth(),
+            trailingIcon = { if (query.isNotEmpty()) TextButton(onClick = { query = "" }) { Text("Clear") } }
+        )
+        if (!hidden && query.isNotBlank() && legsShown.isEmpty()) Text("No game here matches \"${query.trim()}\".", style = MaterialTheme.typography.labelMedium, color = TextMuted, modifier = Modifier.padding(top = 6.dp))
+        legsShown.forEach { leg ->
             val tp = leg.pick
             val c = correct(tp)
+            val gid = com.predictengines.app.data.ListChoices.id(source, tp)
+            val edited = !com.predictengines.app.BuildConfig.LITE && gid in com.predictengines.app.data.ListChoices.pending
+            val shownLabel = if (edited) state.listChoices[gid]?.let { k -> com.predictengines.app.data.ListChoices.apply(source, tp, k)?.pick?.label } ?: tp.pick.label else tp.pick.label
             Row(
                 Modifier.fillMaxWidth().clickable { onOpen(tp) }.padding(vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -387,7 +408,8 @@ private fun BetSlipCard(slip: Slips.Slip, source: String, state: AppUiState, onO
                 Text("#${leg.rank}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = TextMuted, modifier = Modifier.width(40.dp))
                 Column(Modifier.weight(1f)) {
                     Text("${tp.homeDisplay} v ${tp.awayDisplay}", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
-                    Text(com.predictengines.app.data.LiteLabels.clean(tp.pick.label.substringBefore(" · ")), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = WinGreen)
+                    Text(com.predictengines.app.data.LiteLabels.clean(shownLabel.substringBefore(" · ")), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = WinGreen)
+                    if (edited) Text("edited · list re-ranks when you press Finished picks edit", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = DrawAmber)
                     // Korners: the record behind the pick (e.g. 7/10), so it can be checked against the team's past games
                     if (!com.predictengines.app.BuildConfig.LITE && (source == com.predictengines.app.data.ListPicksStore.KORNERS || source == com.predictengines.app.data.ListPicksStore.CARDS || source == com.predictengines.app.data.ListPicksStore.BOOKINGS)) {
                         tp.pick.label.substringAfter(" · ", "").split("; ").filter { it.isNotBlank() }.forEach { why ->
@@ -409,7 +431,7 @@ private fun BetSlipCard(slip: Slips.Slip, source: String, state: AppUiState, onO
                 }
             }
         }
-        if (!allPlayed && slip.chance != null && !com.predictengines.app.BuildConfig.LITE) {
+        if (!hidden && !allPlayed && slip.chance != null && !com.predictengines.app.BuildConfig.LITE) {
             Spacer(Modifier.height(6.dp))
             Text(
                 "All ${slip.legs.size} land: about ${pct(slip.chance!!)} (a cautious ${pct(slip.cautious ?: 0.0)}). Expect about ${"%.1f".format(Locale.US, slip.expected)} of ${slip.legs.size} to land." +
@@ -422,9 +444,9 @@ private fun BetSlipCard(slip: Slips.Slip, source: String, state: AppUiState, onO
                 style = MaterialTheme.typography.labelSmall, color = TextMuted
             )
         }
-        SlipOddsRow(oddsKey, sportyOdds, endedCount)
-        SlipCodeRow(oddsKey, com.predictengines.app.data.SlipCodes.codes[oddsKey], endedCount)
-        if (bets != null && endedCount < slip.legs.size) {
+        if (!hidden) SlipOddsRow(oddsKey, sportyOdds, endedCount)
+        if (!hidden) SlipCodeRow(oddsKey, com.predictengines.app.data.SlipCodes.codes[oddsKey], endedCount)
+        if (!hidden && bets != null && endedCount < slip.legs.size) {
             Spacer(Modifier.height(6.dp))
             val ctx = androidx.compose.ui.platform.LocalContext.current
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -445,7 +467,27 @@ private fun BetSlipCard(slip: Slips.Slip, source: String, state: AppUiState, onO
                 }) { Text("Bookmark slip", color = WinGreen) }
             }
         }
+        TextButton(onClick = { SlipFold.set(foldCtx, foldKey, !hidden) }) { Text(if (hidden) "Show slip ▼" else "Hide slip ▲", color = TextMuted) }
     }
+    }
+}
+
+/** Which slips are folded (hidden) by the user. Remembered between visits. */
+internal object SlipFold {
+    private val hidden = androidx.compose.runtime.mutableStateMapOf<String, Boolean>()
+    private var loaded = false
+    private fun prefs(ctx: android.content.Context) = ctx.applicationContext.getSharedPreferences("slip_fold", android.content.Context.MODE_PRIVATE)
+    fun key(source: String, number: Int, all: Boolean) = "$source|$number|" + if (all) "all" else "p"
+    private fun load(ctx: android.content.Context) {
+        if (loaded) return
+        loaded = true
+        try { prefs(ctx).getStringSet("hidden", emptySet()).orEmpty().forEach { hidden[it] = true } } catch (e: Throwable) { }
+    }
+    fun isHidden(ctx: android.content.Context, key: String): Boolean { load(ctx); return hidden[key] == true }
+    fun set(ctx: android.content.Context, key: String, value: Boolean) {
+        load(ctx)
+        if (value) hidden[key] = true else hidden.remove(key)
+        try { prefs(ctx).edit().putStringSet("hidden", hidden.keys.toSet()).apply() } catch (e: Throwable) { }
     }
 }
 

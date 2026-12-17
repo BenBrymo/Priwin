@@ -81,37 +81,31 @@ internal fun KornerOptions(tp: TopPick, source: String, choices: Map<String, Str
     if (!open) return
     fun pct(o: KornersEngine.Option) = "${Math.round(o.rate)}%"
     @Composable fun optionRow(o: KornersEngine.Option, first: KornersEngine.Option?, isFirst: Boolean) {
-        Column(Modifier.padding(top = 6.dp)) {
-            Column {
-                Column {
-                    Text(o.label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = if (isFirst) WinGreen else TextPrimary)
-                    o.reasons.forEach {
-                        Text(it, style = MaterialTheme.typography.labelSmall, color = DrawAmber)
-                    }
-                    when {
-                        o.key == chosen -> Text("Your choice", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = IndigoPrimary)
-                        isFirst -> {}
-                        first != null && o.rate >= first.rate -> Text("as strong as the first pick", style = MaterialTheme.typography.labelSmall, color = TextMuted)
-                        first != null -> Text("backup: ${pct(o)} against ${pct(first)} for the first pick", style = MaterialTheme.typography.labelSmall, color = TextMuted)
-                    }
+        val tag = when {
+            o.key == chosen -> "Your choice"
+            isFirst -> ""
+            first != null && o.rate >= first.rate -> "as strong as the first pick"
+            first != null -> "backup: ${pct(o)} against ${pct(first)}"
+            else -> ""
+        }
+        Column(Modifier.padding(top = 2.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(o.label, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = if (isFirst) WinGreen else TextPrimary, modifier = Modifier.weight(1f))
+                if (o.key != tp.pick.key) TextButton(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 0.dp), onClick = { com.predictengines.app.data.ListChoices.onChoose?.invoke(source, tp, o.key); ask = notes[com.predictengines.app.data.ListChoices.id(source, tp)].isNullOrEmpty() }) {
+                    Text("Use", color = IndigoPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall)
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (o.key != tp.pick.key) TextButton(onClick = { com.predictengines.app.data.ListChoices.onChoose?.invoke(source, tp, o.key); ask = notes[com.predictengines.app.data.ListChoices.id(source, tp)].isNullOrEmpty() }) {
-                        Text("Use this pick", color = IndigoPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall)
-                    }
-                    TextButton(onClick = { KornerNA.toggle(ctx, gid + o.key) }) { Text("Not on my app", color = TextMuted, style = MaterialTheme.typography.labelSmall) }
-                }
+                TextButton(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 0.dp), onClick = { KornerNA.toggle(ctx, gid + o.key) }) { Text("Not on app", color = TextMuted, style = MaterialTheme.typography.labelSmall) }
             }
+            val line = (if (tag.isNotEmpty()) "$tag · " else "") + o.reasons.joinToString(" · ")
+            if (line.isNotBlank()) Text(line, style = MaterialTheme.typography.labelSmall, color = if (o.key == chosen) IndigoPrimary else DrawAmber)
         }
     }
     val first = opts.first
     if (first == null) {
         Text("No line left for this game: every line is marked not on your app.", style = MaterialTheme.typography.labelMedium, color = TextMuted)
     } else {
-        Text("First pick", style = MaterialTheme.typography.labelSmall, color = TextMuted)
         optionRow(first, first, true)
         if (opts.alternatives.isNotEmpty()) {
-            Text("Alternatives", style = MaterialTheme.typography.labelSmall, color = TextMuted, modifier = Modifier.padding(top = 8.dp))
             opts.alternatives.forEach { optionRow(it, first, false) }
         }
     }

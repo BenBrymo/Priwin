@@ -55,6 +55,11 @@ object ListChoices {
 
     fun id(source: String, tp: TopPick) = "$source|${tp.leagueId}|${tp.date}|${tp.home}|${tp.away}"
 
+    /** Games edited while the list's ranking is paused (Korners, Cards, Booking points). The list re-ranks when the edit is finished. */
+    var pending by androidx.compose.runtime.mutableStateOf(setOf<String>())
+    var onFinish: (() -> Unit)? = null
+    fun paused(source: String) = source == ListPicksStore.KORNERS || source == ListPicksStore.CARDS || source == ListPicksStore.BOOKINGS
+
     fun unitOf(source: String) = if (source == ListPicksStore.BOOKINGS) 5.0 else 1.0
 
     /** Lines the user picked by hand (not offered by the model): game id -> how often each team's games passed the line when it was picked. */

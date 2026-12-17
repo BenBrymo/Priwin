@@ -320,6 +320,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     init {
+        com.predictengines.app.data.ListChoices.onFinish = { finishPicksEdit() }
         com.predictengines.app.data.ListChoices.onChoose = { source, tp, key -> chooseOption(source, tp, key) }
         viewModelScope.launch { kotlinx.coroutines.delay(60_000); autoBackupIfDue() }
         com.predictengines.app.data.ListChoices.onNotes = { id, notes -> setChoiceNotes(id, notes) }
@@ -1576,6 +1577,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** The user finished editing options: the lists are ranked again with the new picks. */
+    fun finishPicksEdit() {
+        if (com.predictengines.app.data.ListChoices.pending.isEmpty()) return
+        com.predictengines.app.data.ListChoices.pending = emptySet()
+        topCache = null
+        refreshTopPicks()
+    }
+
     fun chooseOption(source: String, tp: TopPick, key: String?) {
         val gameId = com.predictengines.app.data.ListChoices.id(source, tp)
         if (key == null) com.predictengines.app.data.ListChoices.custom.remove(gameId)
@@ -1592,8 +1601,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 listPicks.relabel(tp.leagueId, tp.date, tp.home, tp.away, model, source) { true }
             }
             _state.update { it.copy(listChoices = repo.listChoices(), listChoiceNotes = repo.listChoiceNotes(), listEntries = listPicks.load().values.toList()) }
-            topCache = null
-            refreshTopPicks()
+            if (com.predictengines.app.data.ListChoices.paused(source)) {
+                // the ranking waits: it is worked out again when the user finishes editing
+                com.predictengines.app.data.ListChoices.pending = com.predictengines.app.data.ListChoices.pending + gameId
+            } else {
+                topCache = null
+                refreshTopPicks()
+            }
         }
         postMessage(if (key != null) "Your pick is now the pick for ${tp.homeDisplay} v ${tp.awayDisplay}." else "Back to the model's pick.")
     }
