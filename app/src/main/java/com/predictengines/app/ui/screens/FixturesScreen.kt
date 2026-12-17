@@ -623,6 +623,11 @@ private fun TopPicksList(
                                 Text(near.first, style = MaterialTheme.typography.labelMedium, color = urgencyColor(near.second))
                             }
                             if (bySection == null && (source in ListPicksStore.GROUPS || source == ListPicksStore.GOALSMIX)) FlexWeekLine(state, source, list.map { it.second })
+                            if (!com.predictengines.app.BuildConfig.LITE) {
+                                val warnedKeys = com.predictengines.app.data.PlaysTwice.warned(state, source)
+                                val nTwice = list.count { com.predictengines.app.data.SlipLayout.keyOf(it.second) in warnedKeys }
+                                if (nTwice > 0) Text("⚠ $nTwice " + com.predictengines.app.data.PlaysTwice.WEEK_NOTE, style = MaterialTheme.typography.labelSmall, color = DrawAmber)
+                            }
                         }
                         Icon(
                             if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
