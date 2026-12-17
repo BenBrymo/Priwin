@@ -1580,7 +1580,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     /** The user finished editing options: the lists are ranked again with the new picks. */
     fun finishPicksEdit() {
         if (com.predictengines.app.data.ListChoices.pending.isEmpty()) return
-        com.predictengines.app.data.ListChoices.pending = emptySet()
+        com.predictengines.app.data.ListChoices.pending = emptySet<String>()
         topCache = null
         refreshTopPicks()
     }

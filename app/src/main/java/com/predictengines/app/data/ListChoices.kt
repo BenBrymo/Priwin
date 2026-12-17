@@ -1,6 +1,8 @@
 package com.predictengines.app.data
 
 import com.predictengines.app.engine.KornersEngine
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 /**
  * The line the user picked for a game of the Korners, Cards or Booking points list when the model's first pick is not on their
