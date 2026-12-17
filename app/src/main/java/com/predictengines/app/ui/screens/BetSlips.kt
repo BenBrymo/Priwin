@@ -157,6 +157,7 @@ internal fun LazyListScope.flexItems(
         AppCard(
             title = "Flex plan",
             subtitle = when {
+                com.predictengines.app.BuildConfig.LITE -> "A flex lets a slip still win when a few of its games lose. Each slip shows its own flex number."
                 flex == null -> "Not enough record yet to suggest a flex for this list. Set one below."
                 mine != null -> "Your flex $mine on every slip: a slip still wins when $mine or fewer of its games lose" + (if (suggested != null) " (suggested $suggested)" else "")
                 rate != null -> "The flex grows with the slip size, from this list's ${Math.round(rate * 100)}% hit rate: " +
@@ -220,9 +221,11 @@ internal fun LazyListScope.flexItems(
     }
     if (parts.size > 1) item(key = "flexall_$keyBase") {
         val all = Slips.Slip(1, shownLegs, shownLegs.size)
+        // Sportybet gives a big slip a flex of 3, so the all-games slip uses 3 (a number set by hand wins)
+        val allFlex = slipMine(0) ?: 3
         Column {
-            BetSlipCard(all, source, state, onOpen, listName, flex = flexOf(shownLegs.size, 0), titleOverride = "All games on one slip · ${shownLegs.size} picks · riskier, bigger payout")
-            if (!com.predictengines.app.BuildConfig.LITE) FlexStepper(slipKey(0), flexOf(shownLegs.size, 0) ?: 3, listFlexOf(shownLegs.size), isMine = slipMine(0) != null, resetLabel = "Use list flex")
+            BetSlipCard(all, source, state, onOpen, listName, flex = allFlex, titleOverride = "All games on one slip · ${shownLegs.size} picks · riskier, bigger payout", splitExport = true)
+            if (!com.predictengines.app.BuildConfig.LITE) FlexStepper(slipKey(0), allFlex, 3, isMine = slipMine(0) != null, resetLabel = "Use Sportybet's")
         }
     }
 }
@@ -315,7 +318,7 @@ private fun FlexStepper(source: String, value: Int, suggested: Int?, isMine: Boo
 }
 
 @Composable
-private fun BetSlipCard(slip: Slips.Slip, source: String, state: AppUiState, onOpen: (TopPick) -> Unit, listName: String = source, flex: Int? = null, titleOverride: String? = null) {
+private fun BetSlipCard(slip: Slips.Slip, source: String, state: AppUiState, onOpen: (TopPick) -> Unit, listName: String = source, flex: Int? = null, titleOverride: String? = null, splitExport: Boolean = false) {
     val strongHere = state.strongLeagues[listName].orEmpty()
     val twice: Map<String, String> = if (com.predictengines.app.BuildConfig.LITE) emptyMap() else com.predictengines.app.data.PlaysTwice.warned(state, listName)
     fun correct(tp: TopPick) = state.marks[PredictionRecord.idOf(tp.leagueId, tp.date, tp.home, tp.away, source, tp.pick.key)]?.correct
@@ -408,7 +411,17 @@ private fun BetSlipCard(slip: Slips.Slip, source: String, state: AppUiState, onO
                 if (added) OutlinedButton(onClick = { bets.toggle(bet) }) { Text("Added ✓", color = WinGreen) }
                 else com.predictengines.app.ui.components.PrimaryButton(text = "Add to bet", onClick = { bets.toggle(bet) })
                 TextButton(onClick = {
-                    shareImages(ctx, sourceName(source), "", com.predictengines.app.data.SlipShare.blocks(listOf(slip), ::correct))
+                    if (splitExport && slip.legs.size > 30) {
+                        // a very long slip is easier to read as two pictures
+                        val first = (slip.legs.size + 1) / 2
+                        val halves = listOf(slip.legs.take(first), slip.legs.drop(first))
+                        val blocks = com.predictengines.app.data.SlipShare.blocks(halves.mapIndexed { i, l -> Slips.Slip(i + 1, l, l.size) }, ::correct)
+                            .mapIndexed { i, b ->
+                                val offset = if (i == 0) 0 else first
+                                b.copy(title = "All games · part ${i + 1} of 2 · ${b.legs.size} picks", legs = b.legs.map { it.copy(n = it.n + offset) })
+                            }
+                        shareImages(ctx, sourceName(source), "", blocks)
+                    } else shareImages(ctx, sourceName(source), "", com.predictengines.app.data.SlipShare.blocks(listOf(slip), ::correct))
                 }) { Text("Bookmark slip", color = WinGreen) }
             }
         }
