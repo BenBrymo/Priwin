@@ -11,6 +11,8 @@ object LiteLists {
         "Best mix" to ListPicksStore.TRENDS,
         "Top 20" to ListPicksStore.TOP,
         "Handicap" to ListPicksStore.HANDICAP,
+        "Goals mix" to ListPicksStore.GOALSMIX,
+        "Win or Draw" to ListPicksStore.WINDRAW,
         "Over 1.5" to ListPicksStore.OVER15,
         "Loki" to ListPicksStore.LOKI,
         "Corners" to ListPicksStore.KORNERS,
@@ -55,6 +57,8 @@ object LiteLists {
         ListPicksStore.UNDER35 -> state.totalCornerPicks
         ListPicksStore.OVER25 -> state.over25Picks
         ListPicksStore.GG -> state.ggPicks
+        ListPicksStore.WINDRAW -> state.winDrawPicks
+        ListPicksStore.GOALSMIX -> GoalsMix.merge(state.over15Picks, state.over25Picks, state.under25Picks)
         ListPicksStore.UNDER25 -> state.under25Picks
         ListPicksStore.H1U15 -> state.h1u15Picks
         ListPicksStore.H1U25 -> state.h1u25Picks

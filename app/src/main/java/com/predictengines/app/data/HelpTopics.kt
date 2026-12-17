@@ -33,7 +33,7 @@ object HelpTopics {
             "Type the code exactly as you received it, with no extra spaces. A code only works with the user ID it was made for, so check that the ID you gave us is the one shown in your app. If it still fails, send us your user ID and the code through Contact us.",
             "premium code activate user id"),
         Topic("My trial ended",
-            "The free trial lasts 3 weeks of early lists. To continue, premium is GHS 29 a month. Contact us on WhatsApp to pay with Mobile Money and get a new code. The normal Thursday lists stay free.",
+            "The free trial lasts 1 week of early lists. To continue, premium is GHS 29 a month. Contact us on WhatsApp to pay with Mobile Money and get a new code. The normal Thursday lists stay free.",
             "trial expired premium pay momo price 29"),
         Topic("How do I pay for premium?",
             "Premium is paid by Mobile Money, GHS 29 for a month, with no automatic renewal. Contact us on WhatsApp with your user ID and we will send your code once payment is confirmed.",
