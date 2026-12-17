@@ -185,7 +185,7 @@ internal fun LazyListScope.flexItems(
                         val c = CL.create(name, source, week, shownLegs.map { SL.keyOf(it.pick) to it.pick.pick.key })
                         val cs = CL.sourceOf(c.id)
                         // the copy starts with the same slips and flex numbers as the list (a number is always set, so Priwin Picks can show it)
-                        SL.put(cs, SL.Layout(week, parts.map { p -> p.map { SL.keyOf(it.pick) } }, emptyList()))
+                        SL.put(cs, com.predictengines.app.data.SlipLayout.Layout(week, parts.map { p -> p.map { SL.keyOf(it.pick) } }, emptyList()))
                         FP.setManual(cs, mine ?: flex ?: 3)
                         for (i in 0..parts.size) FP.manual["$source#$i"]?.let { FP.setManual("$cs#$i", it) }
                     }
