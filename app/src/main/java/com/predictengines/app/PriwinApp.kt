@@ -99,6 +99,34 @@ object CrashReporter {
     fun enabled(ctx: Context) = configured && prefs(ctx).getBoolean("auto_send", true)
     fun setAuto(ctx: Context, on: Boolean) { prefs(ctx).edit().putBoolean("auto_send", on).apply() }
 
+    private fun post(text: String): Boolean = try {
+        val c = java.net.URL("https://api.telegram.org/bot${BuildConfig.CRASH_BOT_TOKEN}/sendMessage").openConnection() as java.net.HttpURLConnection
+        c.requestMethod = "POST"
+        c.connectTimeout = 15_000
+        c.readTimeout = 20_000
+        c.doOutput = true
+        c.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+        val body = "chat_id=" + java.net.URLEncoder.encode(BuildConfig.CRASH_CHAT_ID, "UTF-8") + "&text=" + java.net.URLEncoder.encode(text.take(3800), "UTF-8")
+        c.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+        val ok = c.responseCode == 200
+        c.disconnect()
+        ok
+    } catch (e: Throwable) { false }
+
+    /** A survey answer: kept until Telegram accepts it (so an offline phone sends it later), with no choice for the user beyond the switch. */
+    fun sendSurvey(ctx: Context, id: String, text: String) {
+        if (!enabled(ctx)) return
+        prefs(ctx).edit().putString("pending_$id", text).apply()
+        resendSurveys(ctx)
+    }
+
+    fun resendSurveys(ctx: Context) {
+        if (!enabled(ctx)) return
+        val waiting = prefs(ctx).all.filter { it.key.startsWith("pending_") && it.value is String }.map { it.key to it.value as String }
+        if (waiting.isEmpty()) return
+        Thread { for ((k, v) in waiting) if (post(v)) prefs(ctx).edit().remove(k).apply() }.start()
+    }
+
     /** Background send; the report is only deleted after Telegram accepted it, so a failed send is tried again next start. */
     fun sendPending(ctx: Context) {
         val text = CrashLog.pending(ctx) ?: return
@@ -125,6 +153,6 @@ class PriwinApp : Application() {
         super.onCreate()
         CrashLog.install(this)
         CrashLog.checkLastExit(this)
-        if (CrashReporter.enabled(this)) CrashReporter.sendPending(this)
+        if (CrashReporter.enabled(this)) { CrashReporter.sendPending(this); CrashReporter.resendSurveys(this) }
     }
 }

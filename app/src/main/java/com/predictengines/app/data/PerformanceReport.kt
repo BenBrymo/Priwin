@@ -12,7 +12,7 @@ import kotlin.math.sqrt
 object PerformanceReport {
 
     const val ALL_LISTS = "All lists"
-    val LISTS = listOf("Top 20", "Handicap", "Over 1.5", "Loki", "Corners", "1H Under 1.5", "1H Under 2.5", "1H Over 0.5", "2H Over 0.5", "Team 1-3 goals", "Corners Over", "Under 3.5", "Over 2.5", "Under 2.5", "GG", "Korners", "Cards", "Booking points", "Trends")
+    val LISTS = listOf("Top 20", "Handicap", "Over 1.5", "Loki", "Corners", "1H Under 1.5", "1H Under 2.5", "1H Over 0.5", "2H Over 0.5", "Team 1-3 goals", "Corners Over", "Under 3.5", "Over 2.5", "Under 2.5", "GG", "Win or Draw", "Korners", "Cards", "Booking points", "Trends")
 
     enum class Window(val label: String) {
         ALL("All time"), SEASON("This season"), WEEKS12("Last 12 weeks"), WEEKS4("Last 4 weeks")

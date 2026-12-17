@@ -133,7 +133,7 @@ private fun GamesToday(state: AppUiState) {
     val lists = listOf(
         "Top 20" to state.topPicks, "Handicap" to state.handicapPicks, "Over 1.5" to state.over15Picks, "Loki" to state.lokiPicks,
         "1H Under 2.5" to state.h1u25Picks, "Team 1-3 goals" to state.teamGoalPicks, "Under 3.5" to state.totalCornerPicks,
-        "Over 2.5" to state.over25Picks, "Under 2.5" to state.under25Picks, "GG" to state.ggPicks,
+        "Over 2.5" to state.over25Picks, "Under 2.5" to state.under25Picks, "GG" to state.ggPicks, "Win or Draw" to state.winDrawPicks,
         "Korners" to state.kornerPicks, "Cards" to state.cardPicks, "Booking points" to state.bookingPicks, "Trends" to state.trendPicks
     )
     val today = LocalDate.now()

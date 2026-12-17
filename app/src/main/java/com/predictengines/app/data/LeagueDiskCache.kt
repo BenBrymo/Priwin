@@ -113,6 +113,7 @@ class LeagueDiskCache(context: Context) {
             if (cp != null) o.put(name, JSONObject().put("k", cp.key).put("l", cp.label).put("v", arr(cp.votes) { x -> JSONArray().put(x.model).put(x.confidence) }))
         }
         if (sm != null && sm.tgKey != null && sm.tgPct != null) o.put("tg", JSONArray().put(sm.tgKey).put(sm.tgPct))
+        if (sm != null && sm.wdKey != null && sm.wdPct != null) o.put("wd", JSONArray().put(sm.wdKey).put(sm.wdPct))
         if (c != null) {
             o.put("models", JSONArray(c.models))
             o.put("picks", arr(c.picks) { p ->
@@ -211,7 +212,9 @@ class LeagueDiskCache(context: Context) {
                         ?: emptyList(),
                     f.optJSONArray("o25")?.let { a -> list(a) { x -> (x as JSONArray).let { ConsensusVote(it.getString(0), it.getDouble(1)) } } } ?: emptyList(),
                     f.optJSONArray("u25")?.let { a -> list(a) { x -> (x as JSONArray).let { ConsensusVote(it.getString(0), it.getDouble(1)) } } } ?: emptyList(),
-                    f.optJSONArray("gg")?.let { a -> list(a) { x -> (x as JSONArray).let { ConsensusVote(it.getString(0), it.getDouble(1)) } } } ?: emptyList()
+                    f.optJSONArray("gg")?.let { a -> list(a) { x -> (x as JSONArray).let { ConsensusVote(it.getString(0), it.getDouble(1)) } } } ?: emptyList(),
+                    f.optJSONArray("wd")?.getString(0),
+                    f.optJSONArray("wd")?.getDouble(1)
                 )
             } else null
             FixtureItem(

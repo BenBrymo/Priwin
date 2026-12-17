@@ -240,6 +240,29 @@ object BrymoEngine {
         return if (best.second >= TeamGoalsEngine.BAR) best else null
     }
 
+    /**
+     * Win or Draw: how often each side did not lose its own games at its venue (home team at home, away team away; all its games when
+     * it has fewer than 5 there; 5+ games needed). The likelier side is the pick, when that share reaches the same bar as the other
+     * Brymo lists ([TeamGoalsEngine.BAR]). Returns key ("1X" home or "X2" away) and the chance (%), or null.
+     */
+    fun winOrDraw(homeTeam: String, awayTeam: String, matches: List<Match>): Pair<String, Double>? {
+        fun rate(team: String, home: Boolean): Double? {
+            val venue = matches.filter { if (home) it.homeTeam == team else it.awayTeam == team }
+            val games = if (venue.size >= 5) venue else matches.filter { it.homeTeam == team || it.awayTeam == team }
+            if (games.size < 5) return null
+            val kept = games.count { if (it.homeTeam == team) it.homeGoals >= it.awayGoals else it.awayGoals >= it.homeGoals }
+            return kept * 100.0 / games.size
+        }
+        val h = rate(homeTeam, true)
+        val a = rate(awayTeam, false)
+        val best = when {
+            h == null && a == null -> return null
+            a == null || (h != null && h >= a) -> "1X" to h!!
+            else -> "X2" to a
+        }
+        return if (best.second >= TeamGoalsEngine.BAR) best else null
+    }
+
     fun predict(homeTeam: String, awayTeam: String, matches: List<Match>): BrymoResult {
         val homeTags = analyzeTeam(homeTeam, matches)
         val awayTags = analyzeTeam(awayTeam, matches)

@@ -207,6 +207,19 @@ object TopPicksEngine {
             )
         }
 
+    /** The "Win or Draw" list: each upcoming game's likelier side (home win or draw, or away win or draw), when Brymo's share cleared the bar. */
+    fun winDrawCandidates(league: League, items: List<FixtureItem>, now: LocalDateTime = LocalDateTime.now()): List<TopPick> =
+        upcoming(league, items, now) { fx ->
+            val sm = fx.summary
+            val key = sm?.wdKey ?: return@upcoming null
+            val p = sm.wdPct ?: return@upcoming null
+            val side = if (key == "1X") fx.fixture.homeTeam else fx.fixture.awayTeam
+            ConsensusPick(
+                key = key, label = "$side to win or draw", group = "Double chance",
+                backers = listOf(ConsensusVote("Brymo", p)), against = emptyList(), abstain = emptyList(), modelCount = 3, strength = p
+            )
+        }
+
     /** One of the two first-half lists: every upcoming game whose chance of [key] (1H Under 1.5 / 2.5) cleared the cut-off. */
     fun firstHalfCandidates(league: League, items: List<FixtureItem>, key: String, now: LocalDateTime = LocalDateTime.now()): List<TopPick> =
         upcoming(league, items, now) { fx ->

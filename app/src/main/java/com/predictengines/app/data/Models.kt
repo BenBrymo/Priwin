@@ -175,7 +175,10 @@ data class FixtureSummary(
     val over25: List<ConsensusVote> = emptyList(),
     val under25: List<ConsensusVote> = emptyList(),
     /** Brymo-style GG (both teams score) vote; empty when the game doesn't qualify. */
-    val gg: List<ConsensusVote> = emptyList()
+    val gg: List<ConsensusVote> = emptyList(),
+    /** Brymo's Win or Draw side (key 1X = home, X2 = away) and its chance (%), when it clears the cut-off. */
+    val wdKey: String? = null,
+    val wdPct: Double? = null
 )
 
 /** One corner selection on the Corners list: [key] is e.g. "C_U10.5" or "TC_H_O5.5", [votes] who backs it. */

@@ -127,7 +127,7 @@ fun FixturesScreen(
     val leagueListState = androidx.compose.runtime.saveable.rememberSaveable(state.selected?.id, saver = androidx.compose.foundation.lazy.LazyListState.Saver) {
         androidx.compose.foundation.lazy.LazyListState()
     }
-    val tabTodayR = com.predictengines.app.ui.components.rememberAsync(state.fixtures, state.topPicks, state.handicapPicks, state.over15Picks, state.lokiPicks, state.cornerPicks, state.h1u15Picks, state.h1u25Picks, state.h1o05Picks, state.h2o05Picks, state.teamGoalPicks, state.teamCornerPicks, state.totalCornerPicks, state.kornerPicks, state.trendPicks, state.cardPicks, state.bookingPicks, state.over25Picks, state.under25Picks, state.ggPicks, now) {
+    val tabTodayR = com.predictengines.app.ui.components.rememberAsync(state.fixtures, state.topPicks, state.handicapPicks, state.over15Picks, state.lokiPicks, state.cornerPicks, state.h1u15Picks, state.h1u25Picks, state.h1o05Picks, state.h2o05Picks, state.teamGoalPicks, state.teamCornerPicks, state.totalCornerPicks, state.kornerPicks, state.trendPicks, state.cardPicks, state.bookingPicks, state.over25Picks, state.under25Picks, state.ggPicks, state.winDrawPicks, now) {
         listOf(
             Countdown.anyToday(state.fixtures.map { it.fixture.date to it.fixture.time }, now),
             Countdown.anyToday(state.topPicks.map { it.date to it.time }, now),
@@ -148,18 +148,19 @@ fun FixturesScreen(
             Countdown.anyToday(state.bookingPicks.map { it.date to it.time }, now),
             Countdown.anyToday(state.over25Picks.map { it.date to it.time }, now),
             Countdown.anyToday(state.under25Picks.map { it.date to it.time }, now),
-            Countdown.anyToday(state.ggPicks.map { it.date to it.time }, now)
+            Countdown.anyToday(state.ggPicks.map { it.date to it.time }, now),
+            Countdown.anyToday(state.winDrawPicks.map { it.date to it.time }, now)
         )
     }
-    val tabToday = tabTodayR ?: List(20) { false }
+    val tabToday = tabTodayR ?: List(21) { false }
     // lists Captain Planet hid (you approved) lose their tab; their picks are still tracked
     val cpHidden = remember(state.cpBans) { com.predictengines.app.data.CaptainPlanet.hiddenLists(state.cpBans) }
     // dropped lists: no tab and no new picks (their old record stays in the Report)
     // Priwin shows one "Goals mix" list instead of Over 1.5, Over 2.5 and Under 2.5; Priwin Picks has no Goals mix
-    val hiddenLists = remember(cpHidden) { cpHidden + setOf("Corners", "1H Under 1.5", "1H Over 0.5", "2H Over 0.5", "Corners Over") + (if (com.predictengines.app.BuildConfig.LITE) setOf("Goals mix") else setOf("Over 1.5", "Over 2.5", "Under 2.5")) }
-    val listOfSection = remember { mapOf(2 to "Top 20", 3 to "Handicap", 4 to "Over 1.5", 5 to "Loki", 6 to "Corners", 7 to "1H Under 1.5", 8 to "1H Under 2.5", 9 to "1H Over 0.5", 10 to "2H Over 0.5", 11 to "Team 1-3 goals", 12 to "Corners Over", 13 to "Under 3.5", 15 to "Korners", 16 to "Cards", 17 to "Booking points", 18 to "Over 2.5", 19 to "Under 2.5", 20 to "GG", 21 to "Goals mix") }
+    val hiddenLists = remember(cpHidden) { cpHidden + setOf("Corners", "1H Under 1.5", "1H Over 0.5", "2H Over 0.5", "Corners Over") + (if (com.predictengines.app.BuildConfig.LITE) setOf("Goals mix", "Win or Draw") else setOf("Over 1.5", "Over 2.5", "Under 2.5")) }
+    val listOfSection = remember { mapOf(2 to "Top 20", 3 to "Handicap", 4 to "Over 1.5", 5 to "Loki", 6 to "Corners", 7 to "1H Under 1.5", 8 to "1H Under 2.5", 9 to "1H Over 0.5", 10 to "2H Over 0.5", 11 to "Team 1-3 goals", 12 to "Corners Over", 13 to "Under 3.5", 15 to "Korners", 16 to "Cards", 17 to "Booking points", 18 to "Over 2.5", 19 to "Under 2.5", 20 to "GG", 21 to "Goals mix", 22 to "Win or Draw") }
     val goalsMix = remember(state.over15Picks, state.over25Picks, state.under25Picks) { com.predictengines.app.data.GoalsMix.merge(state.over15Picks, state.over25Picks, state.under25Picks) }
-    val shownSections = remember(hiddenLists) { (0..21).filter { listOfSection[it] !in hiddenLists } }
+    val shownSections = remember(hiddenLists) { (0..22).filter { listOfSection[it] !in hiddenLists } }
     val crumbCtx = androidx.compose.ui.platform.LocalContext.current
     androidx.compose.runtime.LaunchedEffect(section) { com.predictengines.app.CrashLog.crumb(crumbCtx, "Fixtures list ${listOfSection[section] ?: if (section == 14) "Trends" else section.toString()}") }
     androidx.compose.runtime.LaunchedEffect(shownSections) { if (section !in shownSections) section = 0 }
@@ -237,6 +238,9 @@ fun FixturesScreen(
             })
             if ("GG" !in hiddenLists) Tab(selected = section == 20, onClick = { section = 20 }, text = {
                 TabLabel("GG", tabToday[19])
+            })
+            if ("Win or Draw" !in hiddenLists) Tab(selected = section == 22, onClick = { section = 22 }, text = {
+                TabLabel("Win or Draw", tabToday[20])
             })
             if ("Korners" !in hiddenLists) Tab(selected = section == 15, onClick = { section = 15 }, text = {
                 TabLabel("Korners", tabToday[13])
@@ -346,6 +350,12 @@ fun FixturesScreen(
                 title = "Goals mix, each week",
                 subtitle = "Over 1.5, Over 2.5 and Under 2.5 in one list · one pick per game, the strongest of the three · tap a card to open the analysis",
                 emptyText = "No upcoming games have a goals pick yet."
+            )
+            else if (section == 22) TopPicksList(
+                state, onOpenTopPick, onDecide = onDecide, onBestOnly = onBestOnly, allPicks = state.winDrawPicks, prefix = "wd", source = "Win or Draw", showBest = false,
+                title = "Win or Draw, each week",
+                subtitle = "Brymo's way: the side that did not lose in most of its recent games at its venue (5+ games, same bar as the other Brymo lists) · that share is the percentage · tap a card to open the analysis",
+                emptyText = "No upcoming games have a Win or Draw pick yet."
             )
             else if (section == 20) TopPicksList(
                 state, onOpenTopPick, onDecide = onDecide, onBestOnly = onBestOnly, allPicks = state.ggPicks, prefix = "gg", source = "GG", showBest = false,

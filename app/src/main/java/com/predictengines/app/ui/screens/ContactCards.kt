@@ -81,8 +81,8 @@ internal fun ContactCard(initialText: String = "", initialKind: String = "Feedba
             var auto by remember { mutableStateOf(com.predictengines.app.CrashReporter.enabled(ctx)) }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Send crash reports automatically", style = MaterialTheme.typography.bodyMedium)
-                    Text("Only the error details, phone model and app version. No bets, no personal data.", style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                    Text("Send crash reports and survey answers automatically", style = MaterialTheme.typography.bodyMedium)
+                    Text("Crash details, your survey answers, your ID, phone model and app version. No bets.", style = MaterialTheme.typography.labelSmall, color = TextMuted)
                 }
                 androidx.compose.material3.Switch(checked = auto, onCheckedChange = { auto = it; com.predictengines.app.CrashReporter.setAuto(ctx, it) })
             }
@@ -125,15 +125,15 @@ internal fun SurveyCard() {
         if (answer == null) {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(q.answers) { a ->
-                    PillChip(a, selected = false, onClick = { answer = a; prefs.edit().putString("a_$week", a).apply() })
+                    PillChip(a, selected = false, onClick = {
+                        answer = a; prefs.edit().putString("a_$week", a).apply()
+                        // goes to the developer's Telegram by itself, with the user's ID
+                        com.predictengines.app.CrashReporter.sendSurvey(ctx, week, "Survey\n${q.ask}\n→ $a\nID: ${com.predictengines.app.data.PremiumLite.userId(ctx)}\n${Contact.header()}")
+                    })
                 }
             }
         } else {
             Text("Thanks! You said: $answer", style = MaterialTheme.typography.bodyMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick = { Contact.telegram(ctx, "[Survey] ${q.ask} → $answer (${Contact.header()})") }) { Text("Send on Telegram", color = IndigoPrimary) }
-                TextButton(onClick = { Contact.whatsApp(ctx, "[Survey] ${q.ask} → $answer (${Contact.header()})") }) { Text("WhatsApp", color = IndigoPrimary) }
-            }
         }
     }
 }
