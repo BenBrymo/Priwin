@@ -342,6 +342,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         com.predictengines.app.data.SlipLayout.loadSaved()
         com.predictengines.app.ui.lite.PublishedTop.loadSaved()
         com.predictengines.app.data.SlipOdds.loadSaved()
+        com.predictengines.app.data.CustomLists.loadSaved()
+        com.predictengines.app.data.CustomLists.onChange = { viewModelScope.launch(Dispatchers.IO) { recordCopies() } }
         com.predictengines.app.data.EarlyPack.load = { k -> repo.secPref(k) }
         com.predictengines.app.data.EarlyPack.save = { k, v -> repo.setSecPref(k, v) }
         com.predictengines.app.data.SecondaryCheck.linkNames = { a, b -> linkNames(a, b) }
@@ -877,6 +879,24 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** Writes down the picks on the three weekly lists, so they can be settled and reported after their games. */
+    /** Writes down the picks of the copies (changed markets) while their games are still to be played, so they are judged like any list. */
+    private fun recordCopies() {
+        if (com.predictengines.app.BuildConfig.LITE) return
+        val st = _state.value
+        val out = ArrayList<ListPicksStore.Entry>()
+        for (c in com.predictengines.app.data.CustomLists.copies.values) {
+            val src = com.predictengines.app.data.CustomLists.sourceOf(c.id)
+            for (tp in com.predictengines.app.data.CustomLists.picksOf(st, c)) {
+                if (DateUtils.isPlayed(tp.date, tp.time)) continue
+                out += ListPicksStore.Entry(
+                    src, tp.leagueId, tp.leagueName, tp.date, tp.home, tp.away, tp.pick.key, tp.pick.label, tp.pick.group, tp.time,
+                    tp.homeDisplay, tp.awayDisplay, tp.pick.strength, tp.pick.backers.map { it.model to it.confidence }, tp.pick.modelCount
+                )
+            }
+        }
+        if (out.isNotEmpty() && listPicks.add(out)) _state.update { it.copy(listEntries = listPicks.load().values.toList()) }
+    }
+
     private fun recordListPicks(
         top: List<TopPick>, hcp: List<TopPick>, o15: List<TopPick>,
         held: Triple<List<TopPick>, List<TopPick>, List<TopPick>> = Triple(emptyList(), emptyList(), emptyList()),
@@ -917,6 +937,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 entries(ListPicksStore.OVER15 + hide, held.third) + entries(ListPicksStore.LOKI, loki) + entries(ListPicksStore.CORNERS, corners) + entries(ListPicksStore.H1U15, h15) + entries(ListPicksStore.H1U25, h25) + entries(ListPicksStore.H1O05, o1) + entries(ListPicksStore.H2O05, o2) + entries(ListPicksStore.TEAM13, tg) + entries(ListPicksStore.TEAMC65, tc) + entries(ListPicksStore.UNDER35, cc) + entries(ListPicksStore.OVER25, o25) + entries(ListPicksStore.GG, gg) + entries(ListPicksStore.WINDRAW, wd) + entries(ListPicksStore.UNDER25, u25) + entries(ListPicksStore.KORNERS, kor) + replaced.flatMap { (src, l) -> entries(src, l) } + entries(ListPicksStore.CARDS, cds) + entries(ListPicksStore.BOOKINGS, bkp) + entries(ListPicksStore.TRENDS, trends) + entries(ListPicksStore.GOALSMIX, com.predictengines.app.data.GoalsMix.merge(o15, o25, u25)) +
                 entries(com.predictengines.app.data.CaptainPlanet.HIDDEN_SOURCE, captain)
         )
+        recordCopies()
         _state.update { it.copy(listEntries = listPicks.load().values.toList(), cpBans = repo.captainBans(), cpConfig = repo.loadCaptainConfig()) }
     }
 
@@ -2116,7 +2137,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             val n = withContext(Dispatchers.IO) {
                 try {
                     // Priwin decides each list's 50 games for Priwin Picks when the pack is made
-                    if (pack) com.predictengines.app.ui.lite.PublishedTop.refresh(_state.value)
+                    if (pack) { recordCopies(); com.predictengines.app.ui.lite.PublishedTop.refresh(_state.value); com.predictengines.app.data.CustomLists.publish() }
                     getApplication<Application>().contentResolver.openOutputStream(uri, "wt")?.use { backup.write(it, forPack = pack) }
                 } catch (e: Exception) {
                     null
@@ -2138,6 +2159,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     com.predictengines.app.data.SlipLayout.loadSaved()
                     com.predictengines.app.ui.lite.PublishedTop.loadSaved()
                     com.predictengines.app.data.SlipOdds.loadSaved()
+                    com.predictengines.app.data.CustomLists.loadSaved()
                     invalidateCache()
                     _state.update { it.copy(players = savedPlayers.players, answeredReds = savedPlayers.answered, news = savedPlayers.news, leagues = leagues, kryptoModes = repo.kryptoModes(), liteListModes = repo.liteListModes(), listChoices = repo.listChoices(), listChoiceNotes = repo.listChoiceNotes(), kryptoConfig = repo.loadKryptoConfig(), lokiConfig = repo.loadLokiConfig(), hiddenLeagues = repo.hiddenLeagues(), duplicateLeagues = repo.duplicateLeagues(), marks = marks, nameLinks = links, extras = extras, autoSettleFrom = repo.autoSettleFrom(), listEntries = listPicks.load().values.toList(), cpBans = repo.captainBans(), cpConfig = repo.loadCaptainConfig(), trendConfig = repo.loadTrendConfig(), postponed = repo.postponed(), bestOnly = repo.bestOnlyLists(), packAt = backup.packTime()) }
                     val start = leagues.firstOrNull { it.id == repo.lastLeagueId() } ?: leagues.first()

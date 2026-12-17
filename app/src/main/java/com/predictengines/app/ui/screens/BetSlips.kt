@@ -49,7 +49,7 @@ class BetActions(val added: Set<String>, val toggle: (Bet) -> Unit)
 
 val LocalBetActions = compositionLocalOf<BetActions?> { null }
 
-private fun sourceName(source: String) = if (source == com.predictengines.app.data.Trends.SOURCE) "Best mix" else com.predictengines.app.data.ListPicksStore.label(source)
+private fun sourceName(source: String) = if (com.predictengines.app.data.CustomLists.isCopy(source)) (com.predictengines.app.data.CustomLists.byId(source)?.name ?: "Copy") else if (source == com.predictengines.app.data.Trends.SOURCE) "Best mix" else com.predictengines.app.data.ListPicksStore.label(source)
 
 /** The slip as a trackable bet, with an id that stays the same for the same games and picks. */
 private fun slipBet(slip: Slips.Slip, source: String): Bet {
@@ -178,6 +178,17 @@ internal fun LazyListScope.flexItems(
                         }
                         TextButton(onClick = { com.predictengines.app.data.SlipLayout.editing[source] = false }) { Text("Done", color = WinGreen) }
                     } else TextButton(onClick = { change(baseLayout()); com.predictengines.app.data.SlipLayout.editing[source] = true }) { Text("Edit slips") }
+                    if (!editing && !com.predictengines.app.data.CustomLists.isCopy(source)) CopyButton { name ->
+                        val CL = com.predictengines.app.data.CustomLists
+                        val SL = com.predictengines.app.data.SlipLayout
+                        val FP = com.predictengines.app.data.FlexPlan
+                        val c = CL.create(name, source, week, shownLegs.map { SL.keyOf(it.pick) to it.pick.pick.key })
+                        val cs = CL.sourceOf(c.id)
+                        // the copy starts with the same slips and flex numbers as the list (a number is always set, so Priwin Picks can show it)
+                        SL.put(cs, SL.Layout(week, parts.map { p -> p.map { SL.keyOf(it.pick) } }, emptyList()))
+                        FP.setManual(cs, mine ?: flex ?: 3)
+                        for (i in 0..parts.size) FP.manual["$source#$i"]?.let { FP.setManual("$cs#$i", it) }
+                    }
                     if (layout != null) TextButton(onClick = { com.predictengines.app.data.SlipLayout.reset(source); com.predictengines.app.data.SlipLayout.editing[source] = false }) { Text("Back to automatic", color = TextMuted) }
                 }
                 if (layout != null) Text("Arranged by hand for this week. Priwin Picks shows the same slips after you publish the data pack.", style = MaterialTheme.typography.labelSmall, color = WinGreen)

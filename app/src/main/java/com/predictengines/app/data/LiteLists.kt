@@ -65,6 +65,6 @@ object LiteLists {
         ListPicksStore.H1O05 -> state.h1o05Picks
         ListPicksStore.H2O05 -> state.h2o05Picks
         ListPicksStore.TEAM13 -> state.teamGoalPicks
-        else -> emptyList()
+        else -> if (CustomLists.isCopy(source)) CustomLists.byId(source)?.let { CustomLists.picksOf(state, it) }.orEmpty() else emptyList()
     }
 }

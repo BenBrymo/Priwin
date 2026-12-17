@@ -178,7 +178,10 @@ internal fun packStale(state: AppUiState): Int? {
 @Composable
 fun LiteSlipsScreen(state: AppUiState, insights: LiteInsights?, onOpenPick: (TopPick) -> Unit) {
     val qualified = insights?.qualified ?: emptyMap()
-    val lists = com.predictengines.app.data.LiteLists.ALL.filter { it.second in qualified }
+    // lists shared from Priwin (copies with changed markets) always show, for the coming weeks
+    val thisMonday = ReportBuilder.weekStartOf(LocalDate.now().toString())?.toString().orEmpty()
+    val sharedCopies = com.predictengines.app.data.CustomLists.copies.values.filter { it.shared && it.week >= thisMonday }.sortedBy { it.id }.map { it.name to com.predictengines.app.data.CustomLists.sourceOf(it.id) }
+    val lists = com.predictengines.app.data.LiteLists.ALL.filter { it.second in qualified } + sharedCopies
     var sel by rememberSaveable { mutableIntStateOf(0) }
     val source = lists.getOrNull(sel.coerceIn(0, (lists.size - 1).coerceAtLeast(0)))?.second ?: Trends.SOURCE
     val picks = com.predictengines.app.data.LiteLists.picksOf(state, source)
