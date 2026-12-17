@@ -57,9 +57,24 @@ object ListChoices {
 
     fun unitOf(source: String) = if (source == ListPicksStore.BOOKINGS) 5.0 else 1.0
 
+    /** Lines the user picked by hand (not offered by the model): game id -> how often each team's games passed the line when it was picked. */
+    val custom = java.util.concurrent.ConcurrentHashMap<String, List<KornerTrend>>()
+    /** Set by the view model: (list, game, selection key) for a line of the user's own. */
+    var onChooseCustom: ((String, TopPick, String) -> Unit)? = null
+
+    fun encode(l: List<KornerTrend>): String = org.json.JSONArray().also { a -> l.forEach { t ->
+        a.put(org.json.JSONObject().put("k", t.key).put("l", t.label).put("h", t.k).put("n", t.n).put("t", t.note).put("e", t.near).put("a", t.avg).put("r", t.recent).put("b", t.early).put("c", t.recentN))
+    } }.toString()
+
+    fun decode(s: String): List<KornerTrend> = try {
+        val a = org.json.JSONArray(s)
+        (0 until a.length()).map { i -> a.getJSONObject(i).let { KornerTrend(it.getString("k"), it.getString("l"), it.getInt("h"), it.getInt("n"), it.getString("t"), it.getBoolean("e"), it.getDouble("a"), it.getDouble("r"), it.getDouble("b"), it.getInt("c")) } }
+    } catch (e: Exception) { emptyList() }
+
     /** The pick rebuilt for the chosen selection, or null when the game has no such line. */
     fun apply(source: String, tp: TopPick, key: String): TopPick? {
-        val o = KornersEngine.options(tp.pick.trends, emptySet(), 0, unitOf(source)).all.firstOrNull { it.key == key } ?: return null
+        val own = custom[id(source, tp)]?.takeIf { l -> l.isNotEmpty() && l.all { it.key == key } }
+        val o = KornersEngine.options(own ?: tp.pick.trends, emptySet(), 0, unitOf(source)).all.firstOrNull { it.key == key } ?: return null
         val votes = o.trends.map { ConsensusVote("$source ${it.k}/${it.n}", it.k * 100.0 / it.n) }
         return tp.copy(pick = tp.pick.copy(
             key = o.key, label = o.label + " · " + o.reasons.joinToString("; "), backers = votes,

@@ -41,7 +41,7 @@ object KornersEngine {
     }
 
     /** [homeSide]: the trends are for the home team at home (selections are about it and its opponent). */
-    private fun trends(team: String, other: String, homeSide: Boolean, matches: List<Match>, wide: Boolean): List<KornerTrend> {
+    private fun trends(team: String, other: String, homeSide: Boolean, matches: List<Match>, wide: Boolean, onlyKey: String? = null): List<KornerTrend> {
         val s = samples(team, homeSide, matches)
         val n = s.size
         if (n < MIN_GAMES) return emptyList()
@@ -58,18 +58,20 @@ object KornersEngine {
         fun add(key: String, label: String, note: String, avg: Double, line: Double, reach: Double, value: (Pair<Int, Int>) -> Int, test: (Pair<Int, Int>) -> Boolean) {
             val k = s.count(test)
             val mo = KornersEngine.momentum(s.map(value))
-            if (k * 2 > n) out.add(KornerTrend(key, label, k, n, note, Math.abs(line - avg) <= reach, avg, mo?.second ?: 0.0, mo?.third ?: 0.0, if (mo != null) 3 else 0))
+            if (onlyKey != null) { if (key != onlyKey) return } else if (k * 2 <= n) return
+            out.add(KornerTrend(key, label, k, n, note, Math.abs(line - avg) <= reach, avg, mo?.second ?: 0.0, mo?.third ?: 0.0, if (mo != null) 3 else 0))
         }
-        for (line in if (wide) WIDE_TOTAL else TOTAL_LINES) {
+        val oLine = onlyKey?.let { KEY.matchEntire(it)?.groupValues?.get(3)?.toDouble() }
+        for (line in if (oLine != null) listOf(oLine) else if (wide) WIDE_TOTAL else TOTAL_LINES) {
             add("C_O${fmt(line)}", "Match corners over ${fmt(line)}", "$team $where: match corners over ${fmt(line)}", avgTotal, line, 2.0, tot) { it.first + it.second > line }
             add("C_U${fmt(line)}", "Match corners under ${fmt(line)}", "$team $where: match corners under ${fmt(line)}", avgTotal, line, 2.0, tot) { it.first + it.second < line }
         }
-        for (line in if (wide) WIDE_SIDE else OWN_LINES) {
+        for (line in if (oLine != null) listOf(oLine) else if (wide) WIDE_SIDE else OWN_LINES) {
             val who = if (homeSide) team else team
             add("${ownKey}O${fmt(line)}", "$who corners over ${fmt(line)}", "$team $where: own corners over ${fmt(line)}", avgOwn, line, 1.5, own) { it.first > line }
             add("${ownKey}U${fmt(line)}", "$who corners under ${fmt(line)}", "$team $where: own corners under ${fmt(line)}", avgOwn, line, 1.5, own) { it.first < line }
         }
-        for (line in if (wide) WIDE_SIDE else OPP_LINES) {
+        for (line in if (oLine != null) listOf(oLine) else if (wide) WIDE_SIDE else OPP_LINES) {
             add("${oppKey}O${fmt(line)}", "$other corners over ${fmt(line)}", "$team $where: opponent corners over ${fmt(line)}", avgOpp, line, 1.5, opp) { it.second > line }
             add("${oppKey}U${fmt(line)}", "$other corners under ${fmt(line)}", "$team $where: opponent corners under ${fmt(line)}", avgOpp, line, 1.5, opp) { it.second < line }
         }
@@ -79,6 +81,10 @@ object KornersEngine {
     /** Every line of either team that passed (more than half of 5+ games), for the options shown on a game. */
     fun trendList(home: String, away: String, matches: List<Match>): List<KornerTrend> =
         trends(home, away, true, matches, wide = true) + trends(away, home, false, matches, wide = true)
+
+    /** A line the user picked by hand: how often each team's games passed it (any record, not only more than half), for the pick's reason. */
+    fun customTrends(home: String, away: String, matches: List<Match>, key: String): List<KornerTrend> =
+        trends(home, away, true, matches, wide = true, onlyKey = key) + trends(away, home, false, matches, wide = true, onlyKey = key)
 
     /** The game's tracked Korners selection: the obvious first pick from every line that passed, or null when neither team has a trend. */
     fun best(home: String, away: String, matches: List<Match>): CornerListPick? =

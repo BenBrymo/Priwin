@@ -323,6 +323,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         com.predictengines.app.data.ListChoices.onChoose = { source, tp, key -> chooseOption(source, tp, key) }
         viewModelScope.launch { kotlinx.coroutines.delay(60_000); autoBackupIfDue() }
         com.predictengines.app.data.ListChoices.onNotes = { id, notes -> setChoiceNotes(id, notes) }
+        com.predictengines.app.data.ListChoices.onChooseCustom = { source, tp, key -> chooseCustom(source, tp, key) }
+        loadCustomChoices()
         com.predictengines.app.data.FixtureOverview.fixtures = { l -> repo.loadFixtures(l) }
         com.predictengines.app.data.FixtureOverview.stamp = { l -> repo.fixtureStamp(l) }
         com.predictengines.app.data.SecondaryCheck.mainMatches = { l -> repo.loadMatchesMain(l) }
@@ -1548,8 +1550,32 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private fun loadCustomChoices() {
+        com.predictengines.app.data.ListChoices.custom.clear()
+        repo.listChoiceCustom().forEach { (id, s) -> com.predictengines.app.data.ListChoices.custom[id] = com.predictengines.app.data.ListChoices.decode(s) }
+    }
+
+    /** The user's own line for a game (not one the model offered): checks how often each team's games passed it, then chooses it. */
+    fun chooseCustom(source: String, tp: TopPick, key: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val league = _state.value.leagues.firstOrNull { it.id == tp.leagueId } ?: return@launch
+            val matches = matchesBefore(runCatching { repo.loadMatches(league) }.getOrDefault(emptyList()), tp.date)
+            val trends = when (source) {
+                ListPicksStore.CARDS -> com.predictengines.app.engine.CardsEngine.customTrends(com.predictengines.app.engine.CardsEngine.Mode.CARDS, tp.home, tp.away, matches, key)
+                ListPicksStore.BOOKINGS -> com.predictengines.app.engine.CardsEngine.customTrends(com.predictengines.app.engine.CardsEngine.Mode.POINTS, tp.home, tp.away, matches, key)
+                else -> com.predictengines.app.engine.KornersEngine.customTrends(tp.home, tp.away, matches, key)
+            }
+            if (trends.isEmpty()) { postMessage("Not enough past games with this data to check that line."); return@launch }
+            val id = com.predictengines.app.data.ListChoices.id(source, tp)
+            com.predictengines.app.data.ListChoices.custom[id] = trends
+            repo.setListChoiceCustom(id, com.predictengines.app.data.ListChoices.encode(trends))
+            chooseOption(source, tp, key)
+        }
+    }
+
     fun chooseOption(source: String, tp: TopPick, key: String?) {
         val gameId = com.predictengines.app.data.ListChoices.id(source, tp)
+        if (key == null) com.predictengines.app.data.ListChoices.custom.remove(gameId)
         val old = repo.listChoices()[gameId]
         val model = source + com.predictengines.app.data.ListChoices.MODEL
         viewModelScope.launch(Dispatchers.IO) {
@@ -2160,6 +2186,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     com.predictengines.app.ui.lite.PublishedTop.loadSaved()
                     com.predictengines.app.data.SlipOdds.loadSaved()
                     com.predictengines.app.data.CustomLists.loadSaved()
+                    loadCustomChoices()
                     invalidateCache()
                     _state.update { it.copy(players = savedPlayers.players, answeredReds = savedPlayers.answered, news = savedPlayers.news, leagues = leagues, kryptoModes = repo.kryptoModes(), liteListModes = repo.liteListModes(), listChoices = repo.listChoices(), listChoiceNotes = repo.listChoiceNotes(), kryptoConfig = repo.loadKryptoConfig(), lokiConfig = repo.loadLokiConfig(), hiddenLeagues = repo.hiddenLeagues(), duplicateLeagues = repo.duplicateLeagues(), marks = marks, nameLinks = links, extras = extras, autoSettleFrom = repo.autoSettleFrom(), listEntries = listPicks.load().values.toList(), cpBans = repo.captainBans(), cpConfig = repo.loadCaptainConfig(), trendConfig = repo.loadTrendConfig(), postponed = repo.postponed(), bestOnly = repo.bestOnlyLists(), packAt = backup.packTime()) }
                     val start = leagues.firstOrNull { it.id == repo.lastLeagueId() } ?: leagues.first()

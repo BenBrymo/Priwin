@@ -160,7 +160,15 @@ class LeagueRepository(context: Context) {
     }
 
     fun setListChoice(id: String, key: String?) {
-        if (key == null) prefs.edit().remove("choice_$id").remove("chnote_$id").apply() else prefs.edit().putString("choice_$id", key).apply()
+        if (key == null) prefs.edit().remove("choice_$id").remove("chnote_$id").remove("chcustom_$id").apply() else prefs.edit().putString("choice_$id", key).apply()
+    }
+
+    /** Lines the user picked by hand, with the record behind each: game id -> saved text (see ListChoices.encode). */
+    fun listChoiceCustom(): Map<String, String> =
+        prefs.all.filter { (k, v) -> k.startsWith("chcustom_") && v is String }.map { (k, v) -> k.removePrefix("chcustom_") to (v as String) }.toMap()
+
+    fun setListChoiceCustom(id: String, json: String?) {
+        if (json == null) prefs.edit().remove("chcustom_$id").apply() else prefs.edit().putString("chcustom_$id", json).apply()
     }
 
     fun setLiteListMode(source: String, mode: LiteLists.Mode) {

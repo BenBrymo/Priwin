@@ -5,6 +5,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -112,6 +115,18 @@ internal fun KornerOptions(tp: TopPick, source: String, choices: Map<String, Str
             opts.alternatives.forEach { optionRow(it, first, false) }
         }
     }
+    run {
+        val gk = com.predictengines.app.data.ListChoices.id(source, tp)
+        OwnLine(tp, source, gk) { ask = notes[gk].isNullOrEmpty() }
+        val own = com.predictengines.app.data.ListChoices.custom[gk]
+        if (chosen != null && own != null && own.isNotEmpty() && own.all { it.key == chosen }) {
+            val o = KornersEngine.options(own, emptySet(), 0, unit).all.firstOrNull()
+            if (o != null) {
+                Text("Your own line: ${o.label}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = IndigoPrimary, modifier = Modifier.padding(top = 6.dp))
+                o.reasons.forEach { Text(it, style = MaterialTheme.typography.labelSmall, color = DrawAmber) }
+            }
+        }
+    }
     if (chosen != null) {
         val gameKey = com.predictengines.app.data.ListChoices.id(source, tp)
         ChoiceReasons(gameKey, notes[gameKey].orEmpty(), prompt = ask, onPrompted = { ask = false })
@@ -132,4 +147,55 @@ internal fun KornerOptions(tp: TopPick, source: String, choices: Map<String, Str
         "All lines that passed (more than half of 5+ games): " + opts.all.joinToString(" · ") { o -> o.label.replace(" corners", "").replace(" cards", "").replace(" points", "") + " " + o.trends.joinToString("+") { "${it.k}/${it.n}" } },
         style = MaterialTheme.typography.labelSmall, color = TextMuted, modifier = Modifier.padding(top = 8.dp)
     )
+}
+
+
+/** "None of these? Pick my own line": any line for the match or for either team, Over or Under, within a sensible range. */
+@Composable
+private fun OwnLine(tp: TopPick, source: String, gameKey: String, onUsed: () -> Unit) {
+    val cards = source == com.predictengines.app.data.ListPicksStore.CARDS
+    val points = source == com.predictengines.app.data.ListPicksStore.BOOKINGS
+    val noun = when { cards -> "cards"; points -> "points"; else -> "corners" }
+    val prefixes = when { cards -> Triple("K_", "KC_H_", "KC_A_"); points -> Triple("P_", "PC_H_", "PC_A_"); else -> Triple("C_", "TC_H_", "TC_A_") }
+    val scopes = listOf("Match" to prefixes.first, tp.homeDisplay to prefixes.second, tp.awayDisplay to prefixes.third)
+    var open by rememberSaveable(gameKey + "own") { mutableStateOf(false) }
+    var scope by remember(gameKey) { mutableStateOf(0) }
+    var over by remember(gameKey) { mutableStateOf(true) }
+    var line by remember(gameKey, scope, over) { mutableStateOf<Double?>(null) }
+    Text(
+        if (open) "None of these? Pick my own line ▲" else "None of these? Pick my own line ▼",
+        style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = IndigoPrimary,
+        modifier = Modifier.clickable { open = !open }.padding(vertical = 6.dp)
+    )
+    if (!open) return
+    fun range(from: Double, to: Double, step: Double): List<Double> { val out = ArrayList<Double>(); var v = from; while (v <= to + 0.001) { out.add(v); v += step }; return out }
+    val lines = when {
+        cards -> if (scope == 0) range(2.5, 7.5, 1.0) else range(0.5, 4.5, 1.0)
+        points -> if (scope == 0) range(25.5, 75.5, 10.0) else range(5.5, 45.5, 10.0)
+        scope == 0 -> range(6.5, 11.5, 1.0)
+        over -> range(1.5, 9.5, 1.0)
+        else -> range(2.5, 9.5, 1.0)
+    }
+    LazyRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+        itemsIndexed(scopes) { i, s -> com.predictengines.app.ui.components.PillChip(s.first, scope == i, { scope = i }) }
+    }
+    androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+        com.predictengines.app.ui.components.PillChip("Over", over, { over = true })
+        com.predictengines.app.ui.components.PillChip("Under", !over, { over = false })
+    }
+    LazyRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+        items(lines) { l -> com.predictengines.app.ui.components.PillChip(String.format(java.util.Locale.US, "%.1f", l), line == l, { line = l }) }
+    }
+    val l = line
+    val who = if (scope == 0) "Match" else scopes[scope].first
+    Text(
+        if (l == null) "Choose a line." else "$who $noun ${if (over) "over" else "under"} ${String.format(java.util.Locale.US, "%.1f", l)}",
+        style = MaterialTheme.typography.bodySmall, color = TextPrimary, modifier = Modifier.padding(top = 6.dp)
+    )
+    TextButton(enabled = l != null, onClick = {
+        val key = scopes[scope].second + (if (over) "O" else "U") + String.format(java.util.Locale.US, "%.1f", l)
+        com.predictengines.app.data.ListChoices.onChooseCustom?.invoke(source, tp, key)
+        onUsed()
+        open = false
+    }) { Text("Use my own line", color = IndigoPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall) }
 }

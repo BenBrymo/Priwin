@@ -53,7 +53,7 @@ object CardsEngine {
         if (atHome && m.homeTeam == team) h to a else if (!atHome && m.awayTeam == team) a to h else null
     }
 
-    private fun trends(mode: Mode, team: String, other: String, homeSide: Boolean, matches: List<Match>, wide: Boolean): List<KornerTrend> {
+    private fun trends(mode: Mode, team: String, other: String, homeSide: Boolean, matches: List<Match>, wide: Boolean, onlyKey: String? = null): List<KornerTrend> {
         val s = samples(mode, team, homeSide, matches)
         val n = s.size
         if (n < MIN_GAMES) return emptyList()
@@ -72,13 +72,15 @@ object CardsEngine {
         fun add(key: String, label: String, note: String, avg: Double, line: Double, reach: Double, value: (Pair<Int, Int>) -> Int, test: (Pair<Int, Int>) -> Boolean) {
             val k = s.count(test)
             val mo = KornersEngine.momentum(s.map(value))
-            if (k * 2 > n) out.add(KornerTrend(key, label, k, n, note, Math.abs(line - avg) <= reach, avg, mo?.second ?: 0.0, mo?.third ?: 0.0, if (mo != null) 3 else 0))
+            if (onlyKey != null) { if (key != onlyKey) return } else if (k * 2 <= n) return
+            out.add(KornerTrend(key, label, k, n, note, Math.abs(line - avg) <= reach, avg, mo?.second ?: 0.0, mo?.third ?: 0.0, if (mo != null) 3 else 0))
         }
-        for (line in if (wide) mode.totalWide else mode.totalNarrow) {
+        val oLine = onlyKey?.let { Regex("([0-9]+\\.[0-9])$").find(it)?.groupValues?.get(1)?.toDouble() }
+        for (line in if (oLine != null) listOf(oLine) else if (wide) mode.totalWide else mode.totalNarrow) {
             add("${mode.total}O${fmt(line)}", "$matchName over ${fmt(line)}", "$team $where: ${matchName.lowercase()} over ${fmt(line)}", avgTotal, line, mode.reachTotal * 2, tot) { it.first + it.second > line }
             add("${mode.total}U${fmt(line)}", "$matchName under ${fmt(line)}", "$team $where: ${matchName.lowercase()} under ${fmt(line)}", avgTotal, line, mode.reachTotal * 2, tot) { it.first + it.second < line }
         }
-        for (line in if (wide) mode.sideWide else mode.sideNarrow) {
+        for (line in if (oLine != null) listOf(oLine) else if (wide) mode.sideWide else mode.sideNarrow) {
             add("${ownKey}O${fmt(line)}", "$team $noun over ${fmt(line)}", "$team $where: own $noun over ${fmt(line)}", avgOwn, line, mode.reachSide, own) { it.first > line }
             add("${ownKey}U${fmt(line)}", "$team $noun under ${fmt(line)}", "$team $where: own $noun under ${fmt(line)}", avgOwn, line, mode.reachSide, own) { it.first < line }
             add("${oppKey}O${fmt(line)}", "$other $noun over ${fmt(line)}", "$team $where: opponent $noun over ${fmt(line)}", avgOpp, line, mode.reachSide, opp) { it.second > line }
@@ -90,6 +92,10 @@ object CardsEngine {
     /** Every line of either team that passed (more than half of 5+ games), for the options shown on a game. */
     fun trendList(mode: Mode, home: String, away: String, matches: List<Match>): List<KornerTrend> =
         trends(mode, home, away, true, matches, wide = true) + trends(mode, away, home, false, matches, wide = true)
+
+    /** A line the user picked by hand: how often each team's games passed it (any record, not only more than half). */
+    fun customTrends(mode: Mode, home: String, away: String, matches: List<Match>, key: String): List<KornerTrend> =
+        trends(mode, home, away, true, matches, wide = true, onlyKey = key) + trends(mode, away, home, false, matches, wide = true, onlyKey = key)
 
     /** The game's tracked selection: the obvious first pick from every line that passed, or null when neither team has a trend. */
     fun best(mode: Mode, home: String, away: String, matches: List<Match>): CornerListPick? =
