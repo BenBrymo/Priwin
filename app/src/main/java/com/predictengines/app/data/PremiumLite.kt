@@ -74,7 +74,10 @@ object PremiumLite {
     private fun beforeThursday(today: LocalDate = today()) = today.dayOfWeek.value <= java.time.DayOfWeek.WEDNESDAY.value
 
     /** Free users do not see this week's slips and lists from Monday to Wednesday; they open for everyone on Thursday. */
-    fun locked(): Boolean = BuildConfig.LITE && appCtx != null && !isPremium() && (!TrustedClock.synced(appCtx!!) || beforeThursday())
+    fun locked(): Boolean = BuildConfig.LITE && appCtx != null && !isPremium() && (!TrustedClock.synced(appCtx!!) || beforeThursday() || !PackStamp.thursdayReady(EarlyPack.weekId(today())))
+
+    /** Thursday has come but the Thursday pack has not reached this phone yet. */
+    fun updating(): Boolean = appCtx != null && TrustedClock.synced(appCtx!!) && !beforeThursday()
 
     /** Premium members see the early list in the Handicap lists until Thursday's pack arrives. */
     fun useEarly(): Boolean = isPremium() && tops.isNotEmpty() && onlineWeek == EarlyPack.weekId(today()) && beforeThursday()

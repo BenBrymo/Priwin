@@ -141,7 +141,13 @@ internal fun LazyListScope.flexItems(
     var f0 = 0
     val autoParts = sizes.map { n -> legs.subList(f0, f0 + n).also { f0 += n } }
     val layout = com.predictengines.app.data.SlipLayout.current(source, week)
-    val (parts, outLegs) = if (layout != null) com.predictengines.app.data.SlipLayout.arrange(layout, legs) else (autoParts to emptyList<Slips.Leg>())
+    val (arranged, outLegs) = if (layout != null) com.predictengines.app.data.SlipLayout.arrange(layout, legs) else (autoParts to emptyList<Slips.Leg>())
+    // Priwin Picks: when Priwin switched some slips off, only the shared slips are shown, each with its original number
+    val sharedPub = if (com.predictengines.app.BuildConfig.LITE) com.predictengines.app.data.SlipSharing.current(source, week) else null
+    val byKeyAll = legs.associateBy { com.predictengines.app.data.SlipLayout.keyOf(it.pick) }
+    val parts = if (sharedPub != null) sharedPub.slips.map { (_, ks) -> ks.mapNotNull { byKeyAll[it] } } else arranged
+    val numbers = if (sharedPub != null) sharedPub.slips.map { it.first } else parts.indices.map { it + 1 }
+    val totalSlips = sharedPub?.total ?: parts.size
     val editing = !com.predictengines.app.BuildConfig.LITE && com.predictengines.app.data.SlipLayout.editing[source] == true
     fun baseLayout() = layout ?: com.predictengines.app.data.SlipLayout.Layout(week, autoParts.map { p -> p.map { com.predictengines.app.data.SlipLayout.keyOf(it.pick) } }, emptyList())
     fun change(l: com.predictengines.app.data.SlipLayout.Layout) = com.predictengines.app.data.SlipLayout.put(source, l)
@@ -154,6 +160,10 @@ internal fun LazyListScope.flexItems(
     val flex = listFlexOf(parts.firstOrNull()?.size ?: legs.size)
     val shownLegs = parts.flatten()
     item(key = "flexhead_$keyBase") {
+        if (!com.predictengines.app.BuildConfig.LITE && !com.predictengines.app.data.CustomLists.isCopy(source)) {
+            val keysNow = arranged.map { p -> p.map { com.predictengines.app.data.SlipLayout.keyOf(it.pick) } }
+            androidx.compose.runtime.SideEffect { com.predictengines.app.data.SlipSharing.sync(source, week, keysNow) }
+        }
         AppCard(
             title = "Flex plan",
             subtitle = when {
@@ -200,11 +210,20 @@ internal fun LazyListScope.flexItems(
     parts.forEachIndexed { i, part ->
         if (part.isEmpty() && !editing) return@forEachIndexed
         val n = part.size
+        val no = numbers[i]
         item(key = "flex_${keyBase}_$i") {
             Column {
-                if (part.isNotEmpty()) BetSlipCard(Slips.Slip(i + 1, part, n), source, state, onOpen, listName, flex = flexOf(n, i + 1), titleOverride = "Part ${i + 1} of ${parts.size} · $n picks")
-                else Text("Part ${i + 1} of ${parts.size} · empty", style = MaterialTheme.typography.titleSmall, color = TextMuted)
-                if (!com.predictengines.app.BuildConfig.LITE && n > 0) FlexStepper(slipKey(i + 1), flexOf(n, i + 1) ?: 3, listFlexOf(n), isMine = slipMine(i + 1) != null, resetLabel = "Use list flex")
+                if (part.isNotEmpty()) BetSlipCard(Slips.Slip(no, part, n), source, state, onOpen, listName, flex = flexOf(n, no), titleOverride = "Part $no of $totalSlips · $n picks")
+                else Text("Part $no of $totalSlips · empty", style = MaterialTheme.typography.titleSmall, color = TextMuted)
+                if (!com.predictengines.app.BuildConfig.LITE && n > 0) FlexStepper(slipKey(no), flexOf(n, no) ?: 3, listFlexOf(n), isMine = slipMine(no) != null, resetLabel = "Use list flex")
+                if (!com.predictengines.app.BuildConfig.LITE && n > 0 && !com.predictengines.app.data.CustomLists.isCopy(source)) {
+                    val SS = com.predictengines.app.data.SlipSharing
+                    val on = !SS.isOff(source, week, no)
+                    androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.material3.Switch(checked = on, onCheckedChange = { SS.setOff(source, week, no, !it) })
+                        Text(if (on) "Shared with Priwin Picks" else "Not shared (left out of Priwin Picks and the early pack)", style = MaterialTheme.typography.labelMedium, color = if (on) WinGreen else DrawAmber, modifier = Modifier.padding(start = 8.dp))
+                    }
+                }
                 if (editing) SlipEditor(part, i, parts.size, onChange = { f -> change(f(baseLayout())) })
             }
         }
@@ -404,6 +423,7 @@ private fun BetSlipCard(slip: Slips.Slip, source: String, state: AppUiState, onO
             )
         }
         SlipOddsRow(oddsKey, sportyOdds, endedCount)
+        SlipCodeRow(oddsKey, com.predictengines.app.data.SlipCodes.codes[oddsKey], endedCount)
         if (bets != null && endedCount < slip.legs.size) {
             Spacer(Modifier.height(6.dp))
             val ctx = androidx.compose.ui.platform.LocalContext.current
@@ -481,6 +501,30 @@ internal fun FlexWeekLine(state: AppUiState, source: String, picks: List<TopPick
     }
 }
 
+
+/** Priwin: type the slip's Sportybet booking code. Priwin Picks: shows it with a Copy button when Priwin shared it. */
+@Composable
+private fun SlipCodeRow(key: String, value: String?, ended: Int = 0) {
+    if (!com.predictengines.app.BuildConfig.LITE) {
+        var text by remember(key) { mutableStateOf(value.orEmpty()) }
+        androidx.compose.material3.OutlinedTextField(
+            value = text,
+            onValueChange = { t -> text = t.filter { c -> c.isLetterOrDigit() }.take(20).uppercase(); com.predictengines.app.data.SlipCodes.set(key, text) },
+            label = { Text("Sportybet code (shared with Priwin Picks)") }, singleLine = true,
+            modifier = Modifier.fillMaxWidth().padding(top = 6.dp)
+        )
+    } else if (!value.isNullOrBlank()) {
+        val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+        var copied by remember(key) { mutableStateOf(false) }
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text("$value · Sportybet code", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = TextPrimary)
+                if (ended > 0) Text("$ended ${if (ended == 1) "game has" else "games have"} already started. Sportybet leaves started games out of the code.", style = MaterialTheme.typography.labelSmall, color = DrawAmber)
+            }
+            TextButton(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(value)); copied = true }) { Text(if (copied) "Copied" else "Copy", color = WinGreen) }
+        }
+    }
+}
 
 /** Priwin: type the slip's total odds from Sportybet. Priwin Picks: shows them when Priwin shared them. */
 @Composable

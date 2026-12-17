@@ -46,7 +46,12 @@ internal fun EarlyPackCard(state: AppUiState) {
     val week = remember { EarlyPack.weekId() }
     val enabled = remember(state.leagues, state.handicapPicks) { state.leagues.filter { SecondaryCheck.enabled(it.id) }.map { it.name } }
     val split by produceState<EarlyPack.Split?>(null, state.handicapPicks, state.leagues, state.topPicksLoading) {
-        if (!state.topPicksLoading) value = withContext(Dispatchers.IO) { EarlyPack.split(state.handicapPicks, FixtureOverview.upcoming(state.leagues)) }
+        if (!state.topPicksLoading) value = withContext(Dispatchers.IO) {
+            // slips switched off in the Handicap list are left out of the early pack too, and then the 50 limit does not apply
+            val off = com.predictengines.app.data.SlipSharing.offKeys(com.predictengines.app.data.ListPicksStore.HANDICAP, week)
+            val picks = if (off.isEmpty()) state.handicapPicks else state.handicapPicks.filter { com.predictengines.app.data.SlipLayout.keyOf(it) !in off }
+            EarlyPack.split(picks, FixtureOverview.upcoming(state.leagues), cap = if (off.isEmpty()) EarlyPack.MAX_EARLY else Int.MAX_VALUE)
+        }
     }
     var message by remember { mutableStateOf<String?>(null) }
     val saver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri: Uri? ->

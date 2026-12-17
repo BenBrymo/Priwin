@@ -33,6 +33,12 @@ object PublishedTop {
         for ((_, source) in LiteLists.ALL) {
             // left out of the 50: games removed by hand, games that already have a result, and games that kicked off or kick off within 10 minutes
             // (they may have started by the time the picks reach Priwin Picks). The 50 is then filled with the next games in Priwin's order.
+            // slips switched off by hand: only the games of the slips left on are shared, with no 50 limit
+            val sp = com.predictengines.app.data.SlipSharing.pub[source]
+            if (sp != null) {
+                o.put(source, JSONObject().put("w", sp.week).put("k", JSONArray(sp.slips.flatMap { it.second })))
+                continue
+            }
             val picks = LiteLists.picksOf(state, source).filter { tp ->
                 !SlipLayout.isOut(source, tp) &&
                     !com.predictengines.app.data.DateUtils.hasStarted(tp.date, tp.time, graceMinutes = 10) &&

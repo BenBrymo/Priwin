@@ -172,7 +172,7 @@ private fun OwnLine(tp: TopPick, source: String, gameKey: String, onUsed: () -> 
     val lines = when {
         cards -> if (scope == 0) range(2.5, 7.5, 1.0) else range(0.5, 4.5, 1.0)
         points -> if (scope == 0) range(25.5, 75.5, 10.0) else range(5.5, 45.5, 10.0)
-        scope == 0 -> range(6.5, 11.5, 1.0)
+        scope == 0 -> if (over) range(6.5, 11.5, 1.0) else range(6.5, 12.5, 1.0)
         over -> range(1.5, 9.5, 1.0)
         else -> range(2.5, 9.5, 1.0)
     }

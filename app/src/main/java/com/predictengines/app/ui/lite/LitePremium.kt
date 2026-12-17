@@ -247,6 +247,7 @@ fun LockedGate(modifier: Modifier = Modifier, compact: Boolean = false, content:
     if (!PremiumLite.locked()) { content(); return }
     val days = PremiumLite.daysToThursday()
     val synced = com.predictengines.app.data.TrustedClock.synced(ctx)
+    val updating = PremiumLite.updating()
     val glass = androidx.compose.ui.graphics.Brush.linearGradient(
         listOf(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.10f), androidx.compose.ui.graphics.Color.Transparent, androidx.compose.ui.graphics.Color.White.copy(alpha = 0.06f))
     )
@@ -265,7 +266,7 @@ fun LockedGate(modifier: Modifier = Modifier, compact: Boolean = false, content:
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Icon(Icons.Filled.Lock, contentDescription = "Locked", tint = DrawAmber)
-                if (synced) ThursdayCountdown(MaterialTheme.typography.titleMedium) else Text("Go online once", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+                if (updating) Text("Thursday's slips are being updated. Check back soon.", style = MaterialTheme.typography.bodyMedium, color = TextPrimary, modifier = Modifier.widthIn(max = 220.dp)) else if (synced) ThursdayCountdown(MaterialTheme.typography.titleMedium) else Text("Go online once", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
                 UnlockButton()
             } else Column(
                 Modifier.padding(24.dp).clip(RoundedCornerShape(20.dp)).background(CardSurface).padding(24.dp),
@@ -273,7 +274,7 @@ fun LockedGate(modifier: Modifier = Modifier, compact: Boolean = false, content:
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Icon(Icons.Filled.Lock, contentDescription = "Locked", tint = DrawAmber, modifier = Modifier.size(44.dp))
-                if (synced) ThursdayCountdown(MaterialTheme.typography.headlineMedium) else Text("Go online once", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+                if (updating) Text("Thursday's slips are being updated. Check back soon.", style = MaterialTheme.typography.titleMedium, color = TextPrimary, textAlign = androidx.compose.ui.text.style.TextAlign.Center) else if (synced) ThursdayCountdown(MaterialTheme.typography.headlineMedium) else Text("Go online once", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
                 UnlockButton()
             }
         }

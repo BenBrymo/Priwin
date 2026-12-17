@@ -70,7 +70,7 @@ object EarlyPack {
      * Part 1 (Monday): every game in the next 7 days, but only each team's FIRST game of the week, at most 50 in the list's
      * order. A team's second game is left out and comes with Thursday's pack (Part 2).
      */
-    fun split(picks: List<TopPick>, games: List<FixtureOverview.Game>, today: LocalDate = LocalDate.now()): Split {
+    fun split(picks: List<TopPick>, games: List<FixtureOverview.Game>, today: LocalDate = LocalDate.now(), cap: Int = MAX_EARLY): Split {
         val last = today.plusDays(6)
         val locked = ArrayList<TopPick>()
         val held = ArrayList<TopPick>()
@@ -85,7 +85,7 @@ object EarlyPack {
             if (earlier) held.add(p) else locked.add(p)
         }
         // the same 50-game limit as Priwin Picks; games past it simply wait for Thursday
-        return Split(locked.take(MAX_EARLY), held + locked.drop(MAX_EARLY))
+        return Split(locked.take(cap), held + locked.drop(cap))
     }
 
     // ---- the locked file -------------------------------------------------------------------------
