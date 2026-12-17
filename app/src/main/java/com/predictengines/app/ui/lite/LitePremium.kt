@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -266,7 +267,7 @@ fun LockedGate(modifier: Modifier = Modifier, compact: Boolean = false, content:
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Icon(Icons.Filled.Lock, contentDescription = "Locked", tint = DrawAmber)
-                if (updating) Text("Thursday's slips are being updated. Check back soon.", style = MaterialTheme.typography.bodyMedium, color = TextPrimary, modifier = Modifier.widthIn(max = 220.dp)) else if (synced) ThursdayCountdown(MaterialTheme.typography.titleMedium) else Text("Go online once", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+                if (updating) Text("Thursday's slips are being updated. Check back soon.", style = MaterialTheme.typography.bodyMedium, color = TextPrimary, modifier = Modifier.width(220.dp)) else if (synced) ThursdayCountdown(MaterialTheme.typography.titleMedium) else Text("Go online once", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
                 UnlockButton()
             } else Column(
                 Modifier.padding(24.dp).clip(RoundedCornerShape(20.dp)).background(CardSurface).padding(24.dp),
