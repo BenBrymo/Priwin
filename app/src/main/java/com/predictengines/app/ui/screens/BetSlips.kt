@@ -317,7 +317,7 @@ private fun FlexStepper(source: String, value: Int, suggested: Int?, isMine: Boo
 @Composable
 private fun BetSlipCard(slip: Slips.Slip, source: String, state: AppUiState, onOpen: (TopPick) -> Unit, listName: String = source, flex: Int? = null, titleOverride: String? = null) {
     val strongHere = state.strongLeagues[listName].orEmpty()
-    val twice = if (com.predictengines.app.BuildConfig.LITE) emptySet() else com.predictengines.app.data.PlaysTwice.warned(state, listName)
+    val twice: Map<String, String> = if (com.predictengines.app.BuildConfig.LITE) emptyMap() else com.predictengines.app.data.PlaysTwice.warned(state, listName)
     fun correct(tp: TopPick) = state.marks[PredictionRecord.idOf(tp.leagueId, tp.date, tp.home, tp.away, source, tp.pick.key)]?.correct
     val played = slip.legs.map { DateUtils.isPlayed(it.pick.date, it.pick.time) }
     val allPlayed = played.all { it }
@@ -374,7 +374,7 @@ private fun BetSlipCard(slip: Slips.Slip, source: String, state: AppUiState, onO
                         KornerOptions(tp, source, state.listChoices, state.listChoiceNotes)
                     }
                     Text(tp.leagueName + " · " + DateUtils.kickoffLabelWithYear(tp.date, tp.time), style = MaterialTheme.typography.labelSmall, color = TextMuted)
-                    if (!com.predictengines.app.BuildConfig.LITE && com.predictengines.app.data.SlipLayout.keyOf(tp) in twice) Text("⚠ " + com.predictengines.app.data.PlaysTwice.MESSAGE, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = DrawAmber)
+                    if (!com.predictengines.app.BuildConfig.LITE && com.predictengines.app.data.SlipLayout.keyOf(tp) in twice) Text("⚠ " + com.predictengines.app.data.PlaysTwice.message(twice[com.predictengines.app.data.SlipLayout.keyOf(tp)].orEmpty()), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = DrawAmber)
                     if (!com.predictengines.app.BuildConfig.LITE && tp.leagueId in strongHere) Text("Top league", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = WinGreen)
                     else if (!com.predictengines.app.BuildConfig.LITE && listName in com.predictengines.app.data.ListPicksStore.GROUPS) Text("Not proven yet · league doesn't meet the rule", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = DrawAmber)
                 }
