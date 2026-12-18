@@ -349,6 +349,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         com.predictengines.app.data.PackStamp.loadSaved()
         com.predictengines.app.data.SlipSharing.loadSaved()
         com.predictengines.app.data.SlipSnapshots.loadSaved()
+        com.predictengines.app.data.FixtureTimes.loadSaved()
+        com.predictengines.app.data.FixtureTimes.onChanged = {
+            val sel = _state.value.selected
+            if (sel != null) reloadKeepingView(sel) else invalidateCache()
+            topCache = null
+            refreshTopPicks()
+        }
         com.predictengines.app.data.CustomLists.loadSaved()
         com.predictengines.app.data.CustomLists.onChange = { viewModelScope.launch(Dispatchers.IO) { recordCopies() } }
         com.predictengines.app.data.EarlyPack.load = { k -> repo.secPref(k) }
@@ -2207,6 +2214,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     com.predictengines.app.data.PackStamp.loadSaved()
                     com.predictengines.app.data.SlipSharing.loadSaved()
                     com.predictengines.app.data.SlipSnapshots.loadSaved()
+                    com.predictengines.app.data.FixtureTimes.loadSaved()
                     com.predictengines.app.data.CustomLists.loadSaved()
                     loadCustomChoices()
                     invalidateCache()

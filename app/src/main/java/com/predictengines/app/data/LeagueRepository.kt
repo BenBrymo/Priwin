@@ -595,7 +595,7 @@ class LeagueRepository(context: Context) {
             f.exists() -> f.readText(Charsets.UTF_8)
             else -> readAsset(builtInFixturesPath(league)) ?: return emptyList()
         }
-        return CsvParser.parseFixtures(text).rows
+        return CsvParser.parseFixtures(text).rows.map { FixtureTimes.apply(league.id, it) }
     }
 
     fun hasBuiltInFixtures(league: League): Boolean = builtInFixturesPath(league) != null
@@ -989,7 +989,7 @@ class LeagueRepository(context: Context) {
         const val KEY_AUTO_SETTLE = "auto_settle_from"
         const val KEY_STATS_INFO = "info_stats"
         const val BUILT_IN_STATS = "stats/statschecker_2026_2027.csv"
-        const val CACHE_VERSION = 24
+        const val CACHE_VERSION = 25
         const val MAX_FILE_BYTES = 20 * 1024 * 1024
     }
 }

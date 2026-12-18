@@ -104,7 +104,7 @@ class BackupManager(context: Context) {
                 }
             }
             val p = JSONObject()
-            for ((k, v) in prefs.all) if (v is String && !(forPack && (k.startsWith("early_") || (k.startsWith("flex_") && k != "flex_manual" && k != "flex_layout" && k != "flex_top50" && k != "flex_odds" && k != "flex_copies_pub" && k != "flex_stamp" && k != "flex_codes" && k != "flex_pub_slips"))) && (k == KEY_CUSTOM || (k.startsWith("krypto_") || (k.startsWith("loki_") || k.startsWith("trend_") || k.startsWith("cp_") || k.startsWith("results_") || k.startsWith("post_") || k.startsWith("lite_list_") || k.startsWith("choice_") || k.startsWith("chnote_") || k.startsWith("chcustom_") || k.startsWith("sec_") || k.startsWith("early_") || k.startsWith("flex_"))) || k == KEY_HIDDEN || k == KEY_LAST || k == KEY_AUTO || k.startsWith("info_"))) p.put(k, v)
+            for ((k, v) in prefs.all) if (v is String && !(forPack && (k.startsWith("early_") || (k.startsWith("flex_") && k != "flex_manual" && k != "flex_layout" && k != "flex_top50" && k != "flex_odds" && k != "flex_copies_pub" && k != "flex_stamp" && k != "flex_times" && k != "flex_codes" && k != "flex_pub_slips"))) && (k == KEY_CUSTOM || (k.startsWith("krypto_") || (k.startsWith("loki_") || k.startsWith("trend_") || k.startsWith("cp_") || k.startsWith("results_") || k.startsWith("post_") || k.startsWith("lite_list_") || k.startsWith("choice_") || k.startsWith("chnote_") || k.startsWith("chcustom_") || k.startsWith("sec_") || k.startsWith("early_") || k.startsWith("flex_"))) || k == KEY_HIDDEN || k == KEY_LAST || k == KEY_AUTO || k.startsWith("info_"))) p.put(k, v)
             put(PREFS_FILE, p.toString().toByteArray())
         }
         return count

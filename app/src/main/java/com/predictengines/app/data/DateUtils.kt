@@ -45,6 +45,8 @@ object DateUtils {
         if (p.size < 2) return null
         val h = p[0].toIntOrNull() ?: return null
         val m = p[1].take(2).toIntOrNull() ?: return null
+        // 00:00 is what a fixtures file gives when it does not know the time: treated as no time (not ended until the day is over)
+        if (h == 0 && m == 0) return null
         return h * 60 + m
     }
 
@@ -84,13 +86,15 @@ object DateUtils {
     fun kickoffLabelWithYear(date: String, time: String): String {
         val d = parse(date)
         val day = d?.format(DateTimeFormatter.ofPattern("EEE d MMM yyyy", Locale.getDefault())) ?: date
-        return listOf(day, time).filter { it.isNotBlank() }.joinToString(" · ")
+        return listOf(day, shownTime(time)).filter { it.isNotBlank() }.joinToString(" · ")
     }
+
+    private fun shownTime(time: String) = if (time.isNotBlank() && minutesOf(time) == null) "time TBC" else time
 
     /** Short kickoff label, e.g. "Sat 17 Oct · 15:00". */
     fun kickoffLabel(date: String, time: String): String {
         val d = parse(date)
         val day = d?.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault())) ?: date
-        return listOf(day, time).filter { it.isNotBlank() }.joinToString(" · ")
+        return listOf(day, shownTime(time)).filter { it.isNotBlank() }.joinToString(" · ")
     }
 }

@@ -859,6 +859,7 @@ private fun ResultsEntry(
                     )
                     Spacer(Modifier.height(10.dp))
                     PrimaryButton(text = "Add result", onClick = { scoring = fx }, color = WinGreen)
+                    EditTimeButton(state.selected?.id.orEmpty(), fx.fixture.date, fx.fixture.homeTeam, fx.fixture.awayTeam, fx.fixture.time)
                     TextButton(onClick = { onPostpone(fx.id, true) }) { Text("Mark postponed", color = DrawAmber) }
                 }
             }
@@ -1271,6 +1272,7 @@ private fun FixtureCard(
             }
         }
 
+        EditTimeButton(leagueId, item.fixture.date, item.fixture.homeTeam, item.fixture.awayTeam, item.fixture.time)
         if (postponeLabel != null) {
             TextButton(onClick = onPostpone) { Text(postponeLabel, color = DrawAmber) }
         }
