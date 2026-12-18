@@ -458,6 +458,8 @@ fun DataScreen(
 
         EarlyPackCard(state)
 
+        SavedWeeksCard(state)
+
         AppCard(
             title = "Backup & restore",
             subtitle = "Ticks and reports, name links, added scores, stats edits and loaded files in one file. Make one before uninstalling or changing phone. \"Publish data pack\" makes the same file for Priwin Picks: upload it to the pack link the Priwin Picks app reads.",

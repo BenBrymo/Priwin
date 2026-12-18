@@ -348,6 +348,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         com.predictengines.app.data.SlipCodes.loadSaved()
         com.predictengines.app.data.PackStamp.loadSaved()
         com.predictengines.app.data.SlipSharing.loadSaved()
+        com.predictengines.app.data.SlipSnapshots.loadSaved()
         com.predictengines.app.data.CustomLists.loadSaved()
         com.predictengines.app.data.CustomLists.onChange = { viewModelScope.launch(Dispatchers.IO) { recordCopies() } }
         com.predictengines.app.data.EarlyPack.load = { k -> repo.secPref(k) }
@@ -2180,7 +2181,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             val n = withContext(Dispatchers.IO) {
                 try {
                     // Priwin decides each list's 50 games for Priwin Picks when the pack is made
-                    if (pack) { recordCopies(); com.predictengines.app.data.PackStamp.write(); com.predictengines.app.ui.lite.PublishedTop.refresh(_state.value); com.predictengines.app.data.CustomLists.publish() }
+                    if (pack) { recordCopies(); com.predictengines.app.data.PackStamp.write(); com.predictengines.app.ui.lite.PublishedTop.refresh(_state.value); com.predictengines.app.data.SlipSnapshots.autoSave(_state.value); com.predictengines.app.data.CustomLists.publish() }
                     getApplication<Application>().contentResolver.openOutputStream(uri, "wt")?.use { backup.write(it, forPack = pack) }
                 } catch (e: Exception) {
                     null
@@ -2205,6 +2206,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     com.predictengines.app.data.SlipCodes.loadSaved()
                     com.predictengines.app.data.PackStamp.loadSaved()
                     com.predictengines.app.data.SlipSharing.loadSaved()
+                    com.predictengines.app.data.SlipSnapshots.loadSaved()
                     com.predictengines.app.data.CustomLists.loadSaved()
                     loadCustomChoices()
                     invalidateCache()

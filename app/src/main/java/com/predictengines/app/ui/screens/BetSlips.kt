@@ -467,7 +467,13 @@ private fun BetSlipCard(slip: Slips.Slip, source: String, state: AppUiState, onO
                 }) { Text("Bookmark slip", color = WinGreen) }
             }
         }
-        TextButton(onClick = { SlipFold.set(foldCtx, foldKey, !hidden) }) { Text(if (hidden) "Show slip ▼" else "Hide slip ▲", color = TextMuted) }
+        Row {
+            TextButton(onClick = { SlipFold.set(foldCtx, foldKey, !hidden) }) { Text(if (hidden) "Show slip ▼" else "Hide slip ▲", color = TextMuted) }
+            if (!com.predictengines.app.BuildConfig.LITE && !hidden) {
+                var saved by remember(foldKey) { mutableStateOf(false) }
+                TextButton(onClick = { com.predictengines.app.data.SlipSnapshots.saveSlip(source, slip.number, slip.legs.map { it.pick }); saved = true }) { Text(if (saved) "Saved ✓" else "Save this slip", color = WinGreen) }
+            }
+        }
     }
     }
 }
