@@ -10,6 +10,9 @@ object ReleaseNotes {
     class Note(val version: String, val pro: List<String>, val lite: List<String>)
 
     val ALL = listOf(
+        Note("25.5",
+            pro = emptyList(),
+            lite = listOf("New: a notification with sound reaches your phone within about a minute of new slips being published, even when the app is closed.")),
         Note("25.4",
             pro = emptyList(),
             lite = listOf(

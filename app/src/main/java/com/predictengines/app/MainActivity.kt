@@ -21,6 +21,9 @@ class MainActivity : ComponentActivity() {
 
     private val viewModel: AppViewModel by viewModels()
 
+    override fun onStart() { super.onStart(); com.predictengines.app.reminders.PackWatch.appVisible = true }
+    override fun onStop() { com.predictengines.app.reminders.PackWatch.appVisible = false; super.onStop() }
+
     private val askNotif = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -37,6 +40,7 @@ class MainActivity : ComponentActivity() {
         if (BuildConfig.LITE) {
             // look for new slips in the background, and ask once for the right to show a notification
             com.predictengines.app.reminders.PackWatch.schedule(this)
+            com.predictengines.app.push.Push.start(this)
             if (android.os.Build.VERSION.SDK_INT >= 33 && !com.predictengines.app.reminders.PackWatch.canNotify(this)) {
                 val sp = getSharedPreferences("pack_notify", MODE_PRIVATE)
                 if (!sp.getBoolean("asked", false)) {

@@ -55,6 +55,21 @@ object PackWatch {
         else -> null
     }
 
+    /** True while the app is on screen (set by the main screen), so a push does not also show a notification on top of it. */
+    @Volatile var appVisible = false
+
+    /** A push said a pack for [week] and [part] was published: tell this reader, once, with a notification (not while the app is open). */
+    fun onPush(c: Context, week: String, part: Int) {
+        val id = "$week|$part"
+        val p = prefs(c)
+        if (p.getString("notified", null) == id) return
+        if (week != EarlyPack.weekId(TrustedClock.today(c))) return
+        val premium = PremiumLite.status(c) is PremiumLite.Status.Active
+        val w = words(premium, part) ?: return
+        p.edit().putString("notified", id).apply()
+        if (!appVisible) notify(c, w.second)
+    }
+
     class Celebration(val part: Int, val premium: Boolean)
 
     /** In the app, right after a new pack was installed: what to celebrate (once per pack), or null when this reader has nothing new to see. */
