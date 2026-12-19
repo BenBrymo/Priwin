@@ -454,6 +454,8 @@ fun DataScreen(
 
         MemoryCard()
 
+        ReleaseNotesCard()
+
         ContactCard()
 
         EarlyPackCard(state)

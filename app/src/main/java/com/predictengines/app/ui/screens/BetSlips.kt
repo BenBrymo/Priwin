@@ -163,6 +163,7 @@ internal fun LazyListScope.flexItems(
         val foldCtx2 = androidx.compose.ui.platform.LocalContext.current
         val foldKeys = numbers.map { SlipFold.key(source, it, false) } + (if (parts.size > 1) listOf(SlipFold.key(source, 1, true)) else emptyList())
         val allHidden = foldKeys.all { SlipFold.isHidden(foldCtx2, it) }
+        if (!com.predictengines.app.BuildConfig.LITE) TextButton(onClick = { com.predictengines.app.data.ListRefresh.run?.invoke() }) { Text("Refresh all weeks ⟳", color = TextMuted) }
         TextButton(onClick = { foldKeys.forEach { SlipFold.set(foldCtx2, it, !allHidden) } }) { Text(if (allHidden) "Show all slips ▼" else "Hide all slips ▲", color = TextMuted) }
         if (!com.predictengines.app.BuildConfig.LITE && com.predictengines.app.data.ListChoices.paused(source) && com.predictengines.app.data.ListChoices.pending.isNotEmpty()) {
             com.predictengines.app.ui.components.PrimaryButton(text = "Finished picks edit (${com.predictengines.app.data.ListChoices.pending.size} edited)", onClick = { com.predictengines.app.data.ListChoices.onFinish?.invoke() })

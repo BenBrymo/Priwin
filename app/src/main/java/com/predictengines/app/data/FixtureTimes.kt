@@ -17,6 +17,10 @@ object FixtureTimes {
     private val map = ConcurrentHashMap<String, String>()
     /** Set by the view model: reloads the lists after a change. */
     var onChanged: (() -> Unit)? = null
+    /** The league whose dates were changed last (read by [onChanged]). */
+    @Volatile var lastLeague: String = ""
+    /** Set by the view model: shows a short message when a background save finishes. */
+    var onSaved: ((Int) -> Unit)? = null
     /** Set by the view model: moves a game's picks, ticks and choices when its date changes (league, old date, new date, home, away as in the matches file). */
     var onMoved: ((String, String, String, String, String) -> Unit)? = null
 
@@ -101,7 +105,7 @@ object FixtureTimes {
     fun setMany(league: String, games: List<Game>, date: String, time: String, onlyUnknownTime: Boolean) {
         val nd = date.trim().let { if (it.isBlank()) "" else parseDate(it) ?: return }
         val nt = normTime(time).let { if (it.isBlank()) "" else if (valid(it)) it else return }
-        val moves = ArrayList<Game>()
+        val moves = ArrayList<Pair<Game, String>>()
         for (g in games) {
             val file = fileDateOf(league, g.shownDate, g.home, g.away)
             val k = key(league, file, g.home, g.away)
@@ -110,10 +114,11 @@ object FixtureTimes {
             val d = nd.ifBlank { old.first }
             // an edit that says what the file says is no edit
             map[k] = "$d|$t"
-            if (d.isNotBlank() && d != g.shownDate) moves += g
+            if (d.isNotBlank() && d != g.shownDate) moves += (g to d)
         }
         persist()
-        for (g in moves) onMoved?.invoke(league, g.shownDate, nd, g.mHome, g.mAway)
+        for ((g, d) in moves) onMoved?.invoke(league, g.shownDate, d, g.mHome, g.mAway)
+        lastLeague = league
         onChanged?.invoke()
     }
 
@@ -122,6 +127,26 @@ object FixtureTimes {
         val had = map.remove(key(league, file, home, away))
         persist()
         if (had != null && file != shownDate) onMoved?.invoke(league, shownDate, file, mHome, mAway)
+        lastLeague = league
         onChanged?.invoke()
+    }
+
+    /** Same as [setMany] but off the main thread, so the screen never freezes while many games move. */
+    fun setManyAsync(league: String, games: List<Game>, date: String, time: String, onlyUnknownTime: Boolean) {
+        val list = games.toList()
+        kotlin.concurrent.thread(name = "fixture-times") {
+            try { setMany(league, list, date, time, onlyUnknownTime) } catch (e: Exception) { }
+            onSaved?.invoke(list.size)
+        }
+    }
+
+    fun setAsync(league: String, shownDate: String, home: String, away: String, mHome: String, mAway: String, date: String, time: String) =
+        setManyAsync(league, listOf(Game(shownDate, home, away, mHome, mAway)), date, time, onlyUnknownTime = false)
+
+    fun resetAsync(league: String, shownDate: String, home: String, away: String, mHome: String, mAway: String) {
+        kotlin.concurrent.thread(name = "fixture-times") {
+            try { reset(league, shownDate, home, away, mHome, mAway) } catch (e: Exception) { }
+            onSaved?.invoke(1)
+        }
     }
 }

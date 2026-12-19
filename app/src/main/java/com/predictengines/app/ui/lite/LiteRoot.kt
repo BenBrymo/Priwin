@@ -124,6 +124,7 @@ fun LiteRoot(vm: AppViewModel) {
 
     val state by vm.state.collectAsState()
     com.predictengines.app.ui.screens.StakePlanPrompt(state)
+    com.predictengines.app.ui.screens.ReleaseNotesPrompt()
     val insights = rememberLiteInsights(state)
     val mixer = remember { MixerState() }
     var intro by remember { mutableStateOf(!introSeen(ctx)) }

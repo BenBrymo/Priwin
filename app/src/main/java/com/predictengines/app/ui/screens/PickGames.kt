@@ -69,14 +69,8 @@ internal fun PickBar(leagueId: String) {
             title = { Text("Date and time for ${PickGames.chosen.size} games") },
             text = {
                 Column {
-                    OutlinedTextField(
-                        value = dateText, onValueChange = { dateText = it.filter { c -> c.isDigit() || c == '-' || c == '/' || c == '.' }.take(10) },
-                        label = { Text("Date, like 2026-12-13 or 13/12/2026") }, singleLine = true, isError = !dateOk, modifier = Modifier.padding(top = 8.dp)
-                    )
-                    OutlinedTextField(
-                        value = timeText, onValueChange = { timeText = it.filter { c -> c.isDigit() || c == ':' }.take(5) },
-                        label = { Text("Time, like 19:00") }, singleLine = true, isError = !timeOk, modifier = Modifier.padding(top = 8.dp)
-                    )
+                    DateField(dateText, { dateText = it }, "Date, like 2026-12-13 or 13/12/2026", !dateOk)
+                    TimeField(timeText, { timeText = it }, "Time, like 19:00", !timeOk)
                     Text("Leave the date empty to keep each game's own date. Leave the time empty to keep each game's own time.", style = MaterialTheme.typography.labelSmall, color = TextMuted, modifier = Modifier.padding(top = 6.dp))
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
                         Checkbox(checked = overwrite, onCheckedChange = { overwrite = it })
@@ -87,7 +81,7 @@ internal fun PickBar(leagueId: String) {
             },
             confirmButton = {
                 TextButton(enabled = ok, onClick = {
-                    FixtureTimes.setMany(PickGames.leagueId, PickGames.chosen.values.toList(), FixtureTimes.parseDate(dateText).orEmpty(), timeText, onlyUnknownTime = !overwrite)
+                    FixtureTimes.setManyAsync(PickGames.leagueId, PickGames.chosen.values.toList(), FixtureTimes.parseDate(dateText).orEmpty(), timeText, onlyUnknownTime = !overwrite)
                     dialog = false; PickGames.stop()
                 }) { Text("Save") }
             },

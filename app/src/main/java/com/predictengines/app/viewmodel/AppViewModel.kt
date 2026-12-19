@@ -274,6 +274,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private var cachedJob: Job? = null
     private var missingCache: Map<String, Int> = emptyMap()
 
+    /** Forgets the saved work of ONE league (the others stay), so only that league is worked out again. */
+    private fun invalidateLeague(id: String) {
+        cacheGen.incrementAndGet()
+        cache.remove(id)
+        topCache = null
+        topJob?.cancel()
+    }
+
     private fun invalidateCache() {
         cacheGen.incrementAndGet()
         cache.clear()
@@ -367,6 +375,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             val ex = extrasStore.loadExtras().toMutableMap()
             ex.remove(oldKey)?.let { ex[newKey] = it; extrasStore.saveExtras(ex) }
             repo.rekeyChoices(league, old, new, h, a)
+            // slip arrangements (which slip a game sits on) follow the game to its new date
+            run {
+                val ok = "$league|$old|$h|$a"; val nk = "$league|$new|$h|$a"
+                val lay = com.predictengines.app.data.SlipLayout.load("flex_layout").orEmpty()
+                if (ok in lay) { com.predictengines.app.data.SlipLayout.save("flex_layout", lay.replace(ok, nk)); com.predictengines.app.data.SlipLayout.loadSaved() }
+            }
             _state.update { it.copy(marks = results.load(), extras = extrasStore.loadExtras(), listEntries = listPicks.load().values.toList(), listChoices = repo.listChoices(), listChoiceNotes = repo.listChoiceNotes()) }
         }
         com.predictengines.app.data.FixtureTimes.selectedLeagueId = { _state.value.selected?.id }
@@ -380,10 +394,22 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
         com.predictengines.app.data.FixtureTimes.onChanged = {
+            // only the league whose dates changed is worked out again (it may not be the open one)
+            val id = com.predictengines.app.data.FixtureTimes.lastLeague
             val sel = _state.value.selected
-            if (sel != null) reloadKeepingView(sel) else invalidateCache()
-            topCache = null
-            refreshTopPicks()
+            if (sel != null && sel.id == id) reloadKeepingView(sel)
+            else {
+                invalidateLeague(id)
+                refreshTopPicks()
+            }
+        }
+        com.predictengines.app.data.FixtureTimes.onSaved = { n -> postMessage(if (n == 1) "Date and time saved" else "Date and time saved for $n games") }
+        com.predictengines.app.data.ListRefresh.run = {
+            // every league and every list worked out again from the files, so wrongly dated games are picked up
+            invalidateCache()
+            val sel = _state.value.selected
+            if (sel != null) reloadKeepingView(sel) else refreshTopPicks()
+            postMessage("Refreshing all weeks of all lists…")
         }
         com.predictengines.app.data.CustomLists.loadSaved()
         com.predictengines.app.data.CustomLists.onChange = { viewModelScope.launch(Dispatchers.IO) { recordCopies() } }
@@ -450,7 +476,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun load(league: League, resetTeams: Boolean, fresh: Boolean = false, awaitSettle: Boolean = false): Job {
         loadJob?.cancel()
-        if (fresh) invalidateCache()
+        if (fresh) invalidateLeague(league.id)
         val job = viewModelScope.launch {
             val cached = cache[league.id]
             if (cached == null) _state.update { it.copy(isLoading = true, loadStep = "") }

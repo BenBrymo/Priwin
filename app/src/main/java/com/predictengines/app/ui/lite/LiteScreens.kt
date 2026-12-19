@@ -327,6 +327,7 @@ fun LiteRecordScreen(state: AppUiState) {
 @Composable
 fun LiteAboutScreen(state: AppUiState, onCheck: () -> Unit, onReplayIntro: () -> Unit = {}) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        com.predictengines.app.ui.screens.ReleaseNotesCard()
                 AppCard(
             title = "Picks",
             subtitle = if (state.packAt > 0L) "Updated ${packDate(state.packAt)}" else "Using the picks that came with the app",

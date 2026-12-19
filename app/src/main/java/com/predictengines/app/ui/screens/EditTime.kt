@@ -53,28 +53,20 @@ internal fun EditTimeButton(
             text = {
                 Column {
                     Text("$home v $away", style = MaterialTheme.typography.bodySmall, color = TextMuted)
-                    OutlinedTextField(
-                        value = dateText, onValueChange = { dateText = it.filter { c -> c.isDigit() || c == '-' || c == '/' || c == '.' }.take(10) },
-                        label = { Text("Date, like 2026-12-13 or 13/12/2026") }, singleLine = true,
-                        isError = !dateOk, modifier = Modifier.padding(top = 8.dp)
-                    )
-                    OutlinedTextField(
-                        value = timeText, onValueChange = { timeText = it.filter { c -> c.isDigit() || c == ':' }.take(5) },
-                        label = { Text("Time, like 19:00 (your phone's time)") }, singleLine = true,
-                        isError = !timeOk, modifier = Modifier.padding(top = 8.dp)
-                    )
+                    DateField(dateText, { dateText = it }, "Date, like 2026-12-13 or 13/12/2026", !dateOk)
+                    TimeField(timeText, { timeText = it }, "Time, like 19:00 (your phone's time)", !timeOk)
                     Text("What you type here is final for this game. Its results are looked for within 3 days of this date.", style = MaterialTheme.typography.labelSmall, color = TextMuted, modifier = Modifier.padding(top = 6.dp))
                     if (canWhole) TextButton(enabled = ok, onClick = {
                         FixtureTimes.moveWhole?.invoke(leagueId, date, FixtureTimes.parseDate(dateText).orEmpty(), timeText); open = false
                     }) {
                         Text("Use for every game of this league on $date (the time only for games that have none)", style = MaterialTheme.typography.labelMedium)
                     }
-                    if (edited) TextButton(onClick = { FixtureTimes.reset(leagueId, date, home, away, mh, ma); open = false }) { Text("Reset to the file's date and time", color = DrawAmber) }
+                    if (edited) TextButton(onClick = { FixtureTimes.resetAsync(leagueId, date, home, away, mh, ma); open = false }) { Text("Reset to the file's date and time", color = DrawAmber) }
                 }
             },
             confirmButton = {
                 TextButton(enabled = ok, onClick = {
-                    FixtureTimes.set(leagueId, date, home, away, mh, ma, FixtureTimes.parseDate(dateText).orEmpty(), timeText); open = false
+                    FixtureTimes.setAsync(leagueId, date, home, away, mh, ma, FixtureTimes.parseDate(dateText).orEmpty(), timeText); open = false
                 }) { Text("Save") }
             },
             dismissButton = { TextButton(onClick = { open = false }) { Text("Cancel") } }

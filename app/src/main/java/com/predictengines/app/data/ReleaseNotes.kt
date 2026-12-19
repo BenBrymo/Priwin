@@ -1,0 +1,84 @@
+package com.predictengines.app.data
+
+import com.predictengines.app.BuildConfig
+
+/**
+ * What changed in each version, newest first. [pro] is shown in Priwin, [lite] in Priwin Picks.
+ * Add the new version at the TOP of [ALL] every release.
+ */
+object ReleaseNotes {
+    class Note(val version: String, val pro: List<String>, val lite: List<String>)
+
+    val ALL = listOf(
+        Note("24.9",
+            pro = listOf(
+                "Fixed: changing a score or a date in one league no longer makes every league work everything out again. Only that league is redone.",
+                "Fixed: Save in \"Set date and time\" no longer freezes the app. It saves in the background and tells you when it is done.",
+                "Fixed: a game whose date you corrected in another league's list now leaves \"played, waiting for result\" in that list.",
+                "New: calendar and clock buttons to pick the date and time.",
+                "New: \"Refresh all weeks\" in every list works all weeks of all lists out again.",
+                "A moved game keeps its place on its slip.",
+                "New: release notes show after every update, and under Data."
+            ),
+            lite = listOf("New: release notes show after every update, and under Settings > About.")),
+        Note("24.8",
+            pro = listOf(
+                "Each saved week now shows which games were removed, added or changed after the Thursday pack.",
+                "New: tick several games and give them one date and time in one go."
+            ),
+            lite = emptyList()),
+        Note("24.7",
+            pro = listOf(
+                "New: \"Publish Thursday pack\" button. Priwin Picks unlocks the new slips only after you press it and make a pack.",
+                "Fixed: a pack with no stamp stays locked in Priwin Picks."
+            ),
+            lite = listOf(
+                "The stake plan is no longer on the Bets screen. It asks the first time you open the app and again at the start of each new month.",
+                "Thursday's slips stay locked until they are really published."
+            )),
+        Note("24.6",
+            pro = listOf("Every tick or cross now shows the real result beside it: the score, corners, cards or half-time score."),
+            lite = listOf("Every tick or cross now shows the real result beside it: the score, corners, cards or half-time score.")),
+        Note("24.5",
+            pro = listOf(
+                "New: set the real date and time of any game, played or coming. Its picks, ticks and choices move with it.",
+                "Fixed: edited times were lost when a league was reloaded.",
+                "Added the Sp Lisbon and Sp Braga club names."
+            ),
+            lite = emptyList()),
+        Note("24.3",
+            pro = listOf("A time of 00:00 now means \"time not known\", so the game is not treated as played too early."),
+            lite = emptyList()),
+        Note("24.2",
+            pro = listOf("New: Monday and Thursday lists are saved by themselves. Compare them and see which did better."),
+            lite = emptyList()),
+        Note("24.1",
+            pro = listOf(
+                "New: hide and show slips, and search for a game inside a slip.",
+                "Smaller option rows in the Korners, Cards and Booking points lists.",
+                "Ranking pauses while you edit options. Press \"Finished picks edit\" to re-rank."
+            ),
+            lite = listOf("New: hide and show slips, and search for a game inside a slip.")),
+        Note("24.0",
+            pro = listOf(
+                "New: a switch on each slip to share it with Priwin Picks or not.",
+                "New: a Sportybet code for each slip.",
+                "Fixed the Thursday countdown stamp."
+            ),
+            lite = listOf(
+                "New: Sportybet codes with a Copy button on slips.",
+                "Thursday's slips show \"being updated\" until the new pack arrives."
+            ))
+    )
+
+    fun current(): String = BuildConfig.VERSION_NAME.substringBefore('-')
+
+    fun lines(n: Note): List<String> = if (BuildConfig.LITE) n.lite else n.pro
+
+    /** Notes of every version after [seen] (all the way to the newest) that have something to say for this app. */
+    fun since(seen: String?): List<Note> {
+        val out = ArrayList<Note>()
+        for (n in ALL) { if (n.version == seen) break; if (lines(n).isNotEmpty()) out += n; if (seen == null) break }
+        return out
+    }
+}

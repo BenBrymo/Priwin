@@ -95,6 +95,7 @@ private enum class Tab(val label: String, val icon: ImageVector) {
 @Composable
 fun AppRoot(vm: AppViewModel) {
     val state by vm.state.collectAsState()
+    com.predictengines.app.ui.screens.ReleaseNotesPrompt()
     val navScope = rememberCoroutineScope()
     var tabIndex by rememberSaveable { mutableIntStateOf(0) }
     val tab = Tab.entries[tabIndex]
