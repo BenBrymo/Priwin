@@ -5,6 +5,9 @@ import java.io.File
 
 /** The real result shown beside a ✓/✗ mark ("2 - 1", "5 - 10 corners", "HT 1 - 0"). Nothing when data is missing. */
 object ResultText {
+    /** Set by the view model: the matches file's corners, cards and half-time for a game (null when the file has none). */
+    var fileExtras: (league: String, date: String, home: String, away: String) -> MatchExtras? = { _, _, _, _ -> null }
+
     private var cacheLen = -1L
     private var cacheTime = -1L
     private var cache: Map<String, String> = emptyMap()
@@ -32,7 +35,9 @@ object ResultText {
         league: String, date: String, home: String, away: String, pickKey: String
     ): String? {
         val fx = fixtureKey(league, date, home, away)
-        val x = extras[fx]
+        // what you typed wins; anything you did not type comes from the matches file
+        val file = fileExtras(league, date, home, away)
+        val x = extras[fx]?.orElse(file) ?: file
         val k = pickKey
         return when {
             k.startsWith("P_") || k.startsWith("PC_") -> null

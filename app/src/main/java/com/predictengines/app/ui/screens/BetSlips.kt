@@ -416,6 +416,8 @@ private fun BetSlipCard(slip: Slips.Slip, source: String, state: AppUiState, onO
         subtitle = subtitle,
         accentColor = if (flex != null) (if (wrong > flex) LossRed else WinGreen) else if (wrong > 0) LossRed else WinGreen
     ) {
+        // the hide / show button stays at the top of the slip in both states, so the slip does not jump away when it folds
+        TextButton(onClick = { SlipFold.set(foldCtx, foldKey, !hidden) }) { Text(if (hidden) "Show slip ▼" else "Hide slip ▲", color = TextMuted) }
         if (!hidden && slip.legs.size >= 6) androidx.compose.material3.OutlinedTextField(
             value = query, onValueChange = { query = it.take(30) }, singleLine = true,
             label = { Text("Search a game in this slip") }, modifier = Modifier.fillMaxWidth(),
@@ -501,12 +503,9 @@ private fun BetSlipCard(slip: Slips.Slip, source: String, state: AppUiState, onO
                 }) { Text("Bookmark slip", color = WinGreen) }
             }
         }
-        Row {
-            TextButton(onClick = { SlipFold.set(foldCtx, foldKey, !hidden) }) { Text(if (hidden) "Show slip ▼" else "Hide slip ▲", color = TextMuted) }
-            if (!com.predictengines.app.BuildConfig.LITE && !hidden) {
-                var saved by remember(foldKey) { mutableStateOf(false) }
-                TextButton(onClick = { com.predictengines.app.data.SlipSnapshots.saveSlip(source, slip.number, slip.legs.map { it.pick }); saved = true }) { Text(if (saved) "Saved ✓" else "Save this slip", color = WinGreen) }
-            }
+        if (!com.predictengines.app.BuildConfig.LITE && !hidden) {
+            var saved by remember(foldKey) { mutableStateOf(false) }
+            TextButton(onClick = { com.predictengines.app.data.SlipSnapshots.saveSlip(source, slip.number, slip.legs.map { it.pick }); saved = true }) { Text(if (saved) "Saved ✓" else "Save this slip", color = WinGreen) }
         }
     }
     }

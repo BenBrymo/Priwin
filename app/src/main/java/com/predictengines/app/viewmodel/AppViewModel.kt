@@ -252,6 +252,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     // name links are shared by every league. [cacheGen] stops a slow background load that started
     // before a change from putting its out-of-date result back.
     private val cache = java.util.concurrent.ConcurrentHashMap<String, LoadedData>()
+    private val fileIdx = java.util.concurrent.ConcurrentHashMap<String, Pair<Any, Map<String, Match>>>()
     private val cacheGen = java.util.concurrent.atomic.AtomicInteger(0)
     private var topCache: List<TopPick>? = null
     private var handicapCache: List<TopPick> = emptyList()
@@ -403,6 +404,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             else {
                 invalidateLeague(id)
                 refreshTopPicks()
+            }
+        }
+        com.predictengines.app.data.ResultText.fileExtras = { league, date, h, a ->
+            val d = cache[league]
+            if (d == null) null else {
+                val idx = fileIdx[league]?.takeIf { it.first === d.matches }?.second
+                    ?: com.predictengines.app.data.NearDates.index(d.matches).also { fileIdx[league] = d.matches to it }
+                idx[scoreKey(date, h, a)]?.extras
             }
         }
         com.predictengines.app.data.FixtureTimes.onSaved = { n -> postMessage(if (n == 1) "Date and time saved" else "Date and time saved for $n games") }

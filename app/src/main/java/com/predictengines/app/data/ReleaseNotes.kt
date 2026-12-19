@@ -10,6 +10,15 @@ object ReleaseNotes {
     class Note(val version: String, val pro: List<String>, val lite: List<String>)
 
     val ALL = listOf(
+        Note("25.03",
+            pro = listOf(
+                "Fixed: pressing Hide slip no longer throws the screen to the bottom. The Hide / Show slip button now sits at the top of every slip, hidden or shown.",
+                "Fixed: corners, cards and half-time numbers from the matches file now show beside the tick or cross in lists, not only the ones you typed."
+            ),
+            lite = listOf(
+                "Fixed: pressing Hide slip no longer throws the screen to the bottom. The button is at the top of every slip.",
+                "Corners, cards and half-time numbers now show beside the tick or cross in lists."
+            )),
         Note("25.02",
             pro = listOf(
                 "Fixed: a game whose time you corrected no longer stays in a list as \"played, waiting for result\". It shows as a normal upcoming pick again, with its options.",
