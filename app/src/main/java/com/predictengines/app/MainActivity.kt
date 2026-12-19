@@ -21,6 +21,8 @@ class MainActivity : ComponentActivity() {
 
     private val viewModel: AppViewModel by viewModels()
 
+    private val askNotif = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Dark app: transparent bars with light icons.
@@ -32,6 +34,17 @@ class MainActivity : ComponentActivity() {
         com.predictengines.app.reminders.ReminderScheduler.sync(this)
         com.predictengines.app.ui.theme.ThemeMode.load(this)
         com.predictengines.app.data.PremiumLite.init(this)
+        if (BuildConfig.LITE) {
+            // look for new slips in the background, and ask once for the right to show a notification
+            com.predictengines.app.reminders.PackWatch.schedule(this)
+            if (android.os.Build.VERSION.SDK_INT >= 33 && !com.predictengines.app.reminders.PackWatch.canNotify(this)) {
+                val sp = getSharedPreferences("pack_notify", MODE_PRIVATE)
+                if (!sp.getBoolean("asked", false)) {
+                    sp.edit().putBoolean("asked", true).apply()
+                    askNotif.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }
+        }
         setContent {
             PredictEnginesTheme {
                 val light = com.predictengines.app.ui.theme.ThemeMode.isLight

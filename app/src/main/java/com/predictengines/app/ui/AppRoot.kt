@@ -130,6 +130,13 @@ fun AppRoot(vm: AppViewModel) {
     var missingDismissed by rememberSaveable { mutableStateOf(false) }
     var showMissingList by remember { mutableStateOf(false) }
     var jumpToResults by rememberSaveable { mutableIntStateOf(0) }
+    androidx.compose.runtime.SideEffect {
+        com.predictengines.app.data.ResultsNeeded.open = { id ->
+            tabIndex = Tab.FIXTURES.ordinal
+            if (id != vm.state.value.selected?.id) vm.selectLeague(id)
+            jumpToResults += 1
+        }
+    }
     BackHandler(enabled = detailOpen) { vm.closeFixture() }
 
     // A hand-entered score that differs from the matches file: ask which one is right.

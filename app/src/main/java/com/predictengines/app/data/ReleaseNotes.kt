@@ -10,6 +10,18 @@ object ReleaseNotes {
     class Note(val version: String, val pro: List<String>, val lite: List<String>)
 
     val ALL = listOf(
+        Note("25.0",
+            pro = listOf(
+                "New: each list shows \"Results needed\" with the played games that have no result yet, and a button to add them.",
+                "Premium price is now GHS 19 a month."
+            ),
+            lite = listOf(
+                "You now get a notification (with sound) when this week's slips are ready, even when the app is closed.",
+                "Lively in-app message when new slips land.",
+                "The locked card now says \"Slips are being cooked. Check back soon.\" and the Unlock button is easy to reach.",
+                "The stake plan has a new colourful, swipe-through look. Open it from the Bets screen.",
+                "Premium is now GHS 19 a month."
+            )),
         Note("24.9",
             pro = listOf(
                 "Fixed: changing a score or a date in one league no longer makes every league work everything out again. Only that league is redone.",

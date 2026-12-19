@@ -51,7 +51,7 @@ import com.predictengines.app.ui.components.PrimaryButton
 import com.predictengines.app.ui.screens.Contact
 import com.predictengines.app.ui.theme.*
 
-private const val PRICE = "GHS 29 a month"
+private const val PRICE = "GHS 19 a month"
 
 /** The Premium page: status, trial, user ID and code. The early picks themselves are in the slips and lists. */
 @Composable
@@ -249,6 +249,7 @@ fun LockedGate(modifier: Modifier = Modifier, compact: Boolean = false, content:
     val days = PremiumLite.daysToThursday()
     val synced = com.predictengines.app.data.TrustedClock.synced(ctx)
     val updating = PremiumLite.updating()
+    val cooking = updating || PremiumLite.isPremium()
     val glass = androidx.compose.ui.graphics.Brush.linearGradient(
         listOf(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.10f), androidx.compose.ui.graphics.Color.Transparent, androidx.compose.ui.graphics.Color.White.copy(alpha = 0.06f))
     )
@@ -262,21 +263,23 @@ fun LockedGate(modifier: Modifier = Modifier, compact: Boolean = false, content:
             Modifier.matchParentSize().pointerInput(Unit) { detectTapGestures { } },
             contentAlignment = androidx.compose.ui.Alignment.Center
         ) {
-            if (compact) Row(
-                Modifier.padding(12.dp).clip(RoundedCornerShape(14.dp)).background(CardSurface).padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
+            if (compact) Column(
+                Modifier.padding(12.dp).clip(RoundedCornerShape(14.dp)).background(CardSurface).padding(horizontal = 14.dp, vertical = 12.dp),
+                horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Icon(Icons.Filled.Lock, contentDescription = "Locked", tint = DrawAmber)
-                if (updating) Text("Thursday's slips are being updated. Check back soon.", style = MaterialTheme.typography.bodyMedium, color = TextPrimary, modifier = Modifier.width(220.dp)) else if (synced) ThursdayCountdown(MaterialTheme.typography.titleMedium) else Text("Go online once", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
-                UnlockButton()
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Icon(Icons.Filled.Lock, contentDescription = "Locked", tint = DrawAmber)
+                    if (cooking) Text("Slips are being cooked. Check back soon.", style = MaterialTheme.typography.bodyMedium, color = TextPrimary, modifier = Modifier.width(200.dp)) else if (synced) ThursdayCountdown(MaterialTheme.typography.titleMedium) else Text("Go online once", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+                }
+                if (!PremiumLite.isPremium()) UnlockButton()
             } else Column(
                 Modifier.padding(24.dp).clip(RoundedCornerShape(20.dp)).background(CardSurface).padding(24.dp),
                 horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Icon(Icons.Filled.Lock, contentDescription = "Locked", tint = DrawAmber, modifier = Modifier.size(44.dp))
-                if (updating) Text("Thursday's slips are being updated. Check back soon.", style = MaterialTheme.typography.titleMedium, color = TextPrimary, textAlign = androidx.compose.ui.text.style.TextAlign.Center) else if (synced) ThursdayCountdown(MaterialTheme.typography.headlineMedium) else Text("Go online once", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
-                UnlockButton()
+                if (cooking) Text("Slips are being cooked. Check back soon.", style = MaterialTheme.typography.titleMedium, color = TextPrimary, textAlign = androidx.compose.ui.text.style.TextAlign.Center) else if (synced) ThursdayCountdown(MaterialTheme.typography.headlineMedium) else Text("Go online once", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+                if (!PremiumLite.isPremium()) UnlockButton()
             }
         }
     }

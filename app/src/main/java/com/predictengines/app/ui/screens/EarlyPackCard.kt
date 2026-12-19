@@ -101,7 +101,7 @@ internal fun EarlyPackCard(state: AppUiState) {
     var code by remember { mutableStateOf<String?>(null) }
     AppCard(
         title = "Premium codes",
-        subtitle = "Make a code for a user. It opens only the weeks you choose. Trial: 1 week, free. Paid: 4 weeks, GHS 29. Send it on WhatsApp.",
+        subtitle = "Make a code for a user. It opens only the weeks you choose. Trial: 1 week, free. Paid: 4 weeks, GHS 19. Send it on WhatsApp.",
         accentColor = WinGreen
     ) {
         OutlinedTextField(value = userId, onValueChange = { userId = it.uppercase().take(12); code = null }, label = { Text("User ID (from their message)") }, singleLine = true, modifier = Modifier.fillMaxWidth())

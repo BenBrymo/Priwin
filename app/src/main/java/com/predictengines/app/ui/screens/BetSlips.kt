@@ -165,6 +165,26 @@ internal fun LazyListScope.flexItems(
         val allHidden = foldKeys.all { SlipFold.isHidden(foldCtx2, it) }
         if (!com.predictengines.app.BuildConfig.LITE) TextButton(onClick = { com.predictengines.app.data.ListRefresh.run?.invoke() }) { Text("Refresh all weeks ⟳", color = TextMuted) }
         TextButton(onClick = { foldKeys.forEach { SlipFold.set(foldCtx2, it, !allHidden) } }) { Text(if (allHidden) "Show all slips ▼" else "Hide all slips ▲", color = TextMuted) }
+        if (!com.predictengines.app.BuildConfig.LITE) {
+            // games of this list that are played but have no result: the list's record is not final until they are added
+            val needing = shownLegs.map { it.pick }.filter { tp ->
+                DateUtils.isPlayed(tp.date, tp.time) && state.marks[PredictionRecord.idOf(tp.leagueId, tp.date, tp.home, tp.away, source, tp.pick.key)]?.correct == null
+            }.distinctBy { "${it.leagueId}|${it.date}|${it.home}|${it.away}" }
+            if (needing.isNotEmpty()) {
+                var showNeeding by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+                com.predictengines.app.ui.components.AppCard(accentColor = DrawAmber) {
+                    Text("Results needed: ${needing.size} ${if (needing.size == 1) "game" else "games"}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = DrawAmber)
+                    Text("These games were played but have no result yet. This list's record is not final until you add them.", style = MaterialTheme.typography.labelMedium, color = TextMuted)
+                    TextButton(onClick = { showNeeding = !showNeeding }) { Text(if (showNeeding) "Hide the games ▲" else "Show the games ▼", color = TextMuted) }
+                    if (showNeeding) {
+                        needing.forEach { tp -> Text("${tp.leagueName} · ${tp.home} v ${tp.away} · ${tp.date}", style = MaterialTheme.typography.bodySmall, color = TextPrimary) }
+                        needing.groupBy { it.leagueId }.forEach { (id, games) ->
+                            TextButton(onClick = { com.predictengines.app.data.ResultsNeeded.open?.invoke(id) }) { Text("Add results · ${games.first().leagueName} (${games.size})", color = com.predictengines.app.ui.theme.WinGreen) }
+                        }
+                    }
+                }
+            }
+        }
         if (!com.predictengines.app.BuildConfig.LITE && com.predictengines.app.data.ListChoices.paused(source) && com.predictengines.app.data.ListChoices.pending.isNotEmpty()) {
             com.predictengines.app.ui.components.PrimaryButton(text = "Finished picks edit (${com.predictengines.app.data.ListChoices.pending.size} edited)", onClick = { com.predictengines.app.data.ListChoices.onFinish?.invoke() })
         }

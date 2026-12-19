@@ -2289,7 +2289,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             when (r) {
                 is com.predictengines.app.data.PackUpdater.Result.Updated -> {
                     reloadAfterRestore()
-                    postMessage("Picks updated")
+                    postMessage(com.predictengines.app.reminders.PackWatch.inAppMessage(getApplication<Application>(), com.predictengines.app.data.PackStamp.week, com.predictengines.app.data.PackStamp.part) ?: "Picks updated")
                 }
                 is com.predictengines.app.data.PackUpdater.Result.UpToDate -> if (force) postMessage("You already have the latest data")
                 is com.predictengines.app.data.PackUpdater.Result.NoSource -> if (force) postMessage("No data link is set in this build")
