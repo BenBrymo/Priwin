@@ -120,6 +120,9 @@ data class AppUiState(
     val topPicksLoading: Boolean = true,
     /** True while "Refresh all weeks" is working every list out again. */
     val listsRefreshing: Boolean = false,
+    /** Games where a league's fixtures file and matches file disagree (Priwin's Date check). */
+    val dateMismatches: List<com.predictengines.app.data.DateCheck.Item> = emptyList(),
+    val dateCheckBusy: Boolean = false,
     /** Brymo's best handicap picks and the best "Over 1.5 goals" picks, best 20 per week across all leagues. */
     /** Played games with no score, per league id (from every league's loaded data). */
     val missingByLeague: Map<String, Int> = emptyMap(),
@@ -276,6 +279,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private var trendCands: List<Pair<String?, List<TopPick>>> = emptyList()
     private var cachedJob: Job? = null
     private var missingCache: Map<String, Int> = emptyMap()
+    private var dateCheckCache: List<com.predictengines.app.data.DateCheck.Item> = emptyList()
 
     /** Forgets the saved work of ONE league (the others stay), so only that league is worked out again. */
     private fun invalidateLeague(id: String) {
@@ -412,6 +416,29 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 val idx = fileIdx[league]?.takeIf { it.first === d.matches }?.second
                     ?: com.predictengines.app.data.NearDates.index(d.matches).also { fileIdx[league] = d.matches to it }
                 idx[scoreKey(date, h, a)]?.extras
+            }
+        }
+        com.predictengines.app.data.DateCheck.fix = { items ->
+            items.filter { it.kind == com.predictengines.app.data.DateCheck.DATE }.groupBy { it.leagueId }.forEach { (lg, list) ->
+                com.predictengines.app.data.FixtureTimes.setEachAsync(lg, list.map {
+                    Triple(com.predictengines.app.data.FixtureTimes.Game(it.shownDate, it.home, it.away, it.mHome, it.mAway, it.shownTime), it.fileDate, "")
+                })
+            }
+        }
+        com.predictengines.app.data.DateCheck.scanNow = {
+            if (!_state.value.dateCheckBusy) viewModelScope.launch {
+                _state.update { it.copy(dateCheckBusy = true) }
+                val found = withContext(Dispatchers.Default) {
+                    val post = repo.postponed()
+                    val out = ArrayList<com.predictengines.app.data.DateCheck.Item>()
+                    for (league in _state.value.leagues) {
+                        val data = cache[league.id] ?: runCatching { computeLeague(league) }.getOrNull() ?: continue
+                        out += com.predictengines.app.data.DateCheck.scan(league, data.fixtures.filter { !it.isPostponed(league.id, post) }, data.matches, post)
+                    }
+                    out
+                }
+                dateCheckCache = found
+                _state.update { it.copy(dateMismatches = found, dateCheckBusy = false) }
             }
         }
         com.predictengines.app.data.FixtureTimes.onSaved = { n -> postMessage(if (n == 1) "Date and time saved" else "Date and time saved for $n games") }
@@ -675,6 +702,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     return src.filter { !com.predictengines.app.data.CaptainPlanet.isBanned(it.pick.key, it.pick.group, banned, it.leagueId) }
                 }
                 val missing = HashMap<String, Int>()
+                val dmAll = ArrayList<com.predictengines.app.data.DateCheck.Item>()
                 for ((li, league) in leagues.withIndex()) {
                     try {
                         if (!_state.value.importBusy) step("Top picks · league ${li + 1} of ${leagues.size}")
@@ -693,6 +721,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         val live = if (heldFx.isEmpty()) fxs else fxs.filter { it !in heldFx }
                         if (heldFx.isNotEmpty()) dropped += TopPicksEngine.candidates(league, heldFx)
                         missing[league.id] = countMissing(fxs, data.matches)
+                        if (!com.predictengines.app.BuildConfig.LITE) dmAll += com.predictengines.app.data.DateCheck.scan(league, fxs, data.matches, post)
                         if (data.matches.isEmpty()) continue
                         if (banned.isNotEmpty()) dropped += TopPicksEngine.candidates(league, live).filter { com.predictengines.app.data.CaptainPlanet.isBanned(it.pick.key, it.pick.group, banned, it.leagueId) }
                         all += TopPicksEngine.candidates(league, live, banned = banned)
@@ -715,6 +744,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
                 missingCache = missing
+                dateCheckCache = dmAll
                 if (!_state.value.importBusy) step("Top picks · ranking and checking Kryptonites")
                 val modes = repo.kryptoModes()
                 val shown = Triple(TopPicksEngine.rank(gate(ListPicksStore.TOP, all), modes = modes, keep = keepFor(ListPicksStore.TOP)), TopPicksEngine.rank(gate(ListPicksStore.HANDICAP, hcp), limit = FIRST_HALF_LIMIT, modes = modes, keep = keepFor(ListPicksStore.HANDICAP)), TopPicksEngine.rank(gate(ListPicksStore.OVER15, o15), limit = FIRST_HALF_LIMIT, modes = modes, keep = keepFor(ListPicksStore.OVER15)))
@@ -774,7 +804,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     topPicks = lists.first, handicapPicks = lists.second, over15Picks = lists.third, lokiPicks = lokiShown, cornerPicks = cornersShown, h1u15Picks = h15Shown, h1u25Picks = h25Shown, h1o05Picks = o1Shown, h2o05Picks = o2Shown, teamGoalPicks = tgShown, teamCornerPicks = tcShown, totalCornerPicks = ccShown, kornerPicks = korShown, cardPicks = cdShown, bookingPicks = bpShown, over25Picks = o25Shown, ggPicks = ggShown, winDrawPicks = wdShown, under25Picks = u25Shown,
                     trendPicks = trends.shown, trendByList = trends.byList, listRates = trends.rates, trendStrong = trends.found.strong, trendCold = trends.found.cold,
                     trendConfig = repo.loadTrendConfig(), trendBacktest = trends.backtest, cpBans = repo.captainBans(), cpConfig = repo.loadCaptainConfig(),
-                    missingByLeague = missingCache, topPicksLoading = false, listsRefreshing = false
+                    missingByLeague = missingCache, dateMismatches = dateCheckCache, topPicksLoading = false, listsRefreshing = false
                 )
             }
             withContext(Dispatchers.IO) {

@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -37,8 +39,10 @@ fun ReleaseNotesPrompt() {
         if (seen == cur) emptyList() else ReleaseNotes.since(seen)
     }
     var show by remember { mutableStateOf(notes.isNotEmpty()) }
+    var all by remember { mutableStateOf(false) }
     // nothing to say for this app, or a fresh install: just remember the version
     androidx.compose.runtime.LaunchedEffect(Unit) { if (notes.isEmpty()) prefs.edit().putString("seen", cur).apply() }
+    if (all) WhatsNewScreen(onClose = { all = false })
     if (!show) return
     fun close() { prefs.edit().putString("seen", cur).apply(); show = false }
     AlertDialog(
@@ -52,18 +56,42 @@ fun ReleaseNotesPrompt() {
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { close() }) { Text("Got it", color = IndigoPrimary) } }
+        confirmButton = { TextButton(onClick = { close() }) { Text("Got it", color = IndigoPrimary) } },
+        dismissButton = { TextButton(onClick = { all = true }) { Text("See everything", color = TextMuted) } }
     )
 }
 
-/** The notes of the latest versions, kept in settings. */
+/** Settings row that opens the full "What's new" screen. */
 @Composable
 fun ReleaseNotesCard() {
-    val shown = remember { ReleaseNotes.ALL.filter { ReleaseNotes.lines(it).isNotEmpty() }.take(8) }
+    var open by remember { mutableStateOf(false) }
     AppCard(title = "What's new", subtitle = "Version ${ReleaseNotes.current()}", accentColor = WinGreen) {
-        shown.forEach { n ->
-            Text("Version ${n.version}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = TextPrimary, modifier = Modifier.padding(top = 8.dp))
-            ReleaseNotes.lines(n).forEach { Text("• $it", style = MaterialTheme.typography.bodySmall, color = TextMuted, modifier = Modifier.fillMaxWidth().padding(top = 2.dp)) }
+        Text("See what changed and what was fixed in every version.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+        TextButton(onClick = { open = true }) { Text("Open what's new", color = IndigoPrimary) }
+    }
+    if (open) WhatsNewScreen(onClose = { open = false })
+}
+
+/** Full screen: one card per version, newest first. */
+@Composable
+fun WhatsNewScreen(onClose: () -> Unit) {
+    val shown = remember { ReleaseNotes.ALL.filter { ReleaseNotes.lines(it).isNotEmpty() } }
+    androidx.compose.ui.window.Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = com.predictengines.app.ui.theme.DeepSpace) {
+            Column(Modifier.fillMaxSize()) {
+                androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 24.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text("What's new", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = TextPrimary, modifier = Modifier.weight(1f))
+                    TextButton(onClick = onClose) { Text("Close", color = IndigoPrimary) }
+                }
+                androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
+                    items(shown.size) { i ->
+                        val n = shown[i]
+                        AppCard(title = "Version ${n.version}", subtitle = if (n.version == ReleaseNotes.current()) "You are on this version" else null, accentColor = if (i == 0) WinGreen else IndigoPrimary) {
+                            ReleaseNotes.lines(n).forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium, color = TextPrimary, modifier = Modifier.padding(top = 3.dp)) }
+                        }
+                    }
+                }
+            }
         }
     }
 }

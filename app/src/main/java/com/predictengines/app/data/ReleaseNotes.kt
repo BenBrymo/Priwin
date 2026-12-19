@@ -10,6 +10,12 @@ object ReleaseNotes {
     class Note(val version: String, val pro: List<String>, val lite: List<String>)
 
     val ALL = listOf(
+        Note("25.1",
+            pro = listOf(
+                "New: \"What's new\" has its own screen, one card for every version.",
+                "New: Date check on the Data screen. It compares every league's fixtures file with its matches file and lists games on different dates, played games with no result, and doubles. Fix one game, tick several, or fix a whole week at once."
+            ),
+            lite = listOf("New: \"What's new\" has its own screen, one card for every version.")),
         Note("25.04",
             pro = listOf("Fixed: a game whose date or time you corrected now stays in its lists and shows as a normal upcoming pick again, with its options, instead of disappearing."),
             lite = emptyList()),

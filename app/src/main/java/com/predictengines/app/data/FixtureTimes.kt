@@ -149,4 +149,30 @@ object FixtureTimes {
             onSaved?.invoke(1)
         }
     }
+
+    /** Gives each game its own new date (and time when not blank), then saves and refreshes once. */
+    fun setEach(league: String, items: List<Triple<Game, String, String>>) {
+        val moves = ArrayList<Pair<Game, String>>()
+        for ((g, date, time) in items) {
+            val nd = parseDate(date) ?: continue
+            val nt = normTime(time).let { if (it.isNotBlank() && valid(it)) it else "" }
+            val file = fileDateOf(league, g.shownDate, g.home, g.away)
+            val k = key(league, file, g.home, g.away)
+            val oldTime = map[k]?.let { split(it).second } ?: ""
+            map[k] = "$nd|${nt.ifBlank { oldTime }}"
+            if (nd != g.shownDate) moves += (g to nd)
+        }
+        persist()
+        for ((g, d) in moves) onMoved?.invoke(league, g.shownDate, d, g.mHome, g.mAway)
+        lastLeague = league
+        onChanged?.invoke()
+    }
+
+    fun setEachAsync(league: String, items: List<Triple<Game, String, String>>) {
+        val list = items.toList()
+        kotlin.concurrent.thread(name = "fixture-times") {
+            try { setEach(league, list) } catch (e: Exception) { }
+            onSaved?.invoke(list.size)
+        }
+    }
 }
