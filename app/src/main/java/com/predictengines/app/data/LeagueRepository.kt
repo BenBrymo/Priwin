@@ -167,6 +167,22 @@ class LeagueRepository(context: Context) {
     fun listChoiceCustom(): Map<String, String> =
         prefs.all.filter { (k, v) -> k.startsWith("chcustom_") && v is String }.map { (k, v) -> k.removePrefix("chcustom_") to (v as String) }.toMap()
 
+    /** The game moved to another date: the user's chosen options, notes and own lines follow it. */
+    fun rekeyChoices(leagueId: String, oldDate: String, newDate: String, home: String, away: String) {
+        val tail = "|$leagueId|$oldDate|$home|$away"
+        val ed = prefs.edit()
+        var any = false
+        for ((k, v) in prefs.all) {
+            if (v !is String) continue
+            for (p in listOf("choice_", "chnote_", "chcustom_")) {
+                if (k.startsWith(p) && k.endsWith(tail)) {
+                    ed.remove(k).putString(k.removeSuffix(tail) + "|$leagueId|$newDate|$home|$away", v); any = true
+                }
+            }
+        }
+        if (any) ed.apply()
+    }
+
     fun setListChoiceCustom(id: String, json: String?) {
         if (json == null) prefs.edit().remove("chcustom_$id").apply() else prefs.edit().putString("chcustom_$id", json).apply()
     }
@@ -525,7 +541,7 @@ class LeagueRepository(context: Context) {
             "v$CACHE_VERSION", installed.toString(), league.assetFile.orEmpty(),
             stamp(File(dir, "matches.csv")), stamp(File(dir, "fixtures.csv")), stamp(File(dir, "added_results.csv")),
             stamp(statsFile), stamp(deletedFile), stamp(ledgerFile),
-            stamp(File(appContext.filesDir, "name_links.json")), "kc" + Kryptonites.config.paramStamp(),
+            stamp(File(appContext.filesDir, "name_links.json")), "ft" + FixtureTimes.stamp(), "kc" + Kryptonites.config.paramStamp(),
             "sec" + SecondaryCheck.stamp(league.id) + stamp(File(appContext.filesDir, SecondaryCheck.fileName(league.id)))
         ).joinToString("|")
     }
@@ -595,7 +611,7 @@ class LeagueRepository(context: Context) {
             f.exists() -> f.readText(Charsets.UTF_8)
             else -> readAsset(builtInFixturesPath(league)) ?: return emptyList()
         }
-        return CsvParser.parseFixtures(text).rows.map { FixtureTimes.apply(league.id, it) }
+        return CsvParser.parseFixtures(text).rows.map { FixtureTimes.apply(league.id, it) }.distinctBy { "${it.date}|${it.homeTeam}|${it.awayTeam}" }
     }
 
     fun hasBuiltInFixtures(league: League): Boolean = builtInFixturesPath(league) != null
@@ -989,7 +1005,7 @@ class LeagueRepository(context: Context) {
         const val KEY_AUTO_SETTLE = "auto_settle_from"
         const val KEY_STATS_INFO = "info_stats"
         const val BUILT_IN_STATS = "stats/statschecker_2026_2027.csv"
-        const val CACHE_VERSION = 25
+        const val CACHE_VERSION = 26
         const val MAX_FILE_BYTES = 20 * 1024 * 1024
     }
 }

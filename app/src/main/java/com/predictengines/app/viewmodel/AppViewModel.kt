@@ -350,6 +350,35 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         com.predictengines.app.data.SlipSharing.loadSaved()
         com.predictengines.app.data.SlipSnapshots.loadSaved()
         com.predictengines.app.data.FixtureTimes.loadSaved()
+        com.predictengines.app.data.FixtureTimes.onMoved = { league, old, new, h, a ->
+            // a game moved to another date: its ticks, recorded list picks, settled flag, result details and chosen options follow it
+            val oldKey = fixtureKey(league, old, h, a)
+            val newKey = fixtureKey(league, new, h, a)
+            val marks = results.load()
+            val moving = marks.values.filter { it.leagueId == league && it.date == old && it.home == h && it.away == a }
+            if (moving.isNotEmpty()) {
+                val out = LinkedHashMap(marks)
+                for (r in moving) { out.remove(r.id); val m = r.copy(date = new, id = PredictionRecord.idOf(league, new, h, a, r.source, r.key)); out[m.id] = m }
+                results.save(out.values)
+            }
+            listPicks.rekey(league, old, new, h, a)
+            val settled = extrasStore.loadSettled().toMutableMap()
+            settled.remove(oldKey)?.let { settled[newKey] = it; extrasStore.saveSettled(settled) }
+            val ex = extrasStore.loadExtras().toMutableMap()
+            ex.remove(oldKey)?.let { ex[newKey] = it; extrasStore.saveExtras(ex) }
+            repo.rekeyChoices(league, old, new, h, a)
+            _state.update { it.copy(marks = results.load(), extras = extrasStore.loadExtras(), listEntries = listPicks.load().values.toList(), listChoices = repo.listChoices(), listChoiceNotes = repo.listChoiceNotes()) }
+        }
+        com.predictengines.app.data.FixtureTimes.selectedLeagueId = { _state.value.selected?.id }
+        com.predictengines.app.data.FixtureTimes.moveWhole = { league, from, to, time ->
+            val s = _state.value
+            if (s.selected?.id == league) {
+                val games = s.fixtures.filter { it.fixture.date == from }.map {
+                    com.predictengines.app.data.FixtureTimes.Game(it.fixture.date, it.fixture.homeTeam, it.fixture.awayTeam, it.home ?: it.fixture.homeTeam, it.away ?: it.fixture.awayTeam, it.fixture.time)
+                }
+                com.predictengines.app.data.FixtureTimes.setMany(league, games, to, time, onlyUnknownTime = true)
+            }
+        }
         com.predictengines.app.data.FixtureTimes.onChanged = {
             val sel = _state.value.selected
             if (sel != null) reloadKeepingView(sel) else invalidateCache()

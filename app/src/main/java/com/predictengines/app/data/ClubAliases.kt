@@ -110,7 +110,7 @@ object ClubAliases {
         Alverca|FC Alverca
         Arouca|FC Arouca
         Benfica|SL Benfica|Sport Lisboa e Benfica
-        Braga|SC Braga|Sporting Braga|Sporting de Braga
+        Braga|SC Braga|Sporting Braga|Sporting de Braga|Sp Braga
         Casa Pia|Casa Pia AC
         Estoril|Estoril Praia|GD Estoril Praia
         Estrela|Estrela Amadora|CF Estrela da Amadora|Estrela da Amadora
@@ -122,7 +122,7 @@ object ClubAliases {
         Porto|FC Porto
         Rio Ave|Rio Ave FC
         Santa Clara|CD Santa Clara
-        Sporting CP|Sporting|Sporting Lisbon|Sporting Lisboa|Sporting Clube de Portugal
+        Sporting CP|Sporting|Sporting Lisbon|Sporting Lisboa|Sporting Clube de Portugal|Sp Lisbon
         Tondela|CD Tondela
         Maritimo|CS Maritimo
 

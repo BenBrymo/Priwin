@@ -1,19 +1,28 @@
 package com.predictengines.app.data
 
 import org.json.JSONObject
+import java.time.LocalDate
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Kick-off times set by hand (Priwin). A fixtures file sometimes gives a whole round the time 00:00, which would make
- * the games look ended a couple of hours into the day. Only the time is changed: the game keeps its league, date and teams,
- * so its picks and results are never touched. Kept in the "flex_times" setting (in the backup and in the data pack).
+ * Date and kick-off time set by hand (Priwin). What the user types is the final answer for that game, like a typed score.
+ * Each edit is kept against the game's date in the fixtures FILE, so it survives file updates; when the file shows the game
+ * on the typed date, the edit simply agrees with it. Results are then found in the matches file by the usual
+ * teams-within-3-days rule, counted from the typed date. Kept in "flex_times" (in the backup and the data pack).
  *
- * Keys: "league|date|home|away" for one game, "league|date|*" for every game of that league on that date that has no real time.
+ * Keys: "league|fileDate|home|away" (raw fixtures-file names). Values: "date|time" (either part may be empty = unchanged).
+ * Older values without "|" are a time. Older keys "league|date|*" set the time of games on that date that have none.
  */
 object FixtureTimes {
     private val map = ConcurrentHashMap<String, String>()
     /** Set by the view model: reloads the lists after a change. */
     var onChanged: (() -> Unit)? = null
+    /** Set by the view model: moves a game's picks, ticks and choices when its date changes (league, old date, new date, home, away as in the matches file). */
+    var onMoved: ((String, String, String, String, String) -> Unit)? = null
+
+    /** Set by the view model: the league open in the fixtures screen, and "move every game of it on a date". */
+    var selectedLeagueId: () -> String? = { null }
+    var moveWhole: ((String, String, String, String) -> Unit)? = null
 
     fun loadSaved() {
         map.clear()
@@ -23,22 +32,55 @@ object FixtureTimes {
         } catch (e: Exception) { map.clear() }
     }
 
+    /** Changes whenever an edit changes: part of the league data's fingerprint, so saved league data is rebuilt. */
+    fun stamp(): String = map.entries.sortedBy { it.key }.joinToString(";") { it.key + "=" + it.value }.hashCode().toString()
+
     /** A time that tells nothing: blank or 00:00. */
     fun unknown(time: String) = time.isBlank() || time.trim().let { it == "00:00" || it == "0:00" || it == "00:00:00" }
 
     private fun key(league: String, date: String, home: String, away: String) = "$league|$date|$home|$away"
+    private fun split(v: String): Pair<String, String> = if ('|' in v) v.substringBefore('|') to v.substringAfter('|') else "" to v
 
+    /** The fixture as the app should see it: the typed date and time in place of the file's. */
     fun apply(league: String, f: Fixture): Fixture {
         if (map.isEmpty()) return f
-        val t = map[key(league, f.date, f.homeTeam, f.awayTeam)]
-            ?: (if (unknown(f.time)) map["$league|${f.date}|*"] else null)
-            ?: return f
-        return f.copy(time = t)
+        val own = map[key(league, f.date, f.homeTeam, f.awayTeam)]
+        if (own != null) {
+            val (d, t) = split(own)
+            return f.copy(date = d.ifBlank { f.date }, time = t.ifBlank { f.time })
+        }
+        val grp = map["$league|${f.date}|*"]
+        if (grp != null && unknown(f.time)) return f.copy(time = split(grp).second.ifBlank { f.time })
+        return f
     }
 
-    fun isEdited(league: String, date: String, home: String, away: String) = map.containsKey(key(league, date, home, away))
+    /** The game's date in the fixtures file, given the date the app shows (which may be a typed one). */
+    fun fileDateOf(league: String, shownDate: String, home: String, away: String): String {
+        if (map.containsKey(key(league, shownDate, home, away))) return shownDate
+        val prefix = "$league|"
+        for ((k, v) in map) {
+            if (!k.startsWith(prefix) || !k.endsWith("|$home|$away")) continue
+            if (split(v).first == shownDate) return k.removePrefix(prefix).substringBefore('|')
+        }
+        return shownDate
+    }
+
+    fun isEdited(league: String, shownDate: String, home: String, away: String) =
+        map.containsKey(key(league, fileDateOf(league, shownDate, home, away), home, away))
 
     fun valid(t: String) = Regex("^([01]?\\d|2[0-3]):[0-5]\\d$").matches(t.trim())
+
+    /** "2026-12-13" or "13/12/2026" (also 13-12-2026) as yyyy-MM-dd, or null. */
+    fun parseDate(s: String): String? {
+        val t = s.trim()
+        return try {
+            when {
+                Regex("^\\d{4}-\\d{1,2}-\\d{1,2}$").matches(t) -> t.split('-').let { LocalDate.of(it[0].toInt(), it[1].toInt(), it[2].toInt()) }.toString()
+                Regex("^\\d{1,2}[/.-]\\d{1,2}[/.-]\\d{4}$").matches(t) -> t.split('/', '.', '-').let { LocalDate.of(it[2].toInt(), it[1].toInt(), it[0].toInt()) }.toString()
+                else -> null
+            }
+        } catch (e: Exception) { null }
+    }
 
     private fun persist() {
         val o = JSONObject()
@@ -46,18 +88,40 @@ object FixtureTimes {
         SlipLayout.save("flex_times", o.toString())
     }
 
-    /** Sets one game's time, or (wholeDay) the time of every game of the league on that date that has none. */
-    fun set(league: String, date: String, home: String, away: String, time: String, wholeDay: Boolean) {
-        val t = time.trim().let { if (it.length == 4) "0$it" else it }
-        if (!valid(t)) return
-        map[if (wholeDay) "$league|$date|*" else key(league, date, home, away)] = t
+    private fun normTime(t: String) = t.trim().let { if (it.length == 4 && it[1] == ':') "0$it" else it }
+
+    /** One game: [date] and [time] as typed (blank = leave as the file has it). [home]/[away] are the fixtures-file names; [mHome]/[mAway] the names in the matches file. */
+    fun set(league: String, shownDate: String, home: String, away: String, mHome: String, mAway: String, date: String, time: String) {
+        setMany(league, listOf(Game(shownDate, home, away, mHome, mAway)), date, time, onlyUnknownTime = false)
+    }
+
+    class Game(val shownDate: String, val home: String, val away: String, val mHome: String, val mAway: String, val shownTime: String = "")
+
+    /** Several games at once (a whole round). The time is only given to games that have none when [onlyUnknownTime]. */
+    fun setMany(league: String, games: List<Game>, date: String, time: String, onlyUnknownTime: Boolean) {
+        val nd = date.trim().let { if (it.isBlank()) "" else parseDate(it) ?: return }
+        val nt = normTime(time).let { if (it.isBlank()) "" else if (valid(it)) it else return }
+        val moves = ArrayList<Game>()
+        for (g in games) {
+            val file = fileDateOf(league, g.shownDate, g.home, g.away)
+            val k = key(league, file, g.home, g.away)
+            val old = map[k]?.let { split(it) } ?: ("" to "")
+            val t = if (onlyUnknownTime && !unknown(g.shownTime)) old.second else nt.ifBlank { old.second }
+            val d = nd.ifBlank { old.first }
+            // an edit that says what the file says is no edit
+            map[k] = "$d|$t"
+            if (d.isNotBlank() && d != g.shownDate) moves += g
+        }
         persist()
+        for (g in moves) onMoved?.invoke(league, g.shownDate, nd, g.mHome, g.mAway)
         onChanged?.invoke()
     }
 
-    fun reset(league: String, date: String, home: String, away: String) {
-        map.remove(key(league, date, home, away))
+    fun reset(league: String, shownDate: String, home: String, away: String, mHome: String, mAway: String) {
+        val file = fileDateOf(league, shownDate, home, away)
+        val had = map.remove(key(league, file, home, away))
         persist()
+        if (had != null && file != shownDate) onMoved?.invoke(league, shownDate, file, mHome, mAway)
         onChanged?.invoke()
     }
 }

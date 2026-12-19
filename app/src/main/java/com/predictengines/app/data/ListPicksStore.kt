@@ -186,6 +186,16 @@ class ListPicksStore(context: Context) {
         return save(all)
     }
 
+    /** The game moved to another date: its recorded picks follow it. Returns true when something moved. */
+    fun rekey(leagueId: String, oldDate: String, newDate: String, home: String, away: String): Boolean {
+        val all = LinkedHashMap(load())
+        val prefix = "$leagueId|$oldDate|$home|$away|"
+        val moving = all.values.filter { it.id.startsWith(prefix) }
+        if (moving.isEmpty()) return false
+        for (e in moving) { all.remove(e.id); val m = e.copy(date = newDate); all[m.id] = m }
+        return save(all)
+    }
+
     /** The recorded list picks of one game. */
     fun forGame(all: Map<String, Entry>, leagueId: String, date: String, home: String, away: String): List<Entry> {
         val prefix = "$leagueId|$date|$home|$away|"
