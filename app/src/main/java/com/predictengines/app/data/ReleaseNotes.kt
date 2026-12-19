@@ -10,6 +10,12 @@ object ReleaseNotes {
     class Note(val version: String, val pro: List<String>, val lite: List<String>)
 
     val ALL = listOf(
+        Note("25.02",
+            pro = listOf(
+                "Fixed: a game whose time you corrected no longer stays in a list as \"played, waiting for result\". It shows as a normal upcoming pick again, with its options.",
+                "New: a progress bar and the step it is on while \"Refresh all weeks\" works."
+            ),
+            lite = emptyList()),
         Note("25.0",
             pro = listOf(
                 "New: each list shows \"Results needed\" with the played games that have no result yet, and a button to add them.",

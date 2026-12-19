@@ -118,6 +118,8 @@ data class AppUiState(
     /** Best consensus picks across every league's upcoming fixtures (the Top picks tab). */
     val topPicks: List<TopPick> = emptyList(),
     val topPicksLoading: Boolean = true,
+    /** True while "Refresh all weeks" is working every list out again. */
+    val listsRefreshing: Boolean = false,
     /** Brymo's best handicap picks and the best "Over 1.5 goals" picks, best 20 per week across all leagues. */
     /** Played games with no score, per league id (from every league's loaded data). */
     val missingByLeague: Map<String, Int> = emptyMap(),
@@ -406,10 +408,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         com.predictengines.app.data.FixtureTimes.onSaved = { n -> postMessage(if (n == 1) "Date and time saved" else "Date and time saved for $n games") }
         com.predictengines.app.data.ListRefresh.run = {
             // every league and every list worked out again from the files, so wrongly dated games are picked up
+            _state.update { it.copy(listsRefreshing = true, loadStep = "Refreshing all weeks…") }
             invalidateCache()
             val sel = _state.value.selected
             if (sel != null) reloadKeepingView(sel) else refreshTopPicks()
-            postMessage("Refreshing all weeks of all lists…")
         }
         com.predictengines.app.data.CustomLists.loadSaved()
         com.predictengines.app.data.CustomLists.onChange = { viewModelScope.launch(Dispatchers.IO) { recordCopies() } }
@@ -597,7 +599,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 ensureActive()
                 _state.update {
                     it.copy(
-                        topPicks = lists.first, topPicksLoading = false, strongLeagues = strongMap,
+                        topPicks = lists.first, topPicksLoading = false, listsRefreshing = false, strongLeagues = strongMap,
                         handicapPicks = lists.second, over15Picks = lists.third,
                         lokiPicks = loki,
                         cornerPicks = corners,
@@ -763,7 +765,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     topPicks = lists.first, handicapPicks = lists.second, over15Picks = lists.third, lokiPicks = lokiShown, cornerPicks = cornersShown, h1u15Picks = h15Shown, h1u25Picks = h25Shown, h1o05Picks = o1Shown, h2o05Picks = o2Shown, teamGoalPicks = tgShown, teamCornerPicks = tcShown, totalCornerPicks = ccShown, kornerPicks = korShown, cardPicks = cdShown, bookingPicks = bpShown, over25Picks = o25Shown, ggPicks = ggShown, winDrawPicks = wdShown, under25Picks = u25Shown,
                     trendPicks = trends.shown, trendByList = trends.byList, listRates = trends.rates, trendStrong = trends.found.strong, trendCold = trends.found.cold,
                     trendConfig = repo.loadTrendConfig(), trendBacktest = trends.backtest, cpBans = repo.captainBans(), cpConfig = repo.loadCaptainConfig(),
-                    missingByLeague = missingCache, topPicksLoading = false
+                    missingByLeague = missingCache, topPicksLoading = false, listsRefreshing = false
                 )
             }
             withContext(Dispatchers.IO) {
@@ -880,7 +882,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private fun mergePlayed(source: String, upcoming: List<TopPick>, perGame: Boolean, limit: Int = TopPicksEngine.DEFAULT_LIMIT): List<TopPick> {
         val visible = _state.value.leagues.map { it.id }.toSet()
         val postponedNow = _state.value.postponed
-        val played = listPicks.load().values.filter {
+        // a recorded pick keeps the time it had when it was recorded; the fixture's present time (after you fixed it) wins
+        val nowTimes = HashMap<String, String>()
+        for ((id, d) in cache) for (f in d.fixtures) { val h = f.home; val a = f.away; if (h != null && a != null) nowTimes["$id|${f.fixture.date}|$h|$a"] = f.fixture.time }
+        val played = listPicks.load().values.map { e ->
+            val t = nowTimes["${e.leagueId}|${e.date}|${e.home}|${e.away}"]
+            if (t != null && t != e.time) e.copy(time = t) else e
+        }.filter {
             it.leagueId in visible && DateUtils.isPlayed(it.date, it.time) && fixtureKey(it.leagueId, it.date, it.home, it.away) !in postponedNow
         }
         // one pick per game: the one that first made the list

@@ -163,7 +163,13 @@ internal fun LazyListScope.flexItems(
         val foldCtx2 = androidx.compose.ui.platform.LocalContext.current
         val foldKeys = numbers.map { SlipFold.key(source, it, false) } + (if (parts.size > 1) listOf(SlipFold.key(source, 1, true)) else emptyList())
         val allHidden = foldKeys.all { SlipFold.isHidden(foldCtx2, it) }
-        if (!com.predictengines.app.BuildConfig.LITE) TextButton(onClick = { com.predictengines.app.data.ListRefresh.run?.invoke() }) { Text("Refresh all weeks ⟳", color = TextMuted) }
+        if (!com.predictengines.app.BuildConfig.LITE) {
+            if (state.listsRefreshing) {
+                androidx.compose.material3.LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
+                Text(state.loadStep.ifBlank { "Refreshing all weeks…" }, style = MaterialTheme.typography.labelMedium, color = TextMuted)
+            }
+            TextButton(enabled = !state.listsRefreshing, onClick = { com.predictengines.app.data.ListRefresh.run?.invoke() }) { Text(if (state.listsRefreshing) "Refreshing…" else "Refresh all weeks ⟳", color = TextMuted) }
+        }
         TextButton(onClick = { foldKeys.forEach { SlipFold.set(foldCtx2, it, !allHidden) } }) { Text(if (allHidden) "Show all slips ▼" else "Hide all slips ▲", color = TextMuted) }
         if (!com.predictengines.app.BuildConfig.LITE) {
             // games of this list that are played but have no result: the list's record is not final until they are added
