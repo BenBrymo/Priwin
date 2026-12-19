@@ -10,6 +10,13 @@ object ReleaseNotes {
     class Note(val version: String, val pro: List<String>, val lite: List<String>)
 
     val ALL = listOf(
+        Note("25.4",
+            pro = emptyList(),
+            lite = listOf(
+                "Fixed: when new slips arrive, the lock now opens by itself. You no longer have to press Unlock.",
+                "New: a full-screen, swipe-through \"Just finished cooking! Slips are ready\" message when new slips land while the app is open.",
+                "While the app is open, it now looks for new slips every minute."
+            )),
         Note("25.3",
             pro = listOf(
                 "New: before a data pack or early pack is published, the app checks that every played game in the lists has its result. It lists what is missing and offers \"Check all results now\", \"Publish anyway\" or Cancel.",

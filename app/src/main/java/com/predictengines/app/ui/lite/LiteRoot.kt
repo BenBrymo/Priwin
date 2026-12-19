@@ -3,6 +3,7 @@ package com.predictengines.app.ui.lite
 import android.app.Activity
 import android.content.Context
 import androidx.activity.compose.BackHandler
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -146,6 +147,14 @@ fun LiteRoot(vm: AppViewModel) {
     }
     // look for a newer data pack whenever the app opens
     LaunchedEffect(Unit) { vm.updatePack() }
+    // while the app is open and on screen, look for a new pack every minute (the check only asks "did it change?")
+    val packOwner = LocalContext.current as? androidx.lifecycle.LifecycleOwner
+    LaunchedEffect(packOwner) {
+        packOwner?.lifecycle?.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+            while (true) { kotlinx.coroutines.delay(60_000); vm.updatePack(quick = true) }
+        }
+    }
+    state.packCelebration?.let { PackCelebration(it, onClose = { vm.clearCelebration() }) }
 
     val detailOpen = tab == LiteTab.LEAGUES && state.openFixtureId != null
     BackHandler(enabled = intro) { endIntro() }

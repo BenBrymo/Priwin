@@ -37,11 +37,11 @@ class PackUpdater(context: Context, private val backup: BackupManager) {
     }
 
     /** Blocking: call off the main thread. Without [force], a check made in the last 30 minutes is not repeated. */
-    fun update(url: String, force: Boolean): Result {
+    fun update(url: String, force: Boolean, minGapMs: Long = CHECK_EVERY_MS): Result {
         if (url.isBlank()) return Result.NoSource
         if (!url.startsWith("https://")) return Result.Failed("The data link must start with https://")
         val now = System.currentTimeMillis()
-        if (!force && now - prefs.getLong("checked", 0L) < CHECK_EVERY_MS) return Result.Skipped
+        if (!force && now - prefs.getLong("checked", 0L) < minGapMs) return Result.Skipped
         val tmp = File(appContext.cacheDir, "pack_download.zip")
         var conn: HttpURLConnection? = null
         try {

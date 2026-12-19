@@ -120,6 +120,8 @@ data class AppUiState(
     val topPicksLoading: Boolean = true,
     /** True while "Refresh all weeks" is working every list out again. */
     val listsRefreshing: Boolean = false,
+    /** Set when a new pack lands: the full-screen "slips are ready" celebration. */
+    val packCelebration: com.predictengines.app.reminders.PackWatch.Celebration? = null,
     /** What "Check result" found for a game (league|date|home|away): shown under the game. */
     val resultChecks: Map<String, String> = emptyMap(),
     /** Games where a league's fixtures file and matches file disagree (Priwin's Date check). */
@@ -2384,26 +2386,34 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** Priwin Picks: checks the data pack link and installs a newer pack. [force] downloads even if nothing seems to have changed. */
-    fun updatePack(force: Boolean = false) {
-        if (_state.value.packChecking) return
+    fun clearCelebration() { _state.update { it.copy(packCelebration = null) } }
+
+    fun updatePack(force: Boolean = false, quick: Boolean = false) {
+        if (_state.value.packChecking || (quick && quickPackBusy)) return
         viewModelScope.launch {
-            _state.update { it.copy(packChecking = true) }
+            if (quick) quickPackBusy = true else _state.update { it.copy(packChecking = true) }
             // first launch: the pack bundled with the app, then the newest one online
             if (withContext(Dispatchers.IO) { packUpdater.installStarter() }) reloadAfterRestore()
-            val r = withContext(Dispatchers.IO) { packUpdater.update(com.predictengines.app.BuildConfig.PACK_URL, force) }
+            val r = withContext(Dispatchers.IO) { packUpdater.update(com.predictengines.app.BuildConfig.PACK_URL, force, if (quick) 45_000L else 30 * 60_000L) }
             when (r) {
                 is com.predictengines.app.data.PackUpdater.Result.Updated -> {
                     reloadAfterRestore()
-                    postMessage(com.predictengines.app.reminders.PackWatch.inAppMessage(getApplication<Application>(), com.predictengines.app.data.PackStamp.week, com.predictengines.app.data.PackStamp.part) ?: "Picks updated")
+                    run {
+                        val cel = com.predictengines.app.reminders.PackWatch.celebration(getApplication<Application>(), com.predictengines.app.data.PackStamp.week, com.predictengines.app.data.PackStamp.part)
+                        if (cel != null) _state.update { it.copy(packCelebration = cel) } else postMessage("Picks updated")
+                    }
                 }
                 is com.predictengines.app.data.PackUpdater.Result.UpToDate -> if (force) postMessage("You already have the latest data")
                 is com.predictengines.app.data.PackUpdater.Result.NoSource -> if (force) postMessage("No data link is set in this build")
                 is com.predictengines.app.data.PackUpdater.Result.Failed -> postMessage(r.message)
                 is com.predictengines.app.data.PackUpdater.Result.Skipped -> {}
             }
+            quickPackBusy = false
             _state.update { it.copy(packChecking = false, packAt = backup.packTime()) }
         }
     }
+
+    private var quickPackBusy = false
 
     fun restoreFrom(uri: Uri) {
         viewModelScope.launch {

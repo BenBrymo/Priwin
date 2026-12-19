@@ -55,17 +55,19 @@ object PackWatch {
         else -> null
     }
 
-    /** In the app, right after a new pack was installed: the lively message, once per pack. Null when there is nothing new to say. */
-    fun inAppMessage(c: Context, week: String?, part: Int): String? {
+    class Celebration(val part: Int, val premium: Boolean)
+
+    /** In the app, right after a new pack was installed: what to celebrate (once per pack), or null when this reader has nothing new to see. */
+    fun celebration(c: Context, week: String?, part: Int): Celebration? {
         if (week == null || part == 0) return null
         val id = "$week|$part"
         val p = prefs(c)
-        val seen = p.getString("announced", null)
-        if (seen == id) return null
-        p.edit().putString("announced", id).apply()
-        if (seen == null) return null // first pack this phone ever saw: nothing to announce
+        if (p.getString("announced", null) == id) return null
         if (week != EarlyPack.weekId(TrustedClock.today(c))) return null
-        return words(PremiumLite.status(c) is PremiumLite.Status.Active, part)?.first
+        val premium = PremiumLite.status(c) is PremiumLite.Status.Active
+        if (words(premium, part) == null) return null
+        p.edit().putString("announced", id).apply()
+        return Celebration(part, premium)
     }
 
     /** Runs in the background. Blocking. */

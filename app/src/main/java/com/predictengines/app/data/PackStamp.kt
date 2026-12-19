@@ -1,5 +1,9 @@
 package com.predictengines.app.data
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import org.json.JSONObject
 import java.time.LocalDate
 
@@ -9,8 +13,9 @@ import java.time.LocalDate
  * so the countdown ending never shows last week's or half-made slips.
  */
 object PackStamp {
-    var week: String? = null
-    var part: Int = 0
+    // watched by the screens, so the slips unlock the moment a new pack lands
+    var week: String? by mutableStateOf(null)
+    var part: Int by mutableIntStateOf(0)
 
     fun loadSaved() {
         week = null; part = 0
