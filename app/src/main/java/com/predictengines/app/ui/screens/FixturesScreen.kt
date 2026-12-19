@@ -827,6 +827,7 @@ private fun ResultsEntry(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
+        item { PickBar(state.selected?.id.orEmpty()) }
         item {
             AppCard(
                 title = "${missing.size} games need a result",
@@ -859,6 +860,7 @@ private fun ResultsEntry(
                     )
                     Spacer(Modifier.height(10.dp))
                     PrimaryButton(text = "Add result", onClick = { scoring = fx }, color = WinGreen)
+                    PickBox(state.selected?.id.orEmpty(), fx.fixture.date, fx.fixture.homeTeam, fx.fixture.awayTeam, fx.fixture.time, fx.home, fx.away)
                     EditTimeButton(state.selected?.id.orEmpty(), fx.fixture.date, fx.fixture.homeTeam, fx.fixture.awayTeam, fx.fixture.time, mHome = fx.home, mAway = fx.away)
                     TextButton(onClick = { onPostpone(fx.id, true) }) { Text("Mark postponed", color = DrawAmber) }
                 }
@@ -949,6 +951,7 @@ private fun LeagueFixtures(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        item { PickBar(state.selected?.id.orEmpty()) }
         item {
             AppCard(
                 title = "${upcoming.size} upcoming fixtures",
@@ -1272,6 +1275,7 @@ private fun FixtureCard(
             }
         }
 
+        PickBox(leagueId, item.fixture.date, item.fixture.homeTeam, item.fixture.awayTeam, item.fixture.time, item.home, item.away)
         EditTimeButton(leagueId, item.fixture.date, item.fixture.homeTeam, item.fixture.awayTeam, item.fixture.time, mHome = item.home, mAway = item.away)
         if (postponeLabel != null) {
             TextButton(onClick = onPostpone) { Text(postponeLabel, color = DrawAmber) }

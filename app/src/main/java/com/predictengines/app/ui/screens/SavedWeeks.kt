@@ -131,6 +131,16 @@ private fun SavedWeeksScreen(state: AppUiState, onClose: () -> Unit) {
                         Text("saved ${s.savedAt.replace('T', ' ')}", style = MaterialTheme.typography.labelSmall, color = TextMuted)
                     }
                 }
+                if (mon != null && thu == null) Text("No Thursday pack yet for this list.", style = MaterialTheme.typography.bodySmall, color = TextMuted, modifier = Modifier.padding(top = 6.dp))
+                if (mon != null && thu != null) {
+                    val d = SlipSnapshots.diff(mon, thu)
+                    Spacer(Modifier.height(6.dp))
+                    Text("After the Thursday pack", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = TextPrimary)
+                    if (d.removed.isEmpty() && d.added.isEmpty() && d.changed.isEmpty()) Text("No games added, removed or changed.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                    ChangeLine("Removed", d.removed.map { "${it.homeShown} v ${it.awayShown}" }, LossRed)
+                    ChangeLine("Added", d.added.map { "${it.homeShown} v ${it.awayShown}" }, WinGreen)
+                    ChangeLine("Changed", d.changed.map { (a, b) -> "${a.homeShown} v ${a.awayShown} (${a.label} → ${b.label})" }, DrawAmber)
+                }
             }
         }
         when (view) {
@@ -156,6 +166,13 @@ private fun SavedWeeksScreen(state: AppUiState, onClose: () -> Unit) {
         }
         item { Spacer(Modifier.height(24.dp)) }
     }
+}
+
+@Composable
+private fun ChangeLine(title: String, items: List<String>, color: androidx.compose.ui.graphics.Color) {
+    if (items.isEmpty()) return
+    val shown = items.take(15).joinToString(", ") + if (items.size > 15) " and ${items.size - 15} more" else ""
+    Text("$title (${items.size}): $shown", style = MaterialTheme.typography.bodySmall, color = color, modifier = Modifier.padding(top = 2.dp))
 }
 
 private fun mark(c: Boolean?) = when (c) { true -> "✓"; false -> "✗"; null -> "·" }
