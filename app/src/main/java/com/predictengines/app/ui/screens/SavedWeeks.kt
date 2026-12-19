@@ -163,18 +163,21 @@ private fun mark(c: Boolean?) = when (c) { true -> "✓"; false -> "✗"; null -
 @Composable
 private fun GameList(title: String, source: String, games: List<Game>, state: AppUiState) {
     AppCard(title = title, accentColor = TextMuted) {
-        games.take(60).forEach { g -> GameRow(g, SlipSnapshots.correct(state, source, g)) }
+        games.take(60).forEach { g -> GameRow(g, SlipSnapshots.correct(state, source, g), state) }
     }
 }
 
 @Composable
-private fun GameRow(g: Game, c: Boolean?) {
+private fun GameRow(g: Game, c: Boolean?, state: AppUiState) {
+    val rctx = androidx.compose.ui.platform.LocalContext.current
+    val rt = if (c == null) null else com.predictengines.app.data.ResultText.text(rctx, state.extras, g.league, g.date, g.home, g.away, g.key)
     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(mark(c), style = MaterialTheme.typography.titleSmall, color = when (c) { true -> WinGreen; false -> LossRed; null -> TextMuted }, modifier = Modifier.width(24.dp))
         Column(Modifier.weight(1f)) {
             Text("${g.homeShown} v ${g.awayShown}", style = MaterialTheme.typography.bodySmall, color = TextPrimary)
             Text(g.label, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = WinGreen)
         }
+        if (rt != null) Text(rt, style = MaterialTheme.typography.labelSmall, color = TextMuted)
     }
 }
 
@@ -184,6 +187,6 @@ private fun SlipRows(state: AppUiState, s: Snap) {
         val w = slip.count { SlipSnapshots.correct(state, s.source, it) == false }
         val r = slip.count { SlipSnapshots.correct(state, s.source, it) == true }
         if (s.slips.size > 1) Text("Part ${i + 1} of ${s.slips.size} · ${slip.size} picks · $r right · $w wrong", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = TextPrimary, modifier = Modifier.padding(top = 6.dp))
-        slip.forEach { g -> GameRow(g, SlipSnapshots.correct(state, s.source, g)) }
+        slip.forEach { g -> GameRow(g, SlipSnapshots.correct(state, s.source, g), state) }
     }
 }

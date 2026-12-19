@@ -424,8 +424,14 @@ private fun BetSlipCard(slip: Slips.Slip, source: String, state: AppUiState, onO
                     else if (!com.predictengines.app.BuildConfig.LITE && listName in com.predictengines.app.data.ListPicksStore.GROUPS) Text("Not proven yet · league doesn't meet the rule", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = DrawAmber)
                 }
                 when {
-                    c == true -> Text("✓", style = MaterialTheme.typography.titleLarge, color = WinGreen)
-                    c == false -> Text("✗", style = MaterialTheme.typography.titleLarge, color = LossRed)
+                    c == true || c == false -> {
+                        val rctx = androidx.compose.ui.platform.LocalContext.current
+                        val rt = com.predictengines.app.data.ResultText.text(rctx, state.extras, tp.leagueId, tp.date, tp.home, tp.away, tp.pick.key)
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(if (c == true) "✓" else "✗", style = MaterialTheme.typography.titleLarge, color = if (c == true) WinGreen else LossRed)
+                            if (rt != null) Text(rt, style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                        }
+                    }
                     DateUtils.hasStarted(tp.date, tp.time) && com.predictengines.app.BuildConfig.LITE -> Text("Started", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = TextMuted)
                     DateUtils.isPlayed(tp.date, tp.time) -> Text("awaiting", style = MaterialTheme.typography.labelSmall, color = DrawAmber)
                     leg.hit != null && !com.predictengines.app.BuildConfig.LITE -> Text("${Math.round(leg.hit)}%", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
