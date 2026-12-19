@@ -82,7 +82,7 @@ internal fun PickBar(leagueId: String) {
             confirmButton = {
                 TextButton(enabled = ok, onClick = {
                     FixtureTimes.setManyAsync(PickGames.leagueId, PickGames.chosen.values.toList(), FixtureTimes.parseDate(dateText).orEmpty(), timeText, onlyUnknownTime = !overwrite)
-                    dialog = false; PickGames.stop()
+                    dialog = false; PickGames.chosen.clear()
                 }) { Text("Save") }
             },
             dismissButton = { TextButton(onClick = { dialog = false }) { Text("Cancel", color = LossRed) } }

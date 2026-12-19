@@ -120,6 +120,8 @@ data class AppUiState(
     val topPicksLoading: Boolean = true,
     /** True while "Refresh all weeks" is working every list out again. */
     val listsRefreshing: Boolean = false,
+    /** What "Check result" found for a game (league|date|home|away): shown under the game. */
+    val resultChecks: Map<String, String> = emptyMap(),
     /** Games where a league's fixtures file and matches file disagree (Priwin's Date check). */
     val dateMismatches: List<com.predictengines.app.data.DateCheck.Item> = emptyList(),
     val dateCheckBusy: Boolean = false,
@@ -282,6 +284,54 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private var dateCheckCache: List<com.predictengines.app.data.DateCheck.Item> = emptyList()
 
     /** Forgets the saved work of ONE league (the others stay), so only that league is worked out again. */
+    /** "Check result": looks for each played game's score in its league's matches file (same name and 3-day matching as settling) and settles the ones found. */
+    private fun checkResults(games: List<TopPick>) {
+        if (com.predictengines.app.BuildConfig.LITE || games.isEmpty()) return
+        viewModelScope.launch {
+            val notes = HashMap<String, String>()
+            val settledLeagues = HashSet<String>()
+            var found = 0
+            withContext(Dispatchers.IO) {
+                val settled = extrasStore.loadSettled().toMutableMap()
+                val marks = _state.value.marks.toMutableMap()
+                for ((lid, list) in games.groupBy { it.leagueId }) {
+                    val league = _state.value.leagues.firstOrNull { it.id == lid } ?: continue
+                    val data = cache[lid] ?: runCatching { computeLeague(league) }.getOrNull()
+                    val matches = data?.matches ?: runCatching { repo.loadMatches(league) }.getOrDefault(emptyList())
+                    val idx = com.predictengines.app.data.NearDates.index(matches)
+                    for (tp in list.distinctBy { "${it.date}|${it.home}|${it.away}" }) {
+                        val gk = "$lid|${tp.date}|${tp.home}|${tp.away}"
+                        val m = idx[scoreKey(tp.date, tp.home, tp.away)]
+                        if (m == null) {
+                            val other = matches.firstOrNull { it.homeTeam == tp.home && it.awayTeam == tp.away }
+                            notes[gk] = if (other != null) "The matches file has this game on ${other.date}. Use Date check to fix the date."
+                            else "No result in the matches file yet. Check the team names, or add the score by hand."
+                            continue
+                        }
+                        val key = fixtureKey(lid, tp.date, tp.home, tp.away)
+                        val x = effectiveExtras(_state.value.extras[key], m)
+                        val sig = settleSignature(m.homeGoals, m.awayGoals, x)
+                        settleOne(league, tp.date, tp.home, tp.away, m.homeGoals, m.awayGoals, x, marks)
+                        settled[key] = sig
+                        notes[gk] = "Found ${m.homeGoals} - ${m.awayGoals}. Settled."
+                        found++
+                        settledLeagues += lid
+                    }
+                }
+                if (found > 0) { results.save(marks.values); extrasStore.saveSettled(settled) }
+                if (found > 0) _state.update { it.copy(marks = marks.toMap()) }
+            }
+            _state.update { it.copy(resultChecks = it.resultChecks + notes) }
+            postMessage(if (found == 0) "No results found yet" else "Found and settled $found ${if (found == 1) "game" else "games"}")
+            if (found > 0) {
+                settledLeagues.forEach { cache.remove(it) }
+                topCache = null
+                val sel = _state.value.selected
+                if (sel != null && sel.id in settledLeagues) reloadKeepingView(sel) else refreshTopPicks()
+            }
+        }
+    }
+
     private fun invalidateLeague(id: String) {
         cacheGen.incrementAndGet()
         cache.remove(id)
@@ -418,6 +468,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 idx[scoreKey(date, h, a)]?.extras
             }
         }
+        com.predictengines.app.data.ListRefresh.check = { games -> checkResults(games) }
         com.predictengines.app.data.DateCheck.fix = { items ->
             items.filter { it.kind == com.predictengines.app.data.DateCheck.DATE }.groupBy { it.leagueId }.forEach { (lg, list) ->
                 com.predictengines.app.data.FixtureTimes.setEachAsync(lg, list.map {

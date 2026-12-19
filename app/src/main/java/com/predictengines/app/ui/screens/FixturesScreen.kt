@@ -676,6 +676,26 @@ private fun TopPicksList(
 }
 
 /** What each list remembers while the app is open: its opened week cards, "older weeks" switch and scroll position. */
+/** Which week cards are open, per league and screen. Kept outside the screen so a date change (which reloads the league) does not close them. */
+internal object FixturesMemory {
+    val sets = HashMap<String, Set<String>>()
+    val flags = HashMap<String, Boolean>()
+}
+
+@Composable
+internal fun rememberKeptSet(kind: String, leagueId: String): androidx.compose.runtime.MutableState<Set<String>> {
+    val st = remember(kind, leagueId) { mutableStateOf(FixturesMemory.sets["$kind|$leagueId"] ?: emptySet()) }
+    androidx.compose.runtime.SideEffect { FixturesMemory.sets["$kind|$leagueId"] = st.value }
+    return st
+}
+
+@Composable
+internal fun rememberKeptFlag(kind: String, leagueId: String): androidx.compose.runtime.MutableState<Boolean> {
+    val st = remember(kind, leagueId) { mutableStateOf(FixturesMemory.flags["$kind|$leagueId"] ?: false) }
+    androidx.compose.runtime.SideEffect { FixturesMemory.flags["$kind|$leagueId"] = st.value }
+    return st
+}
+
 internal object ListUiMemory {
     val unfolded = HashMap<String, Set<String>>()
     val older = HashMap<String, Boolean>()
@@ -800,7 +820,7 @@ private fun ResultsEntry(
     onPostpone: (Int, Boolean) -> Unit
 ) {
     val missing = missingResults(state)
-    var flipped by rememberSaveable { mutableStateOf(emptySet<String>()) }
+    var flipped by rememberKeptSet("res", state.selected?.id.orEmpty())
     val thisWeek = ReportBuilder.weekStartOf(LocalDate.now().toString())
 
     var scoring by remember { mutableStateOf<FixtureItem?>(null) }
@@ -924,12 +944,12 @@ private fun LeagueFixtures(
     val played = parts.played
     val notReady = parts.notReady
     val hiddenByKrypto = parts.hiddenByKrypto
-    var showPlayed by rememberSaveable { mutableStateOf(false) }
+    var showPlayed by rememberKeptFlag("showPlayed", state.selected?.id.orEmpty())
     // only the last 2 played weeks are listed first; older played weeks wait behind a button
-    var showOlderPlayed by rememberSaveable { mutableStateOf(false) }
-    var showNotReady by rememberSaveable { mutableStateOf(false) }
+    var showOlderPlayed by rememberKeptFlag("showOlderPlayed", state.selected?.id.orEmpty())
+    var showNotReady by rememberKeptFlag("showNotReady", state.selected?.id.orEmpty())
     // Week groups the user has folded or unfolded (flips the default for that group).
-    var flipped by rememberSaveable { mutableStateOf(emptySet<String>()) }
+    var flipped by rememberKeptSet("fix", state.selected?.id.orEmpty())
     // The fixture name the user tapped "Link" on; the picker shows the matches file's teams.
     var linking by remember { mutableStateOf<String?>(null) }
     // The played fixture whose score is being typed in.

@@ -10,6 +10,14 @@ object ReleaseNotes {
     class Note(val version: String, val pro: List<String>, val lite: List<String>)
 
     val ALL = listOf(
+        Note("25.2",
+            pro = listOf(
+                "New: a \"Check result\" button under every game that is waiting for a result. It looks in the matches file (and your typed scores) and settles the game if it finds it, or tells you why not.",
+                "New: \"Check all results\" in each list's Results needed card.",
+                "Fixed: after you change a date, the open week cards and Select games mode stay as they were.",
+                "Fixed: Priwin Picks no longer lists Priwin-only notes."
+            ),
+            lite = emptyList()),
         Note("25.1",
             pro = listOf(
                 "New: \"What's new\" has its own screen, one card for every version.",
@@ -24,10 +32,7 @@ object ReleaseNotes {
                 "Fixed: pressing Hide slip no longer throws the screen to the bottom. The Hide / Show slip button now sits at the top of every slip, hidden or shown.",
                 "Fixed: corners, cards and half-time numbers from the matches file now show beside the tick or cross in lists, not only the ones you typed."
             ),
-            lite = listOf(
-                "Fixed: pressing Hide slip no longer throws the screen to the bottom. The button is at the top of every slip.",
-                "Corners, cards and half-time numbers now show beside the tick or cross in lists."
-            )),
+            lite = listOf("Corners, cards and half-time numbers now show beside the tick or cross in lists.")),
         Note("25.02",
             pro = listOf(
                 "Fixed: a game whose time you corrected no longer stays in a list as \"played, waiting for result\". It shows as a normal upcoming pick again, with its options.",
@@ -94,7 +99,7 @@ object ReleaseNotes {
                 "Smaller option rows in the Korners, Cards and Booking points lists.",
                 "Ranking pauses while you edit options. Press \"Finished picks edit\" to re-rank."
             ),
-            lite = listOf("New: hide and show slips, and search for a game inside a slip.")),
+            lite = emptyList()),
         Note("24.0",
             pro = listOf(
                 "New: a switch on each slip to share it with Priwin Picks or not.",

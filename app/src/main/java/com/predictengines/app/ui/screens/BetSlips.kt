@@ -181,6 +181,7 @@ internal fun LazyListScope.flexItems(
                 com.predictengines.app.ui.components.AppCard(accentColor = DrawAmber) {
                     Text("Results needed: ${needing.size} ${if (needing.size == 1) "game" else "games"}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = DrawAmber)
                     Text("These games were played but have no result yet. This list's record is not final until you add them.", style = MaterialTheme.typography.labelMedium, color = TextMuted)
+                    TextButton(onClick = { com.predictengines.app.data.ListRefresh.check?.invoke(needing) }) { Text("Check all results", color = WinGreen) }
                     TextButton(onClick = { showNeeding = !showNeeding }) { Text(if (showNeeding) "Hide the games ▲" else "Show the games ▼", color = TextMuted) }
                     if (showNeeding) {
                         needing.forEach { tp -> Text("${tp.leagueName} · ${tp.home} v ${tp.away} · ${tp.date}", style = MaterialTheme.typography.bodySmall, color = TextPrimary) }
@@ -464,6 +465,13 @@ private fun BetSlipCard(slip: Slips.Slip, source: String, state: AppUiState, onO
                     DateUtils.hasStarted(tp.date, tp.time) && com.predictengines.app.BuildConfig.LITE -> Text("Started", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = TextMuted)
                     DateUtils.isPlayed(tp.date, tp.time) -> Text("awaiting", style = MaterialTheme.typography.labelSmall, color = DrawAmber)
                     leg.hit != null && !com.predictengines.app.BuildConfig.LITE -> Text("${Math.round(leg.hit)}%", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
+                }
+            }
+            if (!com.predictengines.app.BuildConfig.LITE && c == null && DateUtils.isPlayed(tp.date, tp.time)) {
+                val note = state.resultChecks["${tp.leagueId}|${tp.date}|${tp.home}|${tp.away}"]
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { com.predictengines.app.data.ListRefresh.check?.invoke(listOf(tp)) }) { Text("Check result", color = WinGreen) }
+                    if (note != null) Text(note, style = MaterialTheme.typography.labelSmall, color = DrawAmber, modifier = Modifier.weight(1f))
                 }
             }
         }
