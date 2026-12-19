@@ -1,7 +1,6 @@
 package com.predictengines.app.data
 
 import org.json.JSONObject
-import java.time.DayOfWeek
 import java.time.LocalDate
 
 /**
@@ -23,10 +22,17 @@ object PackStamp {
 
     /** Priwin: writes the stamp for a pack made today. */
     fun write(today: LocalDate = LocalDate.now()) {
-        val p = if (today.dayOfWeek.value >= DayOfWeek.THURSDAY.value) 2 else 1
+        val p = if (thursdayOn(today)) 2 else 1
         SlipLayout.save("flex_stamp", JSONObject().put("w", EarlyPack.weekId(today)).put("p", p).toString())
     }
 
-    /** True when the pack in hand is the Thursday pack of [thisWeek], or has no stamp at all (an older pack). */
-    fun thursdayReady(thisWeek: String): Boolean = week == null || (week == thisWeek && part == 2)
+    /** Priwin: true once you pressed "Publish Thursday pack" for this week. It switches itself off in a new week. */
+    fun thursdayOn(today: LocalDate = LocalDate.now()): Boolean = SlipLayout.load("flex_thu_on").orEmpty() == EarlyPack.weekId(today)
+
+    fun setThursday(on: Boolean, today: LocalDate = LocalDate.now()) {
+        SlipLayout.save("flex_thu_on", if (on) EarlyPack.weekId(today) else "")
+    }
+
+    /** True only when the pack in hand is the Thursday pack of [thisWeek]. A pack with no stamp stays locked. */
+    fun thursdayReady(thisWeek: String): Boolean = week == thisWeek && part == 2
 }

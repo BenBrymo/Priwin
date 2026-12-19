@@ -2,6 +2,8 @@ package com.predictengines.app.ui.screens
 
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -41,7 +43,7 @@ import java.util.Locale
 
 /** A simple staking plan: the same small stake on every slip, a weekly budget, no chasing losses. It only warns, never blocks. */
 @Composable
-fun StakePlanCard(state: AppUiState) {
+fun StakePlanCard(state: AppUiState, startEditing: Boolean = false) {
     val ctx = LocalContext.current
     val prefs = remember { ctx.applicationContext.getSharedPreferences("stake_plan", Context.MODE_PRIVATE) }
     var perWeek by remember { mutableStateOf(prefs.getInt("per_week", 0)) }
@@ -49,7 +51,7 @@ fun StakePlanCard(state: AppUiState) {
     var highest by remember { mutableStateOf(prefs.getString("highest", "") ?: "") }
     var weeks by remember { mutableStateOf(prefs.getInt("weeks", 4)) }
     var start by remember { mutableStateOf(prefs.getString("start", null)) }
-    var editing by remember { mutableStateOf(perWeek == 0 || usual.isBlank()) }
+    var editing by remember { mutableStateOf(startEditing || perWeek == 0 || usual.isBlank()) }
 
     fun fmt(v: Double) = String.format(Locale.US, "%,.2f", v)
     fun save() {
@@ -112,3 +114,33 @@ fun StakePlanCard(state: AppUiState) {
 }
 
 private fun signed(v: Double) = (if (v > 0) "+" else if (v < 0) "-" else "") + String.format(Locale.US, "%,.2f", Math.abs(v))
+
+/** Asks for the stake plan the first time the app opens, and again on the first open of every new month. */
+@Composable
+fun StakePlanPrompt(state: AppUiState) {
+    val ctx = LocalContext.current
+    val prefs = remember { ctx.applicationContext.getSharedPreferences("stake_plan", Context.MODE_PRIVATE) }
+    val month = remember { LocalDate.now().toString().take(7) }
+    var show by remember {
+        val last = prefs.getString("asked_month", null)
+        val due = last != month
+        // a new month starts a fresh budget period, so the old start date is dropped
+        if (due && last != null) prefs.edit().remove("start").apply()
+        mutableStateOf(due)
+    }
+    if (!show) return
+    val again = remember { prefs.getInt("per_week", 0) > 0 }
+    fun close() { prefs.edit().putString("asked_month", month).apply(); show = false }
+    androidx.compose.ui.window.Dialog(onDismissRequest = { close() }) {
+        androidx.compose.foundation.layout.Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+        ) {
+            Text(
+                if (again) "New month: set your stake plan again" else "Set your stake plan",
+                style = MaterialTheme.typography.titleMedium, color = TextPrimary, modifier = Modifier.padding(bottom = 8.dp)
+            )
+            StakePlanCard(state, startEditing = true)
+            TextButton(onClick = { close() }) { Text("Close", color = TextMuted) }
+        }
+    }
+}

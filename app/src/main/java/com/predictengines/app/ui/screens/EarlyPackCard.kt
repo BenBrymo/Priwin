@@ -77,6 +77,16 @@ internal fun EarlyPackCard(state: AppUiState) {
         split?.let {
             Text("Week of $week: ${it.locked.size} early picks to publish, ${it.heldBack.size} held back until Thursday (a team plays twice).", style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
         }
+        var thuOn by remember { mutableStateOf(com.predictengines.app.data.PackStamp.thursdayOn()) }
+        Text(
+            if (thuOn) "Thursday pack is ON for this week. Make the pack again so Priwin Picks unlocks the new slips."
+            else "Thursday pack is OFF. Priwin Picks stays on \"slips are being updated\" until you publish it.",
+            style = MaterialTheme.typography.labelMedium, color = if (thuOn) WinGreen else TextMuted
+        )
+        PrimaryButton(
+            text = if (thuOn) "Switch Thursday pack off" else "Publish Thursday pack", color = WinGreen, modifier = Modifier.fillMaxWidth(),
+            onClick = { thuOn = !thuOn; com.predictengines.app.data.PackStamp.setThursday(thuOn) }
+        )
         PrimaryButton(
             text = "Publish early pack", color = WinGreen, modifier = Modifier.fillMaxWidth(),
             enabled = (split?.locked?.isNotEmpty() == true),

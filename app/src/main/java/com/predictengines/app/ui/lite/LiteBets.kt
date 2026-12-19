@@ -100,7 +100,6 @@ fun LiteBetsScreen(
                 }
             }
         }
-        item { com.predictengines.app.ui.screens.StakePlanCard(state) }
         if (selecting) item {
             AppCard(accentColor = WinGreen) {
                 Text(
