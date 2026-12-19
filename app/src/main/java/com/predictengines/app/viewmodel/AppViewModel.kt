@@ -898,7 +898,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             val t = nowTimes["${e.leagueId}|${e.date}|${e.home}|${e.away}"]
             if (t != null && t != e.time) e.copy(time = t) else e
         }.filter {
-            it.leagueId in visible && DateUtils.isPlayed(it.date, it.time) && fixtureKey(it.leagueId, it.date, it.home, it.away) !in postponedNow
+            // a game whose date or time you corrected keeps its place in the list even though it is no longer played: it shows as a normal pick again
+            val back = !DateUtils.isPlayed(it.date, it.time) &&
+                com.predictengines.app.data.FixtureTimes.isEdited(it.leagueId, it.date, it.homeDisplay.ifBlank { it.home }, it.awayDisplay.ifBlank { it.away }) &&
+                upcoming.none { u -> u.leagueId == it.leagueId && u.date == it.date && u.home == it.home && u.away == it.away }
+            it.leagueId in visible && (DateUtils.isPlayed(it.date, it.time) || back) && fixtureKey(it.leagueId, it.date, it.home, it.away) !in postponedNow
         }
         // one pick per game: the one that first made the list
         val past = played.filter { it.source == source }

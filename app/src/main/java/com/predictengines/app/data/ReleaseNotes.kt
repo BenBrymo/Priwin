@@ -10,6 +10,9 @@ object ReleaseNotes {
     class Note(val version: String, val pro: List<String>, val lite: List<String>)
 
     val ALL = listOf(
+        Note("25.04",
+            pro = listOf("Fixed: a game whose date or time you corrected now stays in its lists and shows as a normal upcoming pick again, with its options, instead of disappearing."),
+            lite = emptyList()),
         Note("25.03",
             pro = listOf(
                 "Fixed: pressing Hide slip no longer throws the screen to the bottom. The Hide / Show slip button now sits at the top of every slip, hidden or shown.",
