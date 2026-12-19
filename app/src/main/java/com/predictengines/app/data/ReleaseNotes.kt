@@ -10,6 +10,12 @@ object ReleaseNotes {
     class Note(val version: String, val pro: List<String>, val lite: List<String>)
 
     val ALL = listOf(
+        Note("25.3",
+            pro = listOf(
+                "New: before a data pack or early pack is published, the app checks that every played game in the lists has its result. It lists what is missing and offers \"Check all results now\", \"Publish anyway\" or Cancel.",
+                "New: the early pack asks you to confirm if today is not Monday, and is blocked when this week's Thursday pack is already published."
+            ),
+            lite = emptyList()),
         Note("25.2",
             pro = listOf(
                 "New: a \"Check result\" button under every game that is waiting for a result. It looks in the matches file (and your typed scores) and settles the game if it finds it, or tells you why not.",

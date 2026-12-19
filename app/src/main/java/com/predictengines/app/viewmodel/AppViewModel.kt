@@ -285,7 +285,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Forgets the saved work of ONE league (the others stay), so only that league is worked out again. */
     /** "Check result": looks for each played game's score in its league's matches file (same name and 3-day matching as settling) and settles the ones found. */
-    private fun checkResults(games: List<TopPick>) {
+    private fun checkResults(tops: List<TopPick>) = checkRefs(tops.map { com.predictengines.app.data.GameRef(it.leagueId, it.date, it.home, it.away) })
+
+    private fun checkRefs(games: List<com.predictengines.app.data.GameRef>) {
         if (com.predictengines.app.BuildConfig.LITE || games.isEmpty()) return
         viewModelScope.launch {
             val notes = HashMap<String, String>()
@@ -469,6 +471,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
         com.predictengines.app.data.ListRefresh.check = { games -> checkResults(games) }
+        com.predictengines.app.data.ListRefresh.checkRefs = { games -> checkRefs(games) }
         com.predictengines.app.data.DateCheck.fix = { items ->
             items.filter { it.kind == com.predictengines.app.data.DateCheck.DATE }.groupBy { it.leagueId }.forEach { (lg, list) ->
                 com.predictengines.app.data.FixtureTimes.setEachAsync(lg, list.map {

@@ -44,6 +44,7 @@ internal fun EarlyPackCard(state: AppUiState) {
     val ctx = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val week = remember { EarlyPack.weekId() }
+    var guardEarly by remember { mutableStateOf(false) }
     val enabled = remember(state.leagues, state.handicapPicks) { state.leagues.filter { SecondaryCheck.enabled(it.id) }.map { it.name } }
     val split by produceState<EarlyPack.Split?>(null, state.handicapPicks, state.leagues, state.topPicksLoading) {
         if (!state.topPicksLoading) value = withContext(Dispatchers.IO) {
@@ -90,8 +91,9 @@ internal fun EarlyPackCard(state: AppUiState) {
         PrimaryButton(
             text = "Publish early pack", color = WinGreen, modifier = Modifier.fillMaxWidth(),
             enabled = (split?.locked?.isNotEmpty() == true),
-            onClick = { saver.launch("early.txt") }
+            onClick = { guardEarly = true }
         )
+        if (guardEarly) PublishGuard(state, "early", onGo = { saver.launch("early.txt") }, onDone = { guardEarly = false })
         message?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = TextMuted) }
     }
 

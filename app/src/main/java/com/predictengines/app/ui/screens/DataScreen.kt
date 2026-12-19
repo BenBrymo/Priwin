@@ -132,6 +132,7 @@ fun DataScreen(
     val backupMaker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri: Uri? ->
         if (uri != null) onBackup(uri)
     }
+    var guardPack by remember { mutableStateOf(false) }
     val packMaker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri: Uri? ->
         if (uri != null) onPack(uri)
     }
@@ -497,9 +498,10 @@ fun DataScreen(
                     style = MaterialTheme.typography.labelMedium, color = if (old) LossRed else TextMuted
                 )
             }
+            if (guardPack) PublishGuard(state, "pack", onGo = { packMaker.launch("pack.zip") }, onDone = { guardPack = false })
             SecondaryButton(
                 text = "Publish data pack (for Priwin Picks)",
-                onClick = { packMaker.launch("pack.zip") },
+                onClick = { guardPack = true },
                 icon = Icons.Filled.Download,
                 modifier = Modifier.fillMaxWidth()
             )
