@@ -421,6 +421,7 @@ fun AppRoot(vm: AppViewModel) {
                         onAddLeague = vm::addLeague,
                         onDeleteLeague = vm::deleteLeague,
                         onHideLeague = vm::hideLeague,
+                        onRenameLeague = vm::renameLeague,
                         onResetLeague = vm::resetLeague,
                         onSetKryptoMode = vm::setKryptoMode,
                         onSetKryptoParam = vm::setKryptoParam,

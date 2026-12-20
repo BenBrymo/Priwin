@@ -46,6 +46,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Edit
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -87,6 +88,7 @@ fun DataScreen(
     onAddLeague: (String) -> Unit,
     onDeleteLeague: (League) -> Unit,
     onHideLeague: (League) -> Unit,
+    onRenameLeague: (League, String) -> Unit = { _, _ -> },
     onResetLeague: (League) -> Unit,
     onSetKryptoMode: (String, KryptoMode) -> Unit,
     onSetKryptoParam: (String, String, Int) -> Unit,
@@ -153,6 +155,7 @@ fun DataScreen(
     var editingSettleDate by remember { mutableStateOf(false) }
     var toDelete by remember { mutableStateOf<League?>(null) }
     var toReset by remember { mutableStateOf<League?>(null) }
+    var renaming by remember { mutableStateOf<League?>(null) }
 
     val pageScroll = rememberScrollState()
     val pageScope = androidx.compose.runtime.rememberCoroutineScope()
@@ -528,6 +531,9 @@ fun DataScreen(
                         style = MaterialTheme.typography.bodyLarge,
                         color = if (l.id == league?.id) TextPrimary else TextSecondary
                     )
+                    IconButton(onClick = { renaming = l }) {
+                        Icon(Icons.Filled.Edit, contentDescription = "Rename ${l.name}", tint = TextSecondary)
+                    }
                     IconButton(onClick = { toReset = l }) {
                         Icon(Icons.Filled.RestartAlt, contentDescription = "Reset ${l.name}", tint = TextSecondary)
                     }
@@ -599,6 +605,26 @@ fun DataScreen(
     ) { Icon(if (nearBottom) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, contentDescription = if (nearBottom) "Jump to top" else "Jump to bottom") }
     }
 
+    renaming?.let { l ->
+        var newName by remember(l.id) { mutableStateOf(l.name) }
+        AlertDialog(
+            onDismissRequest = { renaming = null },
+            title = { Text("Rename league") },
+            text = {
+                Column {
+                    Text("Only the name you see changes. The league's data, results and lists stay as they are.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                    androidx.compose.material3.OutlinedTextField(value = newName, onValueChange = { newName = it.take(40) }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+                }
+            },
+            confirmButton = { TextButton(enabled = newName.isNotBlank(), onClick = { onRenameLeague(l, newName); renaming = null }) { Text("Save") } },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = { onRenameLeague(l, ""); renaming = null }) { Text("Original name", color = TextMuted) }
+                    TextButton(onClick = { renaming = null }) { Text("Cancel") }
+                }
+            }
+        )
+    }
     if (showAdd) {
         var name by remember { mutableStateOf("") }
         AlertDialog(

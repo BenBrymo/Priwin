@@ -122,7 +122,14 @@ private fun SettingsList(onPremium: () -> Unit, onLook: () -> Unit, onHelp: () -
             Row1(Icons.Filled.Palette, "Appearance", "Dark, light or follow your phone", onLook)
             Row1(Icons.Filled.Help, "Help", "Quick answers to common questions", onHelp)
             Row1(Icons.Filled.Chat, "Contact us", "Request, complaint or feedback", onContact)
-            if (com.predictengines.app.data.Support.visible(LocalContext.current)) Row1(Icons.Filled.Favorite, "Buy me Indomie", "Say thanks with a small tip", onIndomie)
+            if (com.predictengines.app.data.Support.visible(LocalContext.current)) Row(Modifier.fillMaxWidth().clickable(onClick = onIndomie).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                IndomieImage(Modifier.size(32.dp))
+                Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                    Text("Buy me Indomie", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                    Text("Say thanks with a small tip", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                }
+                Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = TextMuted)
+            }
             Row1(Icons.Filled.Info, "About", "Picks updates, version and more", onAbout)
         }
         Spacer(Modifier.height(12.dp))

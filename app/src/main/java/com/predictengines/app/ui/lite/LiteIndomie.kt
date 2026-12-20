@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -33,6 +35,15 @@ import com.predictengines.app.ui.theme.TextMuted
 import com.predictengines.app.ui.theme.TextPrimary
 import com.predictengines.app.ui.theme.WinGreen
 
+/** The Indomie picture (a free stock image) used on the tip card, the Settings row and the tip page. */
+@Composable
+fun IndomieImage(modifier: Modifier = Modifier) {
+    androidx.compose.foundation.Image(
+        painter = androidx.compose.ui.res.painterResource(com.predictengines.app.R.drawable.indomie),
+        contentDescription = "Indomie", modifier = modifier
+    )
+}
+
 /** A soft line at the bottom of Home (free readers only) that opens the Indomie page. */
 @Composable
 fun IndomieHomeLink(onOpen: () -> Unit) {
@@ -42,7 +53,7 @@ fun IndomieHomeLink(onOpen: () -> Unit) {
         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(CardSurface).clickable(onClick = onOpen).padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
     ) {
-        Text("\uD83C\uDF5C", style = MaterialTheme.typography.titleLarge)
+        IndomieImage(Modifier.size(44.dp))
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
             Text("Enjoying the picks?", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
             Text("Buy me Indomie", style = MaterialTheme.typography.bodySmall, color = TextMuted)
@@ -59,7 +70,9 @@ fun IndomieContent() {
     var amount by remember { mutableStateOf("10") }
     var sent by remember { mutableStateOf(false) }
     var copied by remember { mutableStateOf(false) }
-    AppCard(title = "Buy me Indomie \uD83C\uDF5C", subtitle = "Priwin Picks is free to read. If it has helped you, a small tip keeps the picks coming.", accentColor = WinGreen) {
+    Box(Modifier.fillMaxWidth(), contentAlignment = androidx.compose.ui.Alignment.Center) { IndomieImage(Modifier.size(150.dp)) }
+    Spacer(Modifier.height(8.dp))
+    AppCard(title = "Buy me Indomie", subtitle = "Priwin Picks is free to read. If it has helped you, a small tip keeps the picks coming.", accentColor = WinGreen) {
         Spacer(Modifier.height(6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("5", "10", "20", "Any").forEach { a -> PillChip(if (a == "Any") "Any amount" else "GHS $a", selected = amount == a, onClick = { amount = a }) }

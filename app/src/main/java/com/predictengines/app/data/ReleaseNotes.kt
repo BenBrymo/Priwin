@@ -10,6 +10,15 @@ object ReleaseNotes {
     class Note(val version: String, val pro: List<String>, val lite: List<String>)
 
     val ALL = listOf(
+        Note("26.2",
+            pro = listOf(
+                "New: rename a league. Tap the pencil next to it under Data > Leagues. Only the name you see changes, and \"Original name\" brings it back.",
+                "New: Find a team, a card at the top of Home. It lists every game of a team across all the lists, with its result if it has played."
+            ),
+            lite = listOf(
+                "New: a search icon on Home finds every game of a team across all the slips and lists.",
+                "The Buy me Indomie card, row and page now have a picture of Indomie."
+            )),
         Note("26.1",
             pro = listOf(
                 "Date check: \"Use matches file date\" now shows a progress bar and tells you how many games were fixed, inside the Date check screen.",

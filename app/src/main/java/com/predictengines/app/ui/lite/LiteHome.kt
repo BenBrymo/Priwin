@@ -34,6 +34,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -273,6 +274,9 @@ fun LiteHomeScreen(
                     }
                     Text("18+ · Bet responsibly", style = MaterialTheme.typography.labelMedium, color = TextMuted)
                 }
+                var searching by remember { mutableStateOf(false) }
+                IconButton(onClick = { searching = true }) { Icon(Icons.Outlined.Search, contentDescription = "Find a team", tint = TextSecondary) }
+                if (searching) com.predictengines.app.ui.screens.TeamSearchDialog(state, onOpenPick) { searching = false }
                 IconButton(onClick = onAbout) { Icon(Icons.Outlined.Settings, contentDescription = "About and settings", tint = TextSecondary) }
             }
         }

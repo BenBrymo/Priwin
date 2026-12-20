@@ -1397,6 +1397,17 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** Takes a league out of the app's lists (chips, Top 20, reports of the open league...). Nothing is deleted. */
+    /** Priwin: shows a league under a name you chose. An empty name brings the original back. */
+    fun renameLeague(league: League, name: String) {
+        repo.renameLeague(league.id, name)
+        invalidateCache()
+        val leagues = repo.leagues()
+        _state.update { it.copy(leagues = leagues, hiddenLeagues = repo.hiddenLeagues(), duplicateLeagues = repo.duplicateLeagues()) }
+        val sel = _state.value.selected?.id
+        if (sel != null && leagues.any { it.id == sel }) selectLeague(sel) else refreshTopPicks()
+        postMessage(if (name.isBlank()) "Original name back" else "Renamed to ${name.trim()}")
+    }
+
     fun hideLeague(league: League) {
         if (_state.value.leagues.size <= 1) {
             postMessage("Keep at least one league showing")

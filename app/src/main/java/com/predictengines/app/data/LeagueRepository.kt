@@ -34,13 +34,32 @@ class LeagueRepository(context: Context) {
     /** Built-in leagues are found by looking at the asset folders, so any number of them works. */
     fun leagues(): List<League> {
         val hidden = hiddenIds()
-        return resolved().first.filter { it.id !in hidden }
+        return named(resolved().first.filter { it.id !in hidden })
+    }
+
+    // ---- league names you changed (Priwin only; only the name shown, the league's id and data stay the same) ----
+    private fun nameMap(): Map<String, String> = try {
+        val o = JSONObject(prefs.getString("flex_lnames", null).orEmpty().ifBlank { "{}" })
+        o.keys().asSequence().associateWith { o.getString(it) }
+    } catch (e: Exception) { emptyMap() }
+
+    private fun named(list: List<League>): List<League> {
+        val m = nameMap()
+        return if (m.isEmpty()) list else list.map { l -> m[l.id]?.let { l.copy(name = it) } ?: l }
+    }
+
+    /** Gives the league a new shown name; an empty name brings the original back. */
+    fun renameLeague(id: String, name: String) {
+        val o = JSONObject()
+        nameMap().forEach { (k, v) -> if (k != id) o.put(k, v) }
+        if (name.isNotBlank()) o.put(id, name.trim().take(40))
+        prefs.edit().putString("flex_lnames", o.toString()).apply()
     }
 
     /** Leagues you hid; their data and your records are kept, and you can show them again. */
     fun hiddenLeagues(): List<League> {
         val hidden = hiddenIds()
-        return resolved().first.filter { it.id in hidden }
+        return named(resolved().first.filter { it.id in hidden })
     }
 
     /** Leagues left out because another league has the same name and better files. Their data is not touched. */
