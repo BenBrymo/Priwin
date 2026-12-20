@@ -10,6 +10,12 @@ object ReleaseNotes {
     class Note(val version: String, val pro: List<String>, val lite: List<String>)
 
     val ALL = listOf(
+        Note("25.7",
+            pro = emptyList(),
+            lite = listOf(
+                "Slips are now numbered from 1 in the order you see them (Slip 1, Slip 2...), whatever number they had when they were made. \"Part\" is now \"Slip\".",
+                "The flex now sits in the corner of each slip as a tag, \"Flex by 2\", so it is easy to spot."
+            )),
         Note("25.6",
             pro = listOf(
                 "New: a Hide slip button at the bottom of each slip too. Hiding from the bottom takes you back to the top of that slip.",

@@ -7,6 +7,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.background
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import kotlinx.coroutines.launch
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -149,7 +153,10 @@ internal fun LazyListScope.flexItems(
     val sharedPub = if (com.predictengines.app.BuildConfig.LITE) com.predictengines.app.data.SlipSharing.current(source, week) else null
     val byKeyAll = legs.associateBy { com.predictengines.app.data.SlipLayout.keyOf(it.pick) }
     val parts = if (sharedPub != null) sharedPub.slips.map { (_, ks) -> ks.mapNotNull { byKeyAll[it] } } else arranged
-    val numbers = if (sharedPub != null) sharedPub.slips.map { it.first } else parts.indices.map { it + 1 }
+    // the number Priwin gave each slip (flex numbers set by hand follow it)
+    val origNumbers = if (sharedPub != null) sharedPub.slips.map { it.first } else parts.indices.map { it + 1 }
+    // Priwin Picks counts the slips it shows from 1, whatever number they had in Priwin
+    val numbers = if (com.predictengines.app.BuildConfig.LITE) parts.indices.map { it + 1 } else origNumbers
     val totalSlips = sharedPub?.total ?: parts.size
     val editing = !com.predictengines.app.BuildConfig.LITE && com.predictengines.app.data.SlipLayout.editing[source] == true
     fun baseLayout() = layout ?: com.predictengines.app.data.SlipLayout.Layout(week, autoParts.map { p -> p.map { com.predictengines.app.data.SlipLayout.keyOf(it.pick) } }, emptyList())
@@ -249,9 +256,10 @@ internal fun LazyListScope.flexItems(
         if (part.isEmpty() && !editing) return@forEachIndexed
         val n = part.size
         val no = numbers[i]
+        val proNo = origNumbers[i]
         item(key = "flex_${keyBase}_$i") {
             Column {
-                if (part.isNotEmpty()) BetSlipCard(Slips.Slip(no, part, n), source, state, onOpen, listName, flex = flexOf(n, no), titleOverride = "Part $no of $totalSlips · $n picks")
+                if (part.isNotEmpty()) BetSlipCard(Slips.Slip(no, part, n), source, state, onOpen, listName, flex = flexOf(n, proNo), titleOverride = if (com.predictengines.app.BuildConfig.LITE) "Slip $no · $n picks" else "Part $no of $totalSlips · $n picks")
                 else Text("Part $no of $totalSlips · empty", style = MaterialTheme.typography.titleSmall, color = TextMuted)
                 if (!com.predictengines.app.BuildConfig.LITE && n > 0) FlexStepper(slipKey(no), flexOf(n, no) ?: 3, listFlexOf(n), isMine = slipMine(no) != null, resetLabel = "Use list flex")
                 if (!com.predictengines.app.BuildConfig.LITE && n > 0 && !com.predictengines.app.data.CustomLists.isCopy(source)) {
@@ -417,6 +425,7 @@ private fun BetSlipCard(slip: Slips.Slip, source: String, state: AppUiState, onO
             detectTapGestures(onLongPress = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); bets.toggle(bet) })
         }).bringIntoViewRequester(topRequester)
     ) {
+    if (com.predictengines.app.BuildConfig.LITE && flex != null) FlexTag(flex, Modifier.align(Alignment.TopEnd).offset(x = (-10).dp, y = (-8).dp).zIndex(1f))
     AppCard(
         title = titleOverride ?: ("Slip ${slip.number} · ${slip.legs.size} ${if (slip.legs.size == 1) "pick" else "picks"}" + if (slip.isShort) " (short slip)" else ""),
         subtitle = subtitle,
@@ -640,5 +649,22 @@ private fun SlipOddsRow(key: String, value: Double?, ended: Int = 0) {
         )
     } else if (value != null) {
         Text(if (ended > 0) "Odds from Sportybet: ${fmt(value)} (full slip) · $ended ${if (ended == 1) "game" else "games"} already started, so yours will be lower. Enter your own." else "Odds from Sportybet: ${fmt(value)} · your own odds may differ", style = MaterialTheme.typography.labelMedium, color = DrawAmber, modifier = Modifier.padding(top = 6.dp))
+    }
+}
+
+
+/** Priwin Picks: the slip's flex as a price tag in the corner of the card, so it is easy to see. */
+@Composable
+private fun FlexTag(flex: Int, modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .shadow(4.dp, androidx.compose.foundation.shape.RoundedCornerShape(topStart = 6.dp, topEnd = 14.dp, bottomEnd = 6.dp, bottomStart = 18.dp))
+            .background(
+                androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(com.predictengines.app.ui.theme.IndigoPrimary, androidx.compose.ui.graphics.Color(0xFF14A3B8))),
+                androidx.compose.foundation.shape.RoundedCornerShape(topStart = 6.dp, topEnd = 14.dp, bottomEnd = 6.dp, bottomStart = 18.dp)
+            )
+            .padding(start = 16.dp, end = 12.dp, top = 5.dp, bottom = 5.dp)
+    ) {
+        Text("Flex by $flex", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold, color = androidx.compose.ui.graphics.Color.White)
     }
 }
