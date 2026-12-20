@@ -394,6 +394,7 @@ private fun BetSlipCard(slip: Slips.Slip, source: String, state: AppUiState, onO
     val subtitle = when {
         flex != null && allPlayed && right + wrong > 0 -> "$wrong of ${right + wrong} settled picks lost · flex $flex " + if (wrong <= flex) "· slip landed" else "· slip lost"
         flex != null && wrong > flex -> "$wrong lost so far · flex $flex · slip lost"
+        flex != null && com.predictengines.app.BuildConfig.LITE -> if (wrong > 0) "$wrong lost so far" else ""
         flex != null -> "Flex $flex: wins if $flex or fewer of these ${slip.legs.size} lose" + if (wrong > 0) " · $wrong lost so far" else ""
         wrong >= Slips.BAD_LOSSES && !allPlayed -> if (com.predictengines.app.BuildConfig.LITE) "$right right, $wrong lost so far · slip lost" else "$right right, $wrong lost so far · slip lost (${Slips.BAD_LOSSES}+ legs lost)"
         allPlayed && right + wrong > 0 -> "$right of ${right + wrong} settled picks right" + if (wrong == 0 && right == slip.legs.size) " · slip landed" else if (wrong > 0) " · slip lost ($wrong ${if (wrong == 1) "leg" else "legs"} lost)" else ""
@@ -428,7 +429,7 @@ private fun BetSlipCard(slip: Slips.Slip, source: String, state: AppUiState, onO
     if (com.predictengines.app.BuildConfig.LITE && flex != null) FlexTag(flex, Modifier.align(Alignment.TopEnd).offset(x = (-10).dp, y = (-8).dp).zIndex(1f))
     AppCard(
         title = titleOverride ?: ("Slip ${slip.number} · ${slip.legs.size} ${if (slip.legs.size == 1) "pick" else "picks"}" + if (slip.isShort) " (short slip)" else ""),
-        subtitle = subtitle,
+        subtitle = subtitle.ifBlank { null },
         accentColor = if (flex != null) (if (wrong > flex) LossRed else WinGreen) else if (wrong > 0) LossRed else WinGreen
     ) {
         // the hide / show button stays at the top of the slip in both states, so the slip does not jump away when it folds
@@ -627,7 +628,7 @@ private fun SlipCodeRow(key: String, value: String?, ended: Int = 0) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
             Column(Modifier.weight(1f)) {
                 Text("$value · Sportybet code", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = TextPrimary)
-                if (ended > 0) Text("$ended ${if (ended == 1) "game has" else "games have"} already started. Sportybet leaves started games out of the code.", style = MaterialTheme.typography.labelSmall, color = DrawAmber)
+                if (ended > 0 && !com.predictengines.app.BuildConfig.LITE) Text("$ended ${if (ended == 1) "game has" else "games have"} already started. Sportybet leaves started games out of the code.", style = MaterialTheme.typography.labelSmall, color = DrawAmber)
             }
             TextButton(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(value)); copied = true }) { Text(if (copied) "Copied" else "Copy", color = WinGreen) }
         }
@@ -648,7 +649,7 @@ private fun SlipOddsRow(key: String, value: Double?, ended: Int = 0) {
             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal)
         )
     } else if (value != null) {
-        Text(if (ended > 0) "Odds from Sportybet: ${fmt(value)} (full slip) · $ended ${if (ended == 1) "game" else "games"} already started, so yours will be lower. Enter your own." else "Odds from Sportybet: ${fmt(value)} · your own odds may differ", style = MaterialTheme.typography.labelMedium, color = DrawAmber, modifier = Modifier.padding(top = 6.dp))
+        Text("Odds from Sportybet: ${fmt(value)} · your own odds may differ", style = MaterialTheme.typography.labelMedium, color = DrawAmber, modifier = Modifier.padding(top = 6.dp))
     }
 }
 

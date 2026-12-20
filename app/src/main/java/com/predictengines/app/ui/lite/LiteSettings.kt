@@ -23,6 +23,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
@@ -53,13 +54,13 @@ import com.predictengines.app.ui.screens.ContactCard
 import com.predictengines.app.ui.theme.*
 import com.predictengines.app.viewmodel.AppUiState
 
-private enum class Page { LIST, PREMIUM, LOOK, HELP, CONTACT, ABOUT }
+private enum class Page { LIST, PREMIUM, LOOK, HELP, CONTACT, ABOUT, INDOMIE }
 
 /** Settings for Priwin Picks: one tidy list, each row opens its own page. */
 @Composable
 fun LiteSettingsScreen(state: AppUiState, onCheck: () -> Unit) {
-    var page by remember { mutableStateOf(if (com.predictengines.app.data.PremiumLite.openPage) Page.PREMIUM else Page.LIST) }
-    androidx.compose.runtime.LaunchedEffect(Unit) { com.predictengines.app.data.PremiumLite.openPage = false }
+    var page by remember { mutableStateOf(if (com.predictengines.app.data.PremiumLite.openPage) Page.PREMIUM else if (com.predictengines.app.data.Support.openPage) Page.INDOMIE else Page.LIST) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { com.predictengines.app.data.PremiumLite.openPage = false; com.predictengines.app.data.Support.openPage = false }
     var contactText by remember { mutableStateOf("") }
     BackHandler(enabled = page != Page.LIST) { page = Page.LIST }
     when (page) {
@@ -68,7 +69,8 @@ fun LiteSettingsScreen(state: AppUiState, onCheck: () -> Unit) {
             onLook = { page = Page.LOOK },
             onHelp = { page = Page.HELP },
             onContact = { contactText = ""; page = Page.CONTACT },
-            onAbout = { page = Page.ABOUT }
+            onAbout = { page = Page.ABOUT },
+            onIndomie = { page = Page.INDOMIE }
         )
         Page.PREMIUM -> SubPage("Premium", { page = Page.LIST }) { LitePremiumContent() }
         Page.LOOK -> SubPage("Appearance", { page = Page.LIST }) { AppearanceContent() }
@@ -76,6 +78,7 @@ fun LiteSettingsScreen(state: AppUiState, onCheck: () -> Unit) {
             HelpChat(onReport = { q -> contactText = "I couldn't find an answer to: $q"; page = Page.CONTACT })
         }
         Page.CONTACT -> SubPage("Contact us", { page = Page.LIST }) { ContactCard(initialText = contactText) }
+        Page.INDOMIE -> SubPage("Buy me Indomie", { page = Page.LIST }) { IndomieContent() }
         Page.ABOUT -> SubPage("About", { page = Page.LIST }) { LiteAboutScreen(state, onCheck) }
     }
 }
@@ -93,7 +96,7 @@ private fun SubPage(title: String, onBack: () -> Unit, scroll: Boolean = true, c
 }
 
 @Composable
-private fun SettingsList(onPremium: () -> Unit, onLook: () -> Unit, onHelp: () -> Unit, onContact: () -> Unit, onAbout: () -> Unit) {
+private fun SettingsList(onPremium: () -> Unit, onLook: () -> Unit, onHelp: () -> Unit, onContact: () -> Unit, onAbout: () -> Unit, onIndomie: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
         Text("Settings", style = MaterialTheme.typography.headlineMedium, color = TextPrimary)
         Spacer(Modifier.height(12.dp))
@@ -119,6 +122,7 @@ private fun SettingsList(onPremium: () -> Unit, onLook: () -> Unit, onHelp: () -
             Row1(Icons.Filled.Palette, "Appearance", "Dark, light or follow your phone", onLook)
             Row1(Icons.Filled.Help, "Help", "Quick answers to common questions", onHelp)
             Row1(Icons.Filled.Chat, "Contact us", "Request, complaint or feedback", onContact)
+            if (com.predictengines.app.data.Support.visible(LocalContext.current)) Row1(Icons.Filled.Favorite, "Buy me Indomie", "Say thanks with a small tip", onIndomie)
             Row1(Icons.Filled.Info, "About", "Picks updates, version and more", onAbout)
         }
         Spacer(Modifier.height(12.dp))

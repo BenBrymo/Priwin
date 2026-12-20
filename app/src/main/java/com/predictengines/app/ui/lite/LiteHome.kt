@@ -330,6 +330,7 @@ fun LiteHomeScreen(
         item { Appear(9) { RecordStrip(insights) } }
         item { PremiumHomeBanner(onOpen = { com.predictengines.app.data.PremiumLite.openPage = true; onAbout() }) }
         item { com.predictengines.app.ui.screens.SurveyCard() }
+        item { IndomieHomeLink(onOpen = { com.predictengines.app.data.Support.openPage = true; onAbout() }) }
         item {
             Text(
                 "No pick is guaranteed to win. Only bet what you can afford to lose.",

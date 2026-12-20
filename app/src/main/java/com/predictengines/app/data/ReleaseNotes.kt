@@ -10,6 +10,12 @@ object ReleaseNotes {
     class Note(val version: String, val pro: List<String>, val lite: List<String>)
 
     val ALL = listOf(
+        Note("26.0",
+            pro = emptyList(),
+            lite = listOf(
+                "New: Buy me Indomie. A small tip page in Settings and a soft link on Home (shown to free readers only).",
+                "Cleaner slip cards: the long flex sentence and the Sportybet \"already started\" notes are gone."
+            )),
         Note("25.91",
             pro = emptyList(),
             lite = listOf("New: \"Reset and test\" in the Push check box clears what the app remembers about new-slip alerts and shows a sample notification.")),

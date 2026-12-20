@@ -1,0 +1,85 @@
+package com.predictengines.app.ui.lite
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.predictengines.app.data.Support
+import com.predictengines.app.ui.components.AppCard
+import com.predictengines.app.ui.components.PillChip
+import com.predictengines.app.ui.components.PrimaryButton
+import com.predictengines.app.ui.theme.CardSurface
+import com.predictengines.app.ui.theme.IndigoPrimary
+import com.predictengines.app.ui.theme.TextMuted
+import com.predictengines.app.ui.theme.TextPrimary
+import com.predictengines.app.ui.theme.WinGreen
+
+/** A soft line at the bottom of Home (free readers only) that opens the Indomie page. */
+@Composable
+fun IndomieHomeLink(onOpen: () -> Unit) {
+    val ctx = LocalContext.current
+    if (!Support.visible(ctx)) return
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(CardSurface).clickable(onClick = onOpen).padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+    ) {
+        Text("\uD83C\uDF5C", style = MaterialTheme.typography.titleLarge)
+        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+            Text("Enjoying the picks?", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
+            Text("Buy me Indomie", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+        }
+        Text("Open", style = MaterialTheme.typography.labelLarge, color = IndigoPrimary)
+    }
+}
+
+/** The "Buy me Indomie" page: a friendly note, a few amounts and the MoMo details. */
+@Composable
+fun IndomieContent() {
+    val ctx = LocalContext.current
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    var amount by remember { mutableStateOf("10") }
+    var sent by remember { mutableStateOf(false) }
+    var copied by remember { mutableStateOf(false) }
+    AppCard(title = "Buy me Indomie \uD83C\uDF5C", subtitle = "Priwin Picks is free to read. If it has helped you, a small tip keeps the picks coming.", accentColor = WinGreen) {
+        Spacer(Modifier.height(6.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("5", "10", "20", "Any").forEach { a -> PillChip(if (a == "Any") "Any amount" else "GHS $a", selected = amount == a, onClick = { amount = a }) }
+        }
+        Spacer(Modifier.height(12.dp))
+        if (Support.MOMO_NUMBER.isBlank()) {
+            Text("The MoMo details are coming soon. Thank you for the thought!", style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
+        } else {
+            Text(
+                if (amount == "Any") "Send any amount by Mobile Money to:" else "Send GHS $amount by Mobile Money to:",
+                style = MaterialTheme.typography.bodyMedium, color = TextMuted
+            )
+            Text(Support.MOMO_NUMBER, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = WinGreen)
+            if (Support.MOMO_NAME.isNotBlank()) Text(Support.MOMO_NAME, style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
+            TextButton(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(Support.MOMO_NUMBER)); copied = true }) { Text(if (copied) "Number copied" else "Copy number", color = WinGreen) }
+            Spacer(Modifier.height(6.dp))
+            if (!sent) PrimaryButton(text = "I've sent it", onClick = { sent = true })
+            else Text("Thank you! \uD83C\uDF5C You just fed the cook, and the picks will keep coming.", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = WinGreen)
+        }
+    }
+    Spacer(Modifier.height(8.dp))
+    Text("Tipping is optional. Premium and the picks do not depend on it.", style = MaterialTheme.typography.labelSmall, color = TextMuted)
+}
