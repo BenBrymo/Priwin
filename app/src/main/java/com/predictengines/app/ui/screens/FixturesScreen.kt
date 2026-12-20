@@ -665,11 +665,13 @@ private fun TopPicksList(
                 }
             } else if (open) {
                 // Priwin: the Flex plan of the coming week (split, order and flex by hand); Priwin Picks gets the same
-                if (!com.predictengines.app.BuildConfig.LITE && (source in ListPicksStore.GROUPS || source == ListPicksStore.GOALSMIX) && week != null && week == upcomingWeek) {
+                val showFlexPlan = !com.predictengines.app.BuildConfig.LITE && (source in ListPicksStore.GROUPS || source == ListPicksStore.GOALSMIX) && week != null && week == upcomingWeek
+                if (showFlexPlan) {
                     flexItems("flexp_$key", list.filter { !com.predictengines.app.data.SlipLayout.isOut(source, it.second) }, source, source, state, flexHistoryCached(state, source), onOpenTopPick)
                     copyItems("cp_$key", week.toString(), source, state, onOpenTopPick)
                 }
-                slipItems("row_$key", list.filter { !com.predictengines.app.data.SlipLayout.isOut(source, it.second) }, source, source, state, onOpenTopPick, weekTitle = title)
+                // the Flex plan already shows the week's slips, so the plain slips come only when there is no Flex plan (else every slip showed twice)
+                if (!showFlexPlan) slipItems("row_$key", list.filter { !com.predictengines.app.data.SlipLayout.isOut(source, it.second) }, source, source, state, onOpenTopPick, weekTitle = title)
             }
         }
     }

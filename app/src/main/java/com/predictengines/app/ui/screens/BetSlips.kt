@@ -1,3 +1,4 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 package com.predictengines.app.ui.screens
 
 import androidx.compose.foundation.clickable
@@ -6,6 +7,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import kotlinx.coroutines.launch
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -407,10 +410,12 @@ private fun BetSlipCard(slip: Slips.Slip, source: String, state: AppUiState, onO
     val hidden = SlipFold.isHidden(foldCtx, foldKey)
     var query by remember(foldKey) { mutableStateOf("") }
     val legsShown = if (hidden) emptyList() else slip.legs.filter { l -> query.isBlank() || l.pick.homeDisplay.contains(query.trim(), true) || l.pick.awayDisplay.contains(query.trim(), true) }
+    val foldScope = androidx.compose.runtime.rememberCoroutineScope()
+    val topRequester = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
     Box(
-        if (bets == null) Modifier else Modifier.pointerInput(bet.id) {
+        (if (bets == null) Modifier else Modifier.pointerInput(bet.id) {
             detectTapGestures(onLongPress = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); bets.toggle(bet) })
-        }
+        }).bringIntoViewRequester(topRequester)
     ) {
     AppCard(
         title = titleOverride ?: ("Slip ${slip.number} · ${slip.legs.size} ${if (slip.legs.size == 1) "pick" else "picks"}" + if (slip.isShort) " (short slip)" else ""),
@@ -462,7 +467,7 @@ private fun BetSlipCard(slip: Slips.Slip, source: String, state: AppUiState, onO
                             if (rt != null) Text(rt, style = MaterialTheme.typography.labelSmall, color = TextMuted)
                         }
                     }
-                    DateUtils.hasStarted(tp.date, tp.time) && com.predictengines.app.BuildConfig.LITE -> Text("Started", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = TextMuted)
+                    DateUtils.hasStarted(tp.date, tp.time) && !DateUtils.isPlayed(tp.date, tp.time) && com.predictengines.app.BuildConfig.LITE -> Text("Not available", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = TextMuted)
                     DateUtils.isPlayed(tp.date, tp.time) -> Text("awaiting", style = MaterialTheme.typography.labelSmall, color = DrawAmber)
                     leg.hit != null && !com.predictengines.app.BuildConfig.LITE -> Text("${Math.round(leg.hit)}%", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
                 }
@@ -511,6 +516,11 @@ private fun BetSlipCard(slip: Slips.Slip, source: String, state: AppUiState, onO
                 }) { Text("Bookmark slip", color = WinGreen) }
             }
         }
+        if (!hidden) TextButton(onClick = {
+            SlipFold.set(foldCtx, foldKey, true)
+            // the slip folds up, so bring its top back into view instead of leaving the screen far below it
+            foldScope.launch { kotlinx.coroutines.delay(60); topRequester.bringIntoView() }
+        }) { Text("Hide slip ▲", color = TextMuted) }
         if (!com.predictengines.app.BuildConfig.LITE && !hidden) {
             var saved by remember(foldKey) { mutableStateOf(false) }
             TextButton(onClick = { com.predictengines.app.data.SlipSnapshots.saveSlip(source, slip.number, slip.legs.map { it.pick }); saved = true }) { Text(if (saved) "Saved ✓" else "Save this slip", color = WinGreen) }

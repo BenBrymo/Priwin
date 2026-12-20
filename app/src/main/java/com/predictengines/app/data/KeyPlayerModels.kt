@@ -43,6 +43,8 @@ enum class NewsType(val label: String, val defaultGames: Int) {
     TURMOIL("Club turmoil", 2),
     TRAVEL("Travel or fatigue", 1),
     PITCH("Pitch or weather", 1),
+    /** A team you do not trust right now: its results swing for no clear reason. Has its own Kryptonite, so it can be set to hide or sink the team's picks. */
+    UNSTABLE("Unstable", 3),
     OTHER("Other", 2)
 }
 

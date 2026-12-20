@@ -10,6 +10,13 @@ object ReleaseNotes {
     class Note(val version: String, val pro: List<String>, val lite: List<String>)
 
     val ALL = listOf(
+        Note("25.6",
+            pro = listOf(
+                "New: a Hide slip button at the bottom of each slip too. Hiding from the bottom takes you back to the top of that slip.",
+                "Fixed: slips of the coming week showed twice in the Handicap list and most other lists (the Flex plan slips, then the same slips again).",
+                "New: Unstable, a new Kryptonite. Mark a team as Unstable on the Players tab (Team news), then set under Kryptonites whether its picks warn, sink or hide."
+            ),
+            lite = listOf("Fixed: a game that has kicked off now says \"Not available\", then \"awaiting\" two hours later, instead of \"Started\".")),
         Note("25.5",
             pro = emptyList(),
             lite = listOf("New: a notification with sound reaches your phone within about a minute of new slips being published, even when the app is closed.")),

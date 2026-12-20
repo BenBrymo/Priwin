@@ -84,6 +84,7 @@ object Kryptonites {
     const val UNBEATEN_ENDED = "unbeaten_ended"
     const val CONGESTION = "congestion"
     const val TEAM_NEWS = "team_news"
+    const val UNSTABLE = "unstable"
 
     /** The user's choices, set when the app starts and whenever they change. */
     @Volatile var config: KryptoConfig = KryptoConfig()
@@ -251,6 +252,12 @@ object Kryptonites {
         ) {
             "News you note on the Players tab (manager change, club turmoil, travel or fatigue, pitch or weather, other) flags the team's fixtures " +
                 "for the number of games or until the date you set. Defaults: manager change and club turmoil 2 games, the others 1 game."
+        },
+        KryptoRule(
+            UNSTABLE, "Unstable", "Players", emptyList(), ALL_MARKETS
+        ) {
+            "A team you mark as Unstable (Players tab, Team news, pick the Unstable type) is flagged for the number of games or until the date you set. Default 3 games. " +
+                "Use it for a team you do not trust right now, then choose here whether its picks only warn, sink to the bottom or are hidden."
         },
         KryptoRule(
             RED_CARD, "Red card last game", "Players", emptyList(), ALL_MARKETS
@@ -493,7 +500,8 @@ object Kryptonites {
                 else -> KeyPlayers.gamesLeftNews(n, matches).let { " ($it more ${plural(it, "game", "games")})" }
             }
             val note = if (n.note.isBlank()) "" else ": ${n.note.trim()}"
-            KryptoFlag(TEAM_NEWS, team, "$team · ${n.type.label}$note$tail")
+            if (n.type == NewsType.UNSTABLE) KryptoFlag(UNSTABLE, team, "$team is unstable$note$tail")
+            else KryptoFlag(TEAM_NEWS, team, "$team · ${n.type.label}$note$tail")
         }
 
     /** The fixture is the team's [games]th within [days] days: games before it that fall in the window, plus this one. */
