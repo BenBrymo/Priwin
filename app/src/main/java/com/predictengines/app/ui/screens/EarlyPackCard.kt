@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -101,6 +103,14 @@ internal fun EarlyPackCard(state: AppUiState) {
     var trial by remember { mutableStateOf(true) }
     var nextWeek by remember { mutableStateOf(LocalDate.now().dayOfWeek.value > 3) }
     var code by remember { mutableStateOf<String?>(null) }
+    var seedAsk by remember { mutableStateOf(false) }
+    if (seedAsk) AlertDialog(
+        onDismissRequest = { seedAsk = false },
+        title = { Text("Copy the bot seed?") },
+        text = { Text("This secret lets the premium bot make codes exactly like this screen. Paste it ONLY into the secret box called SEED on the bot host (Cloudflare). Never send it in a chat or put it in a file.") },
+        confirmButton = { TextButton(onClick = { clipboard.setText(AnnotatedString(EarlyPack.seedForBot())); seedAsk = false; message = "Bot seed copied. Paste it into the SEED secret, then clear your clipboard." }) { Text("Copy") } },
+        dismissButton = { TextButton(onClick = { seedAsk = false }) { Text("Cancel") } }
+    )
     AppCard(
         title = "Premium codes",
         subtitle = "Make a code for a user. It opens only the weeks you choose. Trial: 4 weeks (a month), free. Paid: 4 weeks, GHS 19. Send it on WhatsApp.",
@@ -119,6 +129,7 @@ internal fun EarlyPackCard(state: AppUiState) {
             text = "Make code", modifier = Modifier.fillMaxWidth(), enabled = userId.length >= 3,
             onClick = { code = EarlyPack.makeCode(userId, if (nextWeek) EarlyPack.weekAfter(week, 1) else week, 4, if (trial) "trial" else "paid") }
         )
+        TextButton(onClick = { seedAsk = true }) { Text("Copy bot seed (secret)", color = TextMuted) }
         code?.let { c ->
             SelectionContainer { Text(c, style = MaterialTheme.typography.bodySmall, color = TextPrimary) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {

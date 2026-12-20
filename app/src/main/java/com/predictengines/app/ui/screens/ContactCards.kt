@@ -47,6 +47,12 @@ internal object Contact {
         catch (e: Throwable) { Toast.makeText(ctx, "Couldn't open the app. Please try again.", Toast.LENGTH_LONG).show() }
     }
 
+    /** Premium code request: the premium bot (instant, with the ID already filled in) when it is set up, else WhatsApp. */
+    fun premiumRequest(ctx: Context, id: String, whatsAppText: String) {
+        if (com.predictengines.app.data.Support.PREMIUM_BOT.isNotBlank()) open(ctx, "https://t.me/${com.predictengines.app.data.Support.PREMIUM_BOT}?start=$id")
+        else whatsApp(ctx, whatsAppText)
+    }
+
     /** Opens a WhatsApp chat with the message already typed. */
     fun whatsApp(ctx: Context, text: String) = open(ctx, "https://wa.me/$WHATSAPP?text=" + Uri.encode(text.take(3500)))
 

@@ -10,6 +10,9 @@ object ReleaseNotes {
     class Note(val version: String, val pro: List<String>, val lite: List<String>)
 
     val ALL = listOf(
+        Note("26.3",
+            pro = listOf("New: \"Copy bot seed (secret)\" in the Premium codes card, for the automatic premium bot."),
+            lite = listOf("When the premium bot is switched on, Request premium and Start free trial open it with your ID already filled in, and your code comes back in seconds.")),
         Note("26.2",
             pro = listOf(
                 "New: rename a league. Tap the pencil next to it under Data > Leagues. Only the name you see changes, and \"Original name\" brings it back.",

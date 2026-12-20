@@ -80,16 +80,16 @@ fun LitePremiumContent() {
                 )
                 if (status.daysLeft <= 7) {
                     Spacer(Modifier.height(8.dp))
-                    PrimaryButton("Continue for $PRICE", onClick = { Contact.whatsApp(ctx, "Hello, I want to continue Priwin Picks premium ($PRICE). My user ID is $id.") })
+                    PrimaryButton("Continue for $PRICE", onClick = { Contact.premiumRequest(ctx, id, "Hello, I want to continue Priwin Picks premium ($PRICE). My user ID is $id.") })
                 }
                 if (trialOn) TextButton(onClick = { confirmStop = true }) { Text("Stop free trial", color = TextMuted) }
             }
             is PremiumLite.Status.Expired -> AppCard(title = "Your premium has ended", subtitle = "The normal lists on Thursday are still free.", accentColor = DrawAmber) {
-                PrimaryButton("Continue for $PRICE", onClick = { Contact.whatsApp(ctx, "Hello, I want to continue Priwin Picks premium ($PRICE). My user ID is $id.") })
+                PrimaryButton("Continue for $PRICE", onClick = { Contact.premiumRequest(ctx, id, "Hello, I want to continue Priwin Picks premium ($PRICE). My user ID is $id.") })
             }
             is PremiumLite.Status.NotYet -> AppCard(title = "Your code is ready", subtitle = "It starts on ${status.startsOn}.", accentColor = IndigoPrimary) {}
             else -> PremiumBanner(
-                cta = "Start free trial", onCta = { Contact.whatsApp(ctx, "Hello, I want the 1 month free trial of Priwin Picks premium. My user ID is $id.") }
+                cta = "Start free trial", onCta = { Contact.premiumRequest(ctx, id, "Hello, I want the 1 month free trial of Priwin Picks premium. My user ID is $id.") }
             )
         }
 

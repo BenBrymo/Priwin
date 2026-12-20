@@ -57,6 +57,9 @@ object EarlyPack {
         return c
     }
 
+    /** Priwin: the secret seed as text, for the premium bot (paste it only into the bot host's secret box). */
+    fun seedForBot(): String = Base64.encodeToString(seed(), Base64.NO_WRAP)
+
     /** The key for a week (the same every time). */
     fun keyFor(week: String): String = Base64.encodeToString(chainKey(weekIndex(week)), Base64.NO_WRAP)
 

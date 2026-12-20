@@ -10,6 +10,9 @@ object Support {
     /** The name the MoMo account is registered in, shown so people can check it before sending. */
     const val MOMO_NAME = ""
 
+    /** The Telegram username of the premium bot, without the @ (e.g. "PriwinPremiumBot"). While empty, premium requests go to WhatsApp as before. */
+    const val PREMIUM_BOT = ""
+
     /** The Settings row asks for this page to open (set by the Home link). */
     @Volatile var openPage = false
 
