@@ -121,6 +121,13 @@ private fun SettingsList(onPremium: () -> Unit, onLook: () -> Unit, onHelp: () -
             Row1(Icons.Filled.Chat, "Contact us", "Request, complaint or feedback", onContact)
             Row1(Icons.Filled.Info, "About", "Picks updates, version and more", onAbout)
         }
+        Spacer(Modifier.height(12.dp))
+        val pctx = androidx.compose.ui.platform.LocalContext.current
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(CardSurface).padding(16.dp)) {
+            Text("Push check", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
+            Text("Sign-up: " + com.predictengines.app.reminders.PushLog.signupText(pctx), style = MaterialTheme.typography.labelMedium, color = TextMuted)
+            Text("Last push: " + com.predictengines.app.reminders.PushLog.lastText(pctx), style = MaterialTheme.typography.labelMedium, color = TextMuted)
+        }
         Spacer(Modifier.height(16.dp))
         Text(
             "Bet responsibly. Picks are predictions, not guarantees, and 18+ only.",

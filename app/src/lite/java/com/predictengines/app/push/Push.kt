@@ -25,7 +25,10 @@ object Push {
                 )
             }
             FirebaseMessaging.getInstance().subscribeToTopic("slips")
+                .addOnSuccessListener { com.predictengines.app.reminders.PushLog.signup(app, "signed up for push") }
+                .addOnFailureListener { com.predictengines.app.reminders.PushLog.signup(app, "could not sign up: ${it.message}") }
         } catch (e: Throwable) {
+            com.predictengines.app.reminders.PushLog.signup(ctx.applicationContext, "push set-up failed: ${e.javaClass.simpleName} ${e.message}")
             // push is a bonus: the app still checks for new slips when it opens and every couple of hours
         }
     }

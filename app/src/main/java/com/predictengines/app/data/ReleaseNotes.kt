@@ -10,6 +10,12 @@ object ReleaseNotes {
     class Note(val version: String, val pro: List<String>, val lite: List<String>)
 
     val ALL = listOf(
+        Note("25.8",
+            pro = emptyList(),
+            lite = listOf(
+                "Fixed: a push could be ignored because a quiet background check had already seen the same pack.",
+                "New: a \"Push check\" box in Settings shows whether this phone signed up for push and what happened to the last push."
+            )),
         Note("25.7",
             pro = emptyList(),
             lite = listOf(

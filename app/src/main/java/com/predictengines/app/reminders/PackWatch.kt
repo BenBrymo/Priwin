@@ -61,13 +61,18 @@ object PackWatch {
     /** A push said a pack for [week] and [part] was published: tell this reader, once, with a notification (not while the app is open). */
     fun onPush(c: Context, week: String, part: Int) {
         val id = "$week|$part"
+        val label = "week $week, ${if (part == 2) "Thursday" else "Monday"} pack"
         val p = prefs(c)
-        if (p.getString("notified", null) == id) return
-        if (week != EarlyPack.weekId(TrustedClock.today(c))) return
+        if (p.getString("notified", null) == id) { PushLog.received(c, "$label: no notification, you were already told about this pack"); return }
+        val thisWeek = EarlyPack.weekId(TrustedClock.today(c))
+        if (week != thisWeek) { PushLog.received(c, "$label: no notification, it is not for this week ($thisWeek)"); return }
         val premium = PremiumLite.status(c) is PremiumLite.Status.Active
-        val w = words(premium, part) ?: return
+        val w = words(premium, part)
+        if (w == null) { PushLog.received(c, "$label: no notification, nothing to tell a ${if (premium) "premium" else "free"} reader about this pack"); return }
+        if (!canNotify(c)) { PushLog.received(c, "$label: notifications are blocked for this app in phone settings"); return }
         p.edit().putString("notified", id).apply()
-        if (!appVisible) notify(c, w.second)
+        if (appVisible) PushLog.received(c, "$label: app was open, so it showed the in-app message instead")
+        else { notify(c, w.second); PushLog.received(c, "$label: notification shown") }
     }
 
     class Celebration(val part: Int, val premium: Boolean)
@@ -115,12 +120,16 @@ object PackWatch {
             val st = stamp ?: return
             val week = st.optString("w"); val part = st.optInt("p")
             val id = "$week|$part"
-            val seen = p.getString("notified", null)
-            p.edit().putString("notified", id).apply()
+            // "bg_seen" is only this check's own memory; "notified" is set only when the reader was really told, so a push is never blocked by a silent first look
+            val seen = p.getString("bg_seen", null)
+            p.edit().putString("bg_seen", id).apply()
             if (seen == null || seen == id) return // first look, or the same pack as before: no alert
+            if (p.getString("notified", null) == id) return
             if (week != EarlyPack.weekId(TrustedClock.today(c))) return
             val premium = PremiumLite.status(c) is PremiumLite.Status.Active
             val w = words(premium, part) ?: return
+            if (!canNotify(c)) return
+            p.edit().putString("notified", id).apply()
             notify(c, w.second)
         } finally {
             conn.disconnect()
