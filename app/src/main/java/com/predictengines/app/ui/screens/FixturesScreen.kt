@@ -54,6 +54,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.getValue
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import kotlinx.coroutines.launch
@@ -505,7 +506,6 @@ private fun TopPicksList(
         val past = groups.mapNotNull { it.first }.filter { thisWeekStart != null && it < thisWeekStart }.sorted()
         past.dropLast(2).toSet()
     }
-    Box(Modifier.fillMaxSize()) {
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
@@ -848,7 +848,10 @@ private fun ResultsEntry(
     }
 
     val missingGroups = remember(missing) { buildWeekGroups(missing) }
+    val missState = androidx.compose.foundation.lazy.rememberLazyListState()
+    Box(Modifier.fillMaxSize()) {
     LazyColumn(
+        state = missState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -893,7 +896,7 @@ private fun ResultsEntry(
             }
         )
     }
-    JumpFab(listState, Modifier.align(Alignment.BottomEnd))
+    JumpFab(missState, Modifier.align(Alignment.BottomEnd))
     }
 
     scoring?.let { fx ->
@@ -1478,5 +1481,5 @@ private fun JumpFab(listState: androidx.compose.foundation.lazy.LazyListState, m
         onClick = { scope.launch { if (nearBottom) listState.animateScrollToItem(0) else listState.animateScrollToItem((listState.layoutInfo.totalItemsCount - 1).coerceAtLeast(0)) } },
         modifier = modifier.padding(16.dp),
         containerColor = com.predictengines.app.ui.theme.CardSurface, contentColor = IndigoPrimary
-    ) { Icon(if (nearBottom) androidx.compose.material.icons.Icons.Filled.KeyboardArrowUp else androidx.compose.material.icons.Icons.Filled.KeyboardArrowDown, contentDescription = if (nearBottom) "Jump to top" else "Jump to bottom") }
+    ) { Icon(if (nearBottom) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, contentDescription = if (nearBottom) "Jump to top" else "Jump to bottom") }
 }
