@@ -54,6 +54,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.getValue
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -502,6 +505,7 @@ private fun TopPicksList(
         val past = groups.mapNotNull { it.first }.filter { thisWeekStart != null && it < thisWeekStart }.sorted()
         past.dropLast(2).toSet()
     }
+    Box(Modifier.fillMaxSize()) {
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
@@ -889,6 +893,8 @@ private fun ResultsEntry(
             }
         )
     }
+    JumpFab(listState, Modifier.align(Alignment.BottomEnd))
+    }
 
     scoring?.let { fx ->
         ScoreDialog(
@@ -967,6 +973,20 @@ private fun LeagueFixtures(
         parts.played.sumOf { fx -> fx.summary?.consensus?.picks.orEmpty().count { markId(fx, it.key) !in state.marks } }
     }
 
+    // switching "Show not-ready fixtures" on takes you to those cards
+    var nrFirst by remember { mutableStateOf(true) }
+    androidx.compose.runtime.LaunchedEffect(showNotReady) {
+        if (nrFirst) { nrFirst = false; return@LaunchedEffect }
+        if (!showNotReady) return@LaunchedEffect
+        kotlinx.coroutines.delay(80)
+        listState.scrollToItem((listState.layoutInfo.totalItemsCount - 1).coerceAtLeast(0))
+        var tries = 0
+        while (tries < 60 && listState.layoutInfo.visibleItemsInfo.none { it.key == "notready_anchor" } && listState.firstVisibleItemIndex > 0) {
+            listState.scrollBy(-600f); tries++
+        }
+        listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == "notready_anchor" }?.index?.let { listState.animateScrollToItem(it) }
+    }
+    Box(Modifier.fillMaxSize()) {
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
@@ -1061,12 +1081,15 @@ private fun LeagueFixtures(
             showMarks = false, card = card
         )
         if (showNotReady && notReady.isNotEmpty()) {
+            item(key = "notready_anchor") { Spacer(Modifier.height(1.dp)) }
             weekGroups(
                 prefix = "n", groups = notReadyGroups, thisWeek = thisWeek, flipped = flipped,
                 onFlip = { flipped = if (it in flipped) flipped - it else flipped + it },
                 defaultOpen = { _, _ -> true }, showMarks = false, card = card, singleGroupTitle = "Not ready"
             )
         }
+    }
+    JumpFab(listState, Modifier.align(Alignment.BottomEnd))
     }
 
     scoring?.let { fx ->
@@ -1443,4 +1466,17 @@ private fun FixtureDetail(
             }
         }
     }
+}
+
+
+/** Jumps to the bottom of the list, and back to the top once you are down there (same button as the Data tab). */
+@Composable
+private fun JumpFab(listState: androidx.compose.foundation.lazy.LazyListState, modifier: Modifier = Modifier) {
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val nearBottom by remember { androidx.compose.runtime.derivedStateOf { listState.layoutInfo.totalItemsCount > 3 && (!listState.canScrollForward || listState.firstVisibleItemIndex > listState.layoutInfo.totalItemsCount / 2) } }
+    androidx.compose.material3.SmallFloatingActionButton(
+        onClick = { scope.launch { if (nearBottom) listState.animateScrollToItem(0) else listState.animateScrollToItem((listState.layoutInfo.totalItemsCount - 1).coerceAtLeast(0)) } },
+        modifier = modifier.padding(16.dp),
+        containerColor = com.predictengines.app.ui.theme.CardSurface, contentColor = IndigoPrimary
+    ) { Icon(if (nearBottom) androidx.compose.material.icons.Icons.Filled.KeyboardArrowUp else androidx.compose.material.icons.Icons.Filled.KeyboardArrowDown, contentDescription = if (nearBottom) "Jump to top" else "Jump to bottom") }
 }

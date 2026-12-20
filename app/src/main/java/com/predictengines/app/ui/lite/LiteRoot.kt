@@ -228,7 +228,7 @@ fun LiteRoot(vm: AppViewModel) {
                                     onSaveScores = vm::saveScores,
                                     scoreHints = vm::scoreHints
                                 )
-                                LiteTab.ABOUT -> LiteSettingsScreen(state, onCheck = { vm.updatePack(force = true) })
+                                LiteTab.ABOUT -> LiteSettingsScreen(state, onCheck = { vm.updatePack(manual = true) })
                             }
                         }
                     }

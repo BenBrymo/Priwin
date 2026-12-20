@@ -103,12 +103,12 @@ internal fun EarlyPackCard(state: AppUiState) {
     var code by remember { mutableStateOf<String?>(null) }
     AppCard(
         title = "Premium codes",
-        subtitle = "Make a code for a user. It opens only the weeks you choose. Trial: 1 week, free. Paid: 4 weeks, GHS 19. Send it on WhatsApp.",
+        subtitle = "Make a code for a user. It opens only the weeks you choose. Trial: 4 weeks (a month), free. Paid: 4 weeks, GHS 19. Send it on WhatsApp.",
         accentColor = WinGreen
     ) {
         OutlinedTextField(value = userId, onValueChange = { userId = it.uppercase().take(12); code = null }, label = { Text("User ID (from their message)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PillChip("Trial · 1 week", selected = trial, onClick = { trial = true; code = null })
+            PillChip("Trial · 4 weeks", selected = trial, onClick = { trial = true; code = null })
             PillChip("Paid · 4 weeks", selected = !trial, onClick = { trial = false; code = null })
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -117,7 +117,7 @@ internal fun EarlyPackCard(state: AppUiState) {
         }
         PrimaryButton(
             text = "Make code", modifier = Modifier.fillMaxWidth(), enabled = userId.length >= 3,
-            onClick = { code = EarlyPack.makeCode(userId, if (nextWeek) EarlyPack.weekAfter(week, 1) else week, if (trial) 1 else 4, if (trial) "trial" else "paid") }
+            onClick = { code = EarlyPack.makeCode(userId, if (nextWeek) EarlyPack.weekAfter(week, 1) else week, 4, if (trial) "trial" else "paid") }
         )
         code?.let { c ->
             SelectionContainer { Text(c, style = MaterialTheme.typography.bodySmall, color = TextPrimary) }

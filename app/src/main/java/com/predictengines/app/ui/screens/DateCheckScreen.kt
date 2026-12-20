@@ -51,6 +51,7 @@ fun DateCheckCard(state: AppUiState) {
             TextButton(enabled = !state.dateCheckBusy, onClick = { DateCheck.scanNow?.invoke() }) { Text(if (state.dateCheckBusy) "Scanning…" else "Scan all leagues", color = TextMuted) }
         }
         if (state.dateCheckBusy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (state.dateCheckNote.isNotBlank()) Text(state.dateCheckNote, style = MaterialTheme.typography.labelMedium, color = if (state.dateCheckBusy) IndigoPrimary else WinGreen, modifier = Modifier.padding(top = 4.dp))
     }
     if (open) DateCheckScreen(state, onClose = { open = false })
 }
@@ -75,6 +76,8 @@ private fun DateCheckScreen(state: AppUiState, onClose: () -> Unit) {
                     if (league != null) TextButton(onClick = { league = null }) { Text("Leagues", color = TextMuted) }
                     TextButton(onClick = onClose) { Text("Close", color = IndigoPrimary) }
                 }
+                if (state.dateCheckBusy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+                if (state.dateCheckNote.isNotBlank()) Text(state.dateCheckNote, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = if (state.dateCheckBusy) IndigoPrimary else WinGreen, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
                 if (items.isEmpty()) Text("No mismatches. The fixtures and matches files agree.", style = MaterialTheme.typography.bodyMedium, color = TextMuted, modifier = Modifier.padding(16.dp))
                 LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (league == null) {

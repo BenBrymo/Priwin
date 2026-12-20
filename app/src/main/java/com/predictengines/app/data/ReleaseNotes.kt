@@ -10,6 +10,18 @@ object ReleaseNotes {
     class Note(val version: String, val pro: List<String>, val lite: List<String>)
 
     val ALL = listOf(
+        Note("26.1",
+            pro = listOf(
+                "Date check: \"Use matches file date\" now shows a progress bar and tells you how many games were fixed, inside the Date check screen.",
+                "Date check: \"Scan all leagues\" shows a progress bar with the league it is on, and a result line when it finishes.",
+                "Show not-ready fixtures now takes you straight to those cards.",
+                "The fixtures screens have the same jump to bottom / top button as the Data tab.",
+                "The premium free trial code is now 4 weeks (a month)."
+            ),
+            lite = listOf(
+                "Checking for updates no longer freezes the app, and the lag after it is much smaller. A check with nothing new is now quick.",
+                "The free premium trial is now a month."
+            )),
         Note("26.0",
             pro = emptyList(),
             lite = listOf(

@@ -89,7 +89,7 @@ fun LitePremiumContent() {
             }
             is PremiumLite.Status.NotYet -> AppCard(title = "Your code is ready", subtitle = "It starts on ${status.startsOn}.", accentColor = IndigoPrimary) {}
             else -> PremiumBanner(
-                cta = "Start free trial", onCta = { Contact.whatsApp(ctx, "Hello, I want the 1 week free trial of Priwin Picks premium. My user ID is $id.") }
+                cta = "Start free trial", onCta = { Contact.whatsApp(ctx, "Hello, I want the 1 month free trial of Priwin Picks premium. My user ID is $id.") }
             )
         }
 
@@ -208,7 +208,7 @@ fun PremiumBanner(cta: String, onCta: () -> Unit, onClose: (() -> Unit)? = null)
             Text("Get slips as early as Monday", style = MaterialTheme.typography.titleSmall, color = Color.White)
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 BannerPoint(Icons.Filled.Bolt, "Early picks in your slips", "See the week's games days before everyone")
-                BannerPoint(Icons.Filled.CardGiftcard, "Try it free for 1 week", "No payment to start")
+                BannerPoint(Icons.Filled.CardGiftcard, "Try it free for 1 month", "No payment to start")
                 BannerPoint(Icons.Filled.Payments, "$PRICE", "Pay by Mobile Money, stop any time")
             }
             Box(

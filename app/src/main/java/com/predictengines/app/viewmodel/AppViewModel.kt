@@ -127,6 +127,8 @@ data class AppUiState(
     /** Games where a league's fixtures file and matches file disagree (Priwin's Date check). */
     val dateMismatches: List<com.predictengines.app.data.DateCheck.Item> = emptyList(),
     val dateCheckBusy: Boolean = false,
+    /** What the Date check is doing or just did (shown inside the Date check screens, where a message bar would be hidden). */
+    val dateCheckNote: String = "",
     /** Brymo's best handicap picks and the best "Over 1.5 goals" picks, best 20 per week across all leagues. */
     /** Played games with no score, per league id (from every league's loaded data). */
     val missingByLeague: Map<String, Int> = emptyMap(),
@@ -475,26 +477,41 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         com.predictengines.app.data.ListRefresh.check = { games -> checkResults(games) }
         com.predictengines.app.data.ListRefresh.checkRefs = { games -> checkRefs(games) }
         com.predictengines.app.data.DateCheck.fix = { items ->
-            items.filter { it.kind == com.predictengines.app.data.DateCheck.DATE }.groupBy { it.leagueId }.forEach { (lg, list) ->
-                com.predictengines.app.data.FixtureTimes.setEachAsync(lg, list.map {
-                    Triple(com.predictengines.app.data.FixtureTimes.Game(it.shownDate, it.home, it.away, it.mHome, it.mAway, it.shownTime), it.fileDate, "")
-                })
+            val todo = items.filter { it.kind == com.predictengines.app.data.DateCheck.DATE }
+            if (todo.isNotEmpty() && !_state.value.dateCheckBusy) viewModelScope.launch {
+                _state.update { it.copy(dateCheckBusy = true, dateCheckNote = "Fixing ${todo.size} ${if (todo.size == 1) "game" else "games"}…") }
+                withContext(Dispatchers.IO) {
+                    todo.groupBy { it.leagueId }.forEach { (lg, list) ->
+                        try {
+                            com.predictengines.app.data.FixtureTimes.setEach(lg, list.map {
+                                Triple(com.predictengines.app.data.FixtureTimes.Game(it.shownDate, it.home, it.away, it.mHome, it.mAway, it.shownTime), it.fileDate, "")
+                            })
+                        } catch (e: Exception) { }
+                    }
+                }
+                _state.update { it.copy(dateCheckBusy = false, dateCheckNote = "Fixed ${todo.size} ${if (todo.size == 1) "game" else "games"}: now using the matches file date. The list updates in a moment.") }
             }
         }
         com.predictengines.app.data.DateCheck.scanNow = {
             if (!_state.value.dateCheckBusy) viewModelScope.launch {
-                _state.update { it.copy(dateCheckBusy = true) }
+                val started = System.currentTimeMillis()
+                _state.update { it.copy(dateCheckBusy = true, dateCheckNote = "Scanning…") }
                 val found = withContext(Dispatchers.Default) {
                     val post = repo.postponed()
                     val out = ArrayList<com.predictengines.app.data.DateCheck.Item>()
-                    for (league in _state.value.leagues) {
-                        val data = cache[league.id] ?: runCatching { computeLeague(league) }.getOrNull() ?: continue
-                        out += com.predictengines.app.data.DateCheck.scan(league, data.fixtures.filter { !it.isPostponed(league.id, post) }, data.matches, post)
+                    val all = _state.value.leagues
+                    all.forEachIndexed { i, league ->
+                        _state.update { it.copy(dateCheckNote = "Scanning ${league.name} (${i + 1} of ${all.size})…") }
+                        val data = cache[league.id] ?: runCatching { computeLeague(league) }.getOrNull()
+                        if (data != null) out += com.predictengines.app.data.DateCheck.scan(league, data.fixtures.filter { !it.isPostponed(league.id, post) }, data.matches, post)
                     }
                     out
                 }
+                // a quick scan would flash by unseen, so the bar stays a moment
+                val left = 700L - (System.currentTimeMillis() - started)
+                if (left > 0) kotlinx.coroutines.delay(left)
                 dateCheckCache = found
-                _state.update { it.copy(dateMismatches = found, dateCheckBusy = false) }
+                _state.update { it.copy(dateMismatches = found, dateCheckBusy = false, dateCheckNote = if (found.isEmpty()) "Scan done: no mismatches found." else "Scan done: ${found.size} ${if (found.size == 1) "game" else "games"} to look at.") }
             }
         }
         com.predictengines.app.data.FixtureTimes.onSaved = { n -> postMessage(if (n == 1) "Date and time saved" else "Date and time saved for $n games") }
@@ -2364,23 +2381,43 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private suspend fun reloadAfterRestore() {
                     val links = withContext(Dispatchers.IO) { linksStore.load() }
                     TeamMatcher.setUserLinks(links.map { it.a to it.b })
-                    val leagues = repo.leagues()
+                    val leagues = withContext(Dispatchers.IO) { repo.leagues() }
+                    kotlinx.coroutines.yield()
                     val marks = withContext(Dispatchers.IO) { results.load() }
                     val extras = withContext(Dispatchers.IO) { extrasStore.loadExtras() }
                     savedPlayers = withContext(Dispatchers.IO) { playersStore.load() }
+                    kotlinx.coroutines.yield()
                     com.predictengines.app.data.FlexPlan.loadSaved()
                     com.predictengines.app.data.SlipLayout.loadSaved()
+                    kotlinx.coroutines.yield()
                     com.predictengines.app.ui.lite.PublishedTop.loadSaved()
+                    kotlinx.coroutines.yield()
                     com.predictengines.app.data.SlipOdds.loadSaved()
                     com.predictengines.app.data.SlipCodes.loadSaved()
                     com.predictengines.app.data.PackStamp.loadSaved()
                     com.predictengines.app.data.SlipSharing.loadSaved()
+                    kotlinx.coroutines.yield()
                     com.predictengines.app.data.SlipSnapshots.loadSaved()
                     com.predictengines.app.data.FixtureTimes.loadSaved()
                     com.predictengines.app.data.CustomLists.loadSaved()
                     loadCustomChoices()
                     invalidateCache()
-                    _state.update { it.copy(players = savedPlayers.players, answeredReds = savedPlayers.answered, news = savedPlayers.news, leagues = leagues, kryptoModes = repo.kryptoModes(), liteListModes = repo.liteListModes(), listChoices = repo.listChoices(), listChoiceNotes = repo.listChoiceNotes(), kryptoConfig = repo.loadKryptoConfig(), lokiConfig = repo.loadLokiConfig(), hiddenLeagues = repo.hiddenLeagues(), duplicateLeagues = repo.duplicateLeagues(), marks = marks, nameLinks = links, extras = extras, autoSettleFrom = repo.autoSettleFrom(), listEntries = listPicks.load().values.toList(), cpBans = repo.captainBans(), cpConfig = repo.loadCaptainConfig(), trendConfig = repo.loadTrendConfig(), postponed = repo.postponed(), bestOnly = repo.bestOnlyLists(), packAt = backup.packTime()) }
+                    val r_listPicks = withContext(Dispatchers.IO) { listPicks.load().values.toList() }
+                    val r_autoSettleFrom = withContext(Dispatchers.IO) { repo.autoSettleFrom() }
+                    val r_bestOnlyLists = withContext(Dispatchers.IO) { repo.bestOnlyLists() }
+                    val r_captainBans = withContext(Dispatchers.IO) { repo.captainBans() }
+                    val r_duplicateLeagues = withContext(Dispatchers.IO) { repo.duplicateLeagues() }
+                    val r_hiddenLeagues = withContext(Dispatchers.IO) { repo.hiddenLeagues() }
+                    val r_kryptoModes = withContext(Dispatchers.IO) { repo.kryptoModes() }
+                    val r_listChoiceNotes = withContext(Dispatchers.IO) { repo.listChoiceNotes() }
+                    val r_listChoices = withContext(Dispatchers.IO) { repo.listChoices() }
+                    val r_liteListModes = withContext(Dispatchers.IO) { repo.liteListModes() }
+                    val r_loadCaptainConfig = withContext(Dispatchers.IO) { repo.loadCaptainConfig() }
+                    val r_loadKryptoConfig = withContext(Dispatchers.IO) { repo.loadKryptoConfig() }
+                    val r_loadLokiConfig = withContext(Dispatchers.IO) { repo.loadLokiConfig() }
+                    val r_loadTrendConfig = withContext(Dispatchers.IO) { repo.loadTrendConfig() }
+                    val r_postponed = withContext(Dispatchers.IO) { repo.postponed() }
+                    _state.update { it.copy(players = savedPlayers.players, answeredReds = savedPlayers.answered, news = savedPlayers.news, leagues = leagues, kryptoModes = r_kryptoModes, liteListModes = r_liteListModes, listChoices = r_listChoices, listChoiceNotes = r_listChoiceNotes, kryptoConfig = r_loadKryptoConfig, lokiConfig = r_loadLokiConfig, hiddenLeagues = r_hiddenLeagues, duplicateLeagues = r_duplicateLeagues, marks = marks, nameLinks = links, extras = extras, autoSettleFrom = r_autoSettleFrom, listEntries = r_listPicks, cpBans = r_captainBans, cpConfig = r_loadCaptainConfig, trendConfig = r_loadTrendConfig, postponed = r_postponed, bestOnly = r_bestOnlyLists, packAt = backup.packTime()) }
                     val start = leagues.firstOrNull { it.id == repo.lastLeagueId() } ?: leagues.first()
                     selectLeague(start.id)
     }
@@ -2388,13 +2425,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     /** Priwin Picks: checks the data pack link and installs a newer pack. [force] downloads even if nothing seems to have changed. */
     fun clearCelebration() { _state.update { it.copy(packCelebration = null) } }
 
-    fun updatePack(force: Boolean = false, quick: Boolean = false) {
+    fun updatePack(force: Boolean = false, quick: Boolean = false, manual: Boolean = false) {
         if (_state.value.packChecking || (quick && quickPackBusy)) return
         viewModelScope.launch {
             if (quick) quickPackBusy = true else _state.update { it.copy(packChecking = true) }
             // first launch: the pack bundled with the app, then the newest one online
             if (withContext(Dispatchers.IO) { packUpdater.installStarter() }) reloadAfterRestore()
-            val r = withContext(Dispatchers.IO) { packUpdater.update(com.predictengines.app.BuildConfig.PACK_URL, force, if (quick) 45_000L else 30 * 60_000L) }
+            val r = withContext(Dispatchers.IO) { packUpdater.update(com.predictengines.app.BuildConfig.PACK_URL, force, if (quick) 45_000L else if (manual) 0L else 30 * 60_000L) }
             when (r) {
                 is com.predictengines.app.data.PackUpdater.Result.Updated -> {
                     reloadAfterRestore()
