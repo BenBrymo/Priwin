@@ -10,6 +10,9 @@ object ReleaseNotes {
     class Note(val version: String, val pro: List<String>, val lite: List<String>)
 
     val ALL = listOf(
+        Note("25.91",
+            pro = emptyList(),
+            lite = listOf("New: \"Reset and test\" in the Push check box clears what the app remembers about new-slip alerts and shows a sample notification.")),
         Note("25.9",
             pro = emptyList(),
             lite = listOf("New: the Push check box in Settings shows this phone's push ID, with a Copy button, for testing.")),

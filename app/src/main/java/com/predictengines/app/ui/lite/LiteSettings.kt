@@ -128,6 +128,10 @@ private fun SettingsList(onPremium: () -> Unit, onLook: () -> Unit, onHelp: () -
             Text("Sign-up: " + com.predictengines.app.reminders.PushLog.signupText(pctx), style = MaterialTheme.typography.labelMedium, color = TextMuted)
             Text("Last push: " + com.predictengines.app.reminders.PushLog.lastText(pctx), style = MaterialTheme.typography.labelMedium, color = TextMuted)
             Text("Phone ID: " + com.predictengines.app.reminders.PushLog.tokenText(pctx), style = MaterialTheme.typography.labelMedium, color = TextMuted)
+            androidx.compose.material3.TextButton(onClick = {
+                val msg = com.predictengines.app.reminders.PackWatch.resetAndTest(pctx)
+                android.widget.Toast.makeText(pctx, msg, android.widget.Toast.LENGTH_LONG).show()
+            }) { Text("Reset and test", color = IndigoPrimary) }
             val tokenNow = com.predictengines.app.reminders.PushLog.tokenValue(pctx)
             if (tokenNow != null) androidx.compose.material3.TextButton(onClick = {
                 val cm = pctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager

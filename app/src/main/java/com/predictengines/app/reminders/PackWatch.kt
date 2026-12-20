@@ -75,6 +75,15 @@ object PackWatch {
         else { notify(c, w.second); PushLog.received(c, "$label: notification shown") }
     }
 
+    /** Push check: forgets which packs this reader was told about and shows a sample notification now (the phone's normal sound). */
+    fun resetAndTest(c: Context): String {
+        prefs(c).edit().remove("notified").remove("announced").remove("bg_seen").apply()
+        if (!canNotify(c)) return "Notifications are blocked for this app in phone settings."
+        val premium = PremiumLite.status(c) is PremiumLite.Status.Active
+        notify(c, words(premium, 2)?.second ?: "This week's slips just landed. Tap to see them.")
+        return "Done. A sample notification was sent and the memory was cleared."
+    }
+
     class Celebration(val part: Int, val premium: Boolean)
 
     /** In the app, right after a new pack was installed: what to celebrate (once per pack), or null when this reader has nothing new to see. */
