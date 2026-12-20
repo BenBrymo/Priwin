@@ -127,6 +127,13 @@ private fun SettingsList(onPremium: () -> Unit, onLook: () -> Unit, onHelp: () -
             Text("Push check", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
             Text("Sign-up: " + com.predictengines.app.reminders.PushLog.signupText(pctx), style = MaterialTheme.typography.labelMedium, color = TextMuted)
             Text("Last push: " + com.predictengines.app.reminders.PushLog.lastText(pctx), style = MaterialTheme.typography.labelMedium, color = TextMuted)
+            Text("Phone ID: " + com.predictengines.app.reminders.PushLog.tokenText(pctx), style = MaterialTheme.typography.labelMedium, color = TextMuted)
+            val tokenNow = com.predictengines.app.reminders.PushLog.tokenValue(pctx)
+            if (tokenNow != null) androidx.compose.material3.TextButton(onClick = {
+                val cm = pctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("Phone ID", tokenNow))
+                android.widget.Toast.makeText(pctx, "Phone ID copied", android.widget.Toast.LENGTH_SHORT).show()
+            }) { Text("Copy phone ID", color = IndigoPrimary) }
         }
         Spacer(Modifier.height(16.dp))
         Text(

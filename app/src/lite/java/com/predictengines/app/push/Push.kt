@@ -24,6 +24,9 @@ object Push {
                         .build()
                 )
             }
+            FirebaseMessaging.getInstance().token
+                .addOnSuccessListener { com.predictengines.app.reminders.PushLog.token(app, it) }
+                .addOnFailureListener { com.predictengines.app.reminders.PushLog.tokenError(app, it.message ?: it.javaClass.simpleName) }
             FirebaseMessaging.getInstance().subscribeToTopic("slips")
                 .addOnSuccessListener { com.predictengines.app.reminders.PushLog.signup(app, "signed up for push") }
                 .addOnFailureListener { com.predictengines.app.reminders.PushLog.signup(app, "could not sign up: ${it.message}") }

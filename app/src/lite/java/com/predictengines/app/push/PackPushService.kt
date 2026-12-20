@@ -7,6 +7,8 @@ import com.predictengines.app.reminders.PushLog
 
 /** A push saying a new pack was published. The words depend on the reader (premium or not), so the phone decides them. */
 class PackPushService : FirebaseMessagingService() {
+    override fun onNewToken(token: String) { PushLog.token(applicationContext, token) }
+
     override fun onMessageReceived(message: RemoteMessage) {
         val week = message.data["week"]
         val part = message.data["part"]?.toIntOrNull()
