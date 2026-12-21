@@ -630,7 +630,7 @@ class LeagueRepository(context: Context) {
             f.exists() -> f.readText(Charsets.UTF_8)
             else -> readAsset(builtInFixturesPath(league)) ?: return emptyList()
         }
-        return CsvParser.parseFixtures(text).rows.map { FixtureTimes.apply(league.id, it) }.distinctBy { "${it.date}|${it.homeTeam}|${it.awayTeam}" }
+        return CsvParser.parseFixtures(text).rows.filter { !FixtureTimes.isDropped(league.id, it) }.map { FixtureTimes.apply(league.id, it) }.distinctBy { "${it.date}|${it.homeTeam}|${it.awayTeam}" }
     }
 
     fun hasBuiltInFixtures(league: League): Boolean = builtInFixturesPath(league) != null

@@ -11,6 +11,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -59,6 +61,7 @@ fun DateCheckCard(state: AppUiState) {
 private fun kindText(i: DateCheck.Item) = when (i.kind) {
     DateCheck.DATE -> "Fixtures file: ${i.shownDate} · Matches file: ${i.fileDate}"
     DateCheck.NO_RESULT -> "${i.shownDate} has passed, but the matches file has no result"
+    DateCheck.TIME -> "${i.shownDate} · no kick-off time in the fixtures file"
     else -> "Appears more than once in the fixtures file (${i.shownDate})"
 }
 
@@ -67,6 +70,8 @@ private fun DateCheckScreen(state: AppUiState, onClose: () -> Unit) {
     val items = state.dateMismatches
     val ticked = remember { mutableStateListOf<String>() }
     var league by remember { mutableStateOf<String?>(null) }
+    var timeFor by remember { mutableStateOf<String?>(null) }
+    var timeText by remember { mutableStateOf("") }
     val byLeague = items.groupBy { it.leagueId }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize(), color = DeepSpace) {
@@ -84,8 +89,8 @@ private fun DateCheckScreen(state: AppUiState, onClose: () -> Unit) {
                         byLeague.entries.sortedBy { it.value.first().leagueName }.forEach { (id, list) ->
                             item(key = id) {
                                 AppCard(title = list.first().leagueName, subtitle = "${list.size} to look at", accentColor = DrawAmber, onClick = { league = id }) {
-                                    val d = list.count { it.kind == DateCheck.DATE }; val r = list.count { it.kind == DateCheck.NO_RESULT }; val x = list.count { it.kind == DateCheck.DOUBLE }
-                                    Text(listOfNotNull(if (d > 0) "$d date differs" else null, if (r > 0) "$r no result" else null, if (x > 0) "$x doubles" else null).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                                    val d = list.count { it.kind == DateCheck.DATE }; val r = list.count { it.kind == DateCheck.NO_RESULT }; val x = list.count { it.kind == DateCheck.DOUBLE }; val tm = list.count { it.kind == DateCheck.TIME }
+                                    Text(listOfNotNull(if (d > 0) "$d date differs" else null, if (r > 0) "$r no result" else null, if (x > 0) "$x doubles" else null, if (tm > 0) "$tm no time" else null).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = TextMuted)
                                 }
                             }
                         }
@@ -114,7 +119,19 @@ private fun DateCheckScreen(state: AppUiState, onClose: () -> Unit) {
                                                     TextButton(onClick = { onClose(); ResultsNeeded.open?.invoke(i.leagueId) }) { Text("Add result", color = WinGreen) }
                                                     TextButton(onClick = { DateCheck.keep(listOf(i)); DateCheck.scanNow?.invoke() }) { Text("Keep as is", color = TextMuted) }
                                                 }
-                                                else -> TextButton(onClick = { DateCheck.keep(listOf(i)); DateCheck.scanNow?.invoke() }) { Text("This is right", color = TextMuted) }
+                                                DateCheck.TIME -> {
+                                                    if (timeFor == i.id) {
+                                                        OutlinedTextField(value = timeText, onValueChange = { timeText = it.take(5) }, singleLine = true, label = { Text("Time, e.g. 20:45") }, modifier = Modifier.width(150.dp))
+                                                        TextButton(enabled = com.predictengines.app.data.FixtureTimes.valid(timeText), onClick = { DateCheck.setTime?.invoke(i, timeText); timeFor = null; timeText = "" }) { Text("Save", color = WinGreen) }
+                                                    } else {
+                                                        TextButton(onClick = { timeFor = i.id; timeText = "" }) { Text("Set time", color = WinGreen) }
+                                                        TextButton(onClick = { DateCheck.keep(listOf(i)); DateCheck.scanNow?.invoke() }) { Text("Keep as is", color = TextMuted) }
+                                                    }
+                                                }
+                                                else -> {
+                                                    TextButton(onClick = { DateCheck.drop?.invoke(i) }) { Text("Remove this copy", color = LossRed) }
+                                                    TextButton(onClick = { DateCheck.keep(listOf(i)); DateCheck.scanNow?.invoke() }) { Text("This is right", color = TextMuted) }
+                                                }
                                             }
                                         }
                                     }

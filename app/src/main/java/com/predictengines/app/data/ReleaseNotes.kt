@@ -10,6 +10,14 @@ object ReleaseNotes {
     class Note(val version: String, val pro: List<String>, val lite: List<String>)
 
     val ALL = listOf(
+        Note("26.6",
+            pro = listOf(
+                "Date check: games with no kick-off time (00:00) in the next 14 days are listed, and you can type the time there. They no longer show \"time TBC\".",
+                "Date check: doubles in a fixtures file can be resolved with \"Remove this copy\".",
+                "Date check: fixing many dates refreshes the lists once, so it is much faster.",
+                "Renaming a league is lighter on memory and should no longer crash."
+            ),
+            lite = listOf("A background check that can't reach the server stays silent now, with no message.")),
         Note("26.5",
             pro = listOf("Find a team is smooth now: the lists are prepared in the background, so typing no longer freezes the screen.", "The survey just says thank you and goes away."),
             lite = listOf(

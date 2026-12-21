@@ -42,6 +42,20 @@ object FixtureTimes {
     /** A time that tells nothing: blank or 00:00. */
     fun unknown(time: String) = time.isBlank() || time.trim().let { it == "00:00" || it == "0:00" || it == "00:00:00" }
 
+    private const val DROPPED = "!"
+
+    /** A copy of a game that you removed in the Date check (a double in the fixtures file). */
+    fun isDropped(league: String, f: Fixture) = map[key(league, f.date, f.homeTeam, f.awayTeam)] == DROPPED
+
+    /** Leaves this copy out of the app; the file itself is not touched. [shownDate] is the date the app shows. */
+    fun drop(league: String, shownDate: String, home: String, away: String) {
+        val file = fileDateOf(league, shownDate, home, away)
+        map[key(league, file, home, away)] = DROPPED
+        persist()
+        lastLeague = league
+        onChanged?.invoke()
+    }
+
     private fun key(league: String, date: String, home: String, away: String) = "$league|$date|$home|$away"
     private fun split(v: String): Pair<String, String> = if ('|' in v) v.substringBefore('|') to v.substringAfter('|') else "" to v
 
@@ -49,6 +63,7 @@ object FixtureTimes {
     fun apply(league: String, f: Fixture): Fixture {
         if (map.isEmpty()) return f
         val own = map[key(league, f.date, f.homeTeam, f.awayTeam)]
+        if (own == DROPPED) return f
         if (own != null) {
             val (d, t) = split(own)
             return f.copy(date = d.ifBlank { f.date }, time = t.ifBlank { f.time })
@@ -151,7 +166,7 @@ object FixtureTimes {
     }
 
     /** Gives each game its own new date (and time when not blank), then saves and refreshes once. */
-    fun setEach(league: String, items: List<Triple<Game, String, String>>) {
+    fun setEach(league: String, items: List<Triple<Game, String, String>>, notify: Boolean = true) {
         val moves = ArrayList<Pair<Game, String>>()
         for ((g, date, time) in items) {
             val nd = parseDate(date) ?: continue
@@ -165,7 +180,7 @@ object FixtureTimes {
         persist()
         for ((g, d) in moves) onMoved?.invoke(league, g.shownDate, d, g.mHome, g.mAway)
         lastLeague = league
-        onChanged?.invoke()
+        if (notify) onChanged?.invoke()
     }
 
     fun setEachAsync(league: String, items: List<Triple<Game, String, String>>) {

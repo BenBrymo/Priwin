@@ -10,6 +10,7 @@ import java.time.temporal.ChronoUnit
 object DateCheck {
     const val DATE = 0      // same game in both files, on different dates
     const val NO_RESULT = 2 // fixture date has passed but the matches file has no such game
+    const val TIME = 4      // upcoming game with no kick-off time (00:00)
     const val DOUBLE = 3    // the same two teams twice in one fixtures file
 
     class Item(
@@ -24,6 +25,9 @@ object DateCheck {
     /** Set by the view model. */
     var fix: ((List<Item>) -> Unit)? = null
     var scanNow: (() -> Unit)? = null
+    /** Set by the view model: gives a game its kick-off time / removes one copy of a double. */
+    var setTime: ((Item, String) -> Unit)? = null
+    var drop: ((Item) -> Unit)? = null
 
     private fun kept(): Set<String> = SlipLayout.load("flex_dckeep").orEmpty().split('\n').filter { it.isNotBlank() }.toSet()
 
@@ -39,10 +43,15 @@ object DateCheck {
         val byPair = HashMap<String, MutableList<Match>>()
         for (m in matches) { exact += scoreKey(m.date, m.homeTeam, m.awayTeam); byPair.getOrPut(m.homeTeam + "|" + m.awayTeam) { ArrayList() } += m }
         val out = ArrayList<Item>()
+        val today = LocalDate.now()
         for (fx in fixtures) {
             val h = fx.home; val a = fx.away
             val f = fx.fixture
             if (h == null || a == null || f.date.isBlank()) continue
+            if (FixtureTimes.unknown(f.time)) {
+                val d0 = DateUtils.parse(f.date)
+                if (d0 != null && !d0.isBefore(today) && !d0.isAfter(today.plusDays(14))) out += Item(league.id, league.name, TIME, f.date, f.time, f.homeTeam, f.awayTeam, h, a, "")
+            }
             if (scoreKey(f.date, h, a) in exact) continue
             val fd = DateUtils.parse(f.date)
             val near = if (fd == null) null else byPair["$h|$a"].orEmpty().mapNotNull { m ->

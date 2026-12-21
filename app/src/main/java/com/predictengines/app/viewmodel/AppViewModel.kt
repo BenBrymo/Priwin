@@ -287,6 +287,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private var missingCache: Map<String, Int> = emptyMap()
     private var dateCheckCache: List<com.predictengines.app.data.DateCheck.Item> = emptyList()
 
+    private fun dropMismatches(pred: (com.predictengines.app.data.DateCheck.Item) -> Boolean) {
+        dateCheckCache = dateCheckCache.filterNot(pred)
+        _state.update { it.copy(dateMismatches = it.dateMismatches.filterNot(pred)) }
+    }
+
     /** Forgets the saved work of ONE league (the others stay), so only that league is worked out again. */
     /** "Check result": looks for each played game's score in its league's matches file (same name and 3-day matching as settling) and settles the ones found. */
     private fun checkResults(tops: List<TopPick>) = checkRefs(tops.map { com.predictengines.app.data.GameRef(it.leagueId, it.date, it.home, it.away) })
@@ -480,16 +485,47 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             val todo = items.filter { it.kind == com.predictengines.app.data.DateCheck.DATE }
             if (todo.isNotEmpty() && !_state.value.dateCheckBusy) viewModelScope.launch {
                 _state.update { it.copy(dateCheckBusy = true, dateCheckNote = "Fixing ${todo.size} ${if (todo.size == 1) "game" else "games"}…") }
-                withContext(Dispatchers.IO) {
+                val changed = withContext(Dispatchers.IO) {
+                    val ids = ArrayList<String>()
                     todo.groupBy { it.leagueId }.forEach { (lg, list) ->
                         try {
+                            // no reload per league: they are all worked out together once, below
                             com.predictengines.app.data.FixtureTimes.setEach(lg, list.map {
                                 Triple(com.predictengines.app.data.FixtureTimes.Game(it.shownDate, it.home, it.away, it.mHome, it.mAway, it.shownTime), it.fileDate, "")
-                            })
+                            }, notify = false)
+                            ids += lg
                         } catch (e: Exception) { }
                     }
+                    ids
+                }
+                if (changed.isNotEmpty()) {
+                    changed.forEach { invalidateLeague(it) }
+                    val sel = _state.value.selected
+                    if (sel != null && sel.id in changed) reloadKeepingView(sel) else refreshTopPicks()
                 }
                 _state.update { it.copy(dateCheckBusy = false, dateCheckNote = "Fixed ${todo.size} ${if (todo.size == 1) "game" else "games"}: now using the matches file date. The list updates in a moment.") }
+            }
+        }
+        com.predictengines.app.data.DateCheck.setTime = { item, time ->
+            viewModelScope.launch {
+                withContext(Dispatchers.IO) {
+                    try {
+                        com.predictengines.app.data.FixtureTimes.setEach(item.leagueId, listOf(
+                            Triple(com.predictengines.app.data.FixtureTimes.Game(item.shownDate, item.home, item.away, item.mHome, item.mAway, item.shownTime), item.shownDate, time)
+                        ))
+                    } catch (e: Exception) { }
+                }
+                dropMismatches { it.id == item.id }
+            }
+        }
+        com.predictengines.app.data.DateCheck.drop = { item ->
+            viewModelScope.launch {
+                withContext(Dispatchers.IO) {
+                    try { com.predictengines.app.data.FixtureTimes.drop(item.leagueId, item.shownDate, item.home, item.away) } catch (e: Exception) { }
+                }
+                // the other copy is no longer a double
+                dropMismatches { it.kind == com.predictengines.app.data.DateCheck.DOUBLE && it.leagueId == item.leagueId && it.home == item.home && it.away == item.away }
+                postMessage("Copy removed")
             }
         }
         com.predictengines.app.data.DateCheck.scanNow = {
@@ -1403,12 +1439,18 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     /** Takes a league out of the app's lists (chips, Top 20, reports of the open league...). Nothing is deleted. */
     /** Priwin: shows a league under a name you chose. An empty name brings the original back. */
     fun renameLeague(league: League, name: String) {
-        repo.renameLeague(league.id, name)
-        invalidateCache()
-        val leagues = repo.leagues()
-        _state.update { it.copy(leagues = leagues, hiddenLeagues = repo.hiddenLeagues(), duplicateLeagues = repo.duplicateLeagues()) }
-        val sel = _state.value.selected?.id
-        if (sel != null && leagues.any { it.id == sel }) selectLeague(sel) else refreshTopPicks()
+        viewModelScope.launch {
+            // only this league is worked out again (the others stay in memory), and off the main thread
+            val (leagues, hidden, dup) = withContext(Dispatchers.IO) {
+                repo.renameLeague(league.id, name)
+                Triple(repo.leagues(), repo.hiddenLeagues(), repo.duplicateLeagues())
+            }
+            invalidateLeague(league.id)
+            _state.update { it.copy(leagues = leagues, hiddenLeagues = hidden, duplicateLeagues = dup) }
+            val sel = _state.value.selected
+            if (sel != null && sel.id == league.id) leagues.firstOrNull { it.id == sel.id }?.let { renamed -> _state.update { it.copy(selected = renamed) }; reloadKeepingView(renamed) }
+            else refreshTopPicks()
+        }
         postMessage(if (name.isBlank()) "Original name back" else "Renamed to ${name.trim()}")
     }
 
@@ -2457,7 +2499,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 is com.predictengines.app.data.PackUpdater.Result.UpToDate -> if (force) postMessage("You already have the latest data")
                 is com.predictengines.app.data.PackUpdater.Result.NoSource -> if (force) postMessage("No data link is set in this build")
-                is com.predictengines.app.data.PackUpdater.Result.Failed -> postMessage(r.message)
+                // a background check that fails stays silent; only a check the person asked for says so
+                is com.predictengines.app.data.PackUpdater.Result.Failed -> if (manual || force) postMessage(r.message)
                 is com.predictengines.app.data.PackUpdater.Result.Skipped -> {}
             }
             quickPackBusy = false

@@ -89,7 +89,7 @@ object DateUtils {
         return listOf(day, shownTime(time)).filter { it.isNotBlank() }.joinToString(" · ")
     }
 
-    private fun shownTime(time: String) = if (time.isNotBlank() && minutesOf(time) == null) "time TBC" else time
+    private fun shownTime(time: String) = if (FixtureTimes.unknown(time)) "" else if (time.isNotBlank() && minutesOf(time) == null) "time TBC" else time
 
     /** Short kickoff label, e.g. "Sat 17 Oct · 15:00". */
     fun kickoffLabel(date: String, time: String): String {
