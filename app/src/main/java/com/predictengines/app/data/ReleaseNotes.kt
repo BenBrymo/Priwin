@@ -10,6 +10,12 @@ object ReleaseNotes {
     class Note(val version: String, val pro: List<String>, val lite: List<String>)
 
     val ALL = listOf(
+        Note("26.9",
+            pro = listOf("Every list now keeps one game per team in a week: when a team plays twice, its second game is left out automatically (games already played stay)."),
+            lite = listOf("Lists now keep one game per team in a week, so a team never appears twice.")),
+        Note("26.8",
+            pro = listOf("Captain Planet: a list or market you drop is only offered back after games played AFTER the drop have recovered (at least 10 settled picks at 55% or better). Drops from before this update are judged as before."),
+            lite = emptyList()),
         Note("26.71", pro = emptyList(), lite = listOf("Fixed the slips panel build.")),
         Note("26.7",
             pro = emptyList(),

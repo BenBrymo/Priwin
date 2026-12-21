@@ -257,7 +257,7 @@ object TopPicksEngine {
             .flatMap { week ->
                 val past = pl[week].orEmpty()
                 val room = (limit - past.size).coerceAtLeast(0)
-                val sortedUp = up[week].orEmpty().sortedWith(strongestFirst)
+                val sortedUp = oneGamePerTeam(up[week].orEmpty(), past).sortedWith(strongestFirst)
                 val ahead = sortedUp.take(room) + sortedUp.drop(room).filter(keep)
                 (past + ahead).sortedWith(strongestFirst)
             }
@@ -277,6 +277,25 @@ object TopPicksEngine {
      * The [limit] strongest picks of EACH Monday-Sunday week, across all leagues. Weeks run earliest first;
      * inside a week the strongest comes first (more backers, then earlier kickoff, break ties).
      */
+    /**
+     * One game per team in a week: a team's later game in the same week is left out. [fixed] are games already played
+     * (they stay in the list and use up their teams first). Picks of the same game stay together (Loki can have several).
+     */
+    fun oneGamePerTeam(week: List<TopPick>, fixed: List<TopPick> = emptyList()): List<TopPick> {
+        val used = HashSet<String>()
+        for (f in fixed) { used += f.leagueId + "|" + f.home; used += f.leagueId + "|" + f.away }
+        val okGames = HashSet<String>()
+        val badGames = HashSet<String>()
+        for (f in fixed) okGames += "${f.leagueId}|${f.date}|${f.home}|${f.away}"
+        for (p in week.sortedBy { DateUtils.sortKey(it.date, it.time) }) {
+            val g = "${p.leagueId}|${p.date}|${p.home}|${p.away}"
+            if (g in okGames || g in badGames) continue
+            val h = p.leagueId + "|" + p.home; val a = p.leagueId + "|" + p.away
+            if (h in used || a in used) badGames += g else { used += h; used += a; okGames += g }
+        }
+        return week.filter { "${it.leagueId}|${it.date}|${it.home}|${it.away}" !in badGames }
+    }
+
     fun rank(all: List<TopPick>, limit: Int = DEFAULT_LIMIT, modes: Map<String, KryptoMode> = emptyMap(), keep: (TopPick) -> Boolean = { false }): List<TopPick> {
         val strongestFirst = compareBy<TopPick> { Kryptonites.effect(it.flags, modes, it.pick.group, it.leagueId) == KryptoMode.BOTTOM }
             .thenByDescending { it.pick.strength }
@@ -284,7 +303,8 @@ object TopPicksEngine {
             .thenBy { DateUtils.sortKey(it.date, it.time) }
         return all.filter { Kryptonites.effect(it.flags, modes, it.pick.group, it.leagueId) != KryptoMode.HIDE }.groupBy { ReportBuilder.weekStartOf(it.date) }
             .entries.sortedBy { it.key?.toEpochDay() ?: Long.MAX_VALUE }
-            .flatMap { (_, picks) ->
+            .flatMap { (_, weekPicks) ->
+                val picks = oneGamePerTeam(weekPicks)
                 // picks of a league above 80% in that list's Report stay in even past the limit
                 val sorted = picks.sortedWith(strongestFirst)
                 sorted.take(limit) + sorted.drop(limit).filter(keep)
