@@ -269,7 +269,7 @@ fun LiteHomeScreen(
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(greeting(), style = MaterialTheme.typography.headlineLarge, color = TextPrimary)
+                        Text(greeting(), style = MaterialTheme.typography.headlineLarge, color = TextPrimary, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                         ProBadge()
                     }
                     Text("18+ · Bet responsibly", style = MaterialTheme.typography.labelMedium, color = TextMuted)
@@ -332,7 +332,6 @@ fun LiteHomeScreen(
         }
         item { Appear(8) { SectionHeader("Track record") } }
         item { Appear(9) { RecordStrip(insights) } }
-        item { PremiumHomeBanner(onOpen = { com.predictengines.app.data.PremiumLite.openPage = true; onAbout() }) }
         item { com.predictengines.app.ui.screens.SurveyCard() }
         item { IndomieHomeLink(onOpen = { com.predictengines.app.data.Support.openPage = true; onAbout() }) }
         item {

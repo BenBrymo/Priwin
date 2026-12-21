@@ -10,6 +10,13 @@ object ReleaseNotes {
     class Note(val version: String, val pro: List<String>, val lite: List<String>)
 
     val ALL = listOf(
+        Note("26.4",
+            pro = listOf("Premium bot: the code now comes as its own message you can tap to copy."),
+            lite = listOf(
+                "The premium card on Home is gone. Premium is still in Settings.",
+                "The PRO tag on Home is no longer hidden by the search icon.",
+                "The \"Couldn't reach the server\" line in Premium is gone."
+            )),
         Note("26.3",
             pro = listOf("New: \"Copy bot seed (secret)\" in the Premium codes card, for the automatic premium bot."),
             lite = listOf("Request premium and Start free trial now open the Priwin premium bot on Telegram with your ID already filled in, and your code comes back in seconds.")),

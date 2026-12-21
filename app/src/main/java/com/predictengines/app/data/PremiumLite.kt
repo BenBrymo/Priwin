@@ -127,7 +127,6 @@ object PremiumLite {
             } catch (e: Throwable) {
                 val f = File(app.filesDir, "early.txt")
                 if (f.exists()) apply(app, f.readText())
-                note = "Couldn't reach the server. Showing what was saved."
             } finally { loading = false }
         }.start()
     }
