@@ -10,6 +10,7 @@ object ReleaseNotes {
     class Note(val version: String, val pro: List<String>, val lite: List<String>)
 
     val ALL = listOf(
+        Note("26.71", pro = emptyList(), lite = listOf("Fixed the slips panel build.")),
         Note("26.7",
             pro = emptyList(),
             lite = listOf("This week's slips on Home is now a panel of picture tiles. Tap a tile for its slip; a list that isn't ready yet says its ingredients are being gathered.")),

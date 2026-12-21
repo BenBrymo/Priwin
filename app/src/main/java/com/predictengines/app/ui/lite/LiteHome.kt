@@ -295,14 +295,13 @@ fun LiteHomeScreen(
     val qualified = insights?.qualified ?: emptyMap()
     // this week's slips from every list that qualifies, the same ones as the Slips tab
     val tiles = remember(state.trendPicks, state.handicapPicks, state.cornerPicks, state.listRates, qualified, state.liteListModes, state.topPicks, state.over15Picks, state.kornerPicks, state.cardPicks, state.bookingPicks, state.over25Picks, state.under25Picks, state.ggPicks, state.winDrawPicks, state.totalCornerPicks, com.predictengines.app.data.PremiumLite.tops) {
-        val R = com.predictengines.app.R.drawable
         val img = mapOf(
-            ListPicksStore.OVER15 to R.tile_goals, ListPicksStore.OVER25 to R.tile_goals, ListPicksStore.TEAM13 to R.tile_goals,
-            ListPicksStore.HANDICAP to R.tile_clash, ListPicksStore.WINDRAW to R.tile_clash,
-            ListPicksStore.UNDER25 to R.tile_keeper, ListPicksStore.H1U25 to R.tile_keeper,
-            ListPicksStore.CARDS to R.tile_cards, ListPicksStore.BOOKINGS to R.tile_cards,
-            ListPicksStore.GG to R.tile_gg,
-            ListPicksStore.KORNERS to R.tile_corners, ListPicksStore.UNDER35 to R.tile_corners
+            ListPicksStore.OVER15 to com.predictengines.app.R.drawable.tile_goals, ListPicksStore.OVER25 to com.predictengines.app.R.drawable.tile_goals, ListPicksStore.TEAM13 to com.predictengines.app.R.drawable.tile_goals,
+            ListPicksStore.HANDICAP to com.predictengines.app.R.drawable.tile_clash, ListPicksStore.WINDRAW to com.predictengines.app.R.drawable.tile_clash,
+            ListPicksStore.UNDER25 to com.predictengines.app.R.drawable.tile_keeper, ListPicksStore.H1U25 to com.predictengines.app.R.drawable.tile_keeper,
+            ListPicksStore.CARDS to com.predictengines.app.R.drawable.tile_cards, ListPicksStore.BOOKINGS to com.predictengines.app.R.drawable.tile_cards,
+            ListPicksStore.GG to com.predictengines.app.R.drawable.tile_gg,
+            ListPicksStore.KORNERS to com.predictengines.app.R.drawable.tile_corners, ListPicksStore.UNDER35 to com.predictengines.app.R.drawable.tile_corners
         )
         // only lists that have a picture get a tile; a list with a slip comes first, the others open the "being gathered" screen
         com.predictengines.app.data.LiteLists.ALL.mapNotNull { (label, source) ->
