@@ -94,5 +94,5 @@ fun IndomieContent() {
         }
     }
     Spacer(Modifier.height(8.dp))
-    Text("Tipping is optional. Premium and the picks do not depend on it.", style = MaterialTheme.typography.labelSmall, color = TextMuted)
+    Text("Tipping is optional.", style = MaterialTheme.typography.labelSmall, color = TextMuted)
 }

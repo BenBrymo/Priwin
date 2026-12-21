@@ -45,39 +45,61 @@ import java.text.Normalizer
 /** Finds every game of a team across all the lists (Priwin and Priwin Picks). */
 object TeamSearch {
     class Hit(val tp: TopPick, val mark: Boolean?)
+    /** One game of one list, with its text already cleaned for matching. */
+    class Entry(val label: String, val source: String, val tp: TopPick, val hay: String)
 
     private fun norm(s: String) = Normalizer.normalize(s, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").lowercase().trim()
 
-    /** (list name, games of that list with the team), lists with no match left out. */
-    fun find(state: AppUiState, query: String): List<Pair<String, List<Hit>>> {
-        val words = norm(query).split(' ', '-').filter { it.isNotBlank() }
-        if (words.isEmpty()) return emptyList()
-        val sources = if (BuildConfig.LITE) LiteLists.ALL.filter { LiteLists.mode(state, it.second) != LiteLists.Mode.NEVER }
+    /** Built once in the background; typing then only filters it. [lists] limits Priwin Picks to the lists it shows. */
+    fun buildIndex(state: AppUiState, lists: Set<String>? = null): List<Entry> {
+        val sources = if (BuildConfig.LITE) LiteLists.ALL.filter { LiteLists.mode(state, it.second) != LiteLists.Mode.NEVER && (lists == null || it.second in lists || (it.second == ListPicksStore.HANDICAP && com.predictengines.app.data.PremiumLite.useEarly())) }
         else ListPicksStore.SOURCES.map { LiteLists.label(it) to it }
-        val out = ArrayList<Pair<String, List<Hit>>>()
+        val out = ArrayList<Entry>()
         for ((label, source) in sources) {
-            val hits = LiteLists.picksOf(state, source).filter { tp ->
-                val hay = norm("${tp.homeDisplay} ${tp.awayDisplay} ${tp.home} ${tp.away}")
-                if (!words.all { it in hay }) return@filter false
-                if (!BuildConfig.LITE) return@filter true
-                // Priwin Picks only shows the games Priwin shared
-                if (source == ListPicksStore.HANDICAP && com.predictengines.app.data.PremiumLite.useEarly()) return@filter true
-                val week = ReportBuilder.weekStartOf(tp.date)?.toString() ?: return@filter false
-                com.predictengines.app.ui.lite.PublishedTop.current(source, week)?.keys?.contains(SlipLayout.keyOf(tp)) == true
-            }.sortedWith(compareBy({ it.date }, { it.time })).take(60)
-                .map { tp -> Hit(tp, state.marks[PredictionRecord.idOf(tp.leagueId, tp.date, tp.home, tp.away, source, tp.pick.key)]?.correct) }
-            if (hits.isNotEmpty()) out += label to hits
+            for (tp in LiteLists.picksOf(state, source)) {
+                if (BuildConfig.LITE && !(source == ListPicksStore.HANDICAP && com.predictengines.app.data.PremiumLite.useEarly())) {
+                    // Priwin Picks only shows the games Priwin shared
+                    val week = ReportBuilder.weekStartOf(tp.date)?.toString() ?: continue
+                    if (com.predictengines.app.ui.lite.PublishedTop.current(source, week)?.keys?.contains(SlipLayout.keyOf(tp)) != true) continue
+                }
+                out += Entry(label, source, tp, norm("${tp.homeDisplay} ${tp.awayDisplay} ${tp.home} ${tp.away}"))
+            }
         }
         return out
+    }
+
+    /** (list name, games of that list with the team), lists with no match left out. */
+    fun search(index: List<Entry>, state: AppUiState, query: String): List<Pair<String, List<Hit>>> {
+        val words = norm(query).split(' ', '-').filter { it.isNotBlank() }
+        if (words.isEmpty()) return emptyList()
+        val out = LinkedHashMap<String, ArrayList<Entry>>()
+        for (e in index) if (words.all { it in e.hay }) out.getOrPut(e.label) { ArrayList() } += e
+        return out.map { (label, es) ->
+            label to es.sortedWith(compareBy({ it.tp.date }, { it.tp.time })).take(60).map { e ->
+                val tp = e.tp
+                Hit(tp, state.marks[PredictionRecord.idOf(tp.leagueId, tp.date, tp.home, tp.away, e.source, tp.pick.key)]?.correct)
+            }
+        }
     }
 }
 
 @Composable
-fun TeamSearchDialog(state: AppUiState, onOpen: (TopPick) -> Unit, onClose: () -> Unit) {
+fun TeamSearchDialog(state: AppUiState, onOpen: (TopPick) -> Unit, lists: Set<String>? = null, onClose: () -> Unit) {
     var q by remember { mutableStateOf("") }
-    val groups = remember(q, state.marks, state.topPicks, state.handicapPicks, state.over15Picks, state.trendPicks, state.liteListModes) {
-        if (q.trim().length < 2) emptyList() else TeamSearch.find(state, q)
+    var index by remember { mutableStateOf<List<TeamSearch.Entry>?>(null) }
+    androidx.compose.runtime.LaunchedEffect(state.topPicks, state.handicapPicks, state.over15Picks, state.trendPicks, state.lokiPicks, state.cornerPicks, state.ggPicks, state.liteListModes, lists) {
+        index = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { TeamSearch.buildIndex(state, lists) }
     }
+    var result by remember { mutableStateOf<Pair<String, List<Pair<String, List<TeamSearch.Hit>>>>?>(null) }
+    androidx.compose.runtime.LaunchedEffect(q, index, state.marks) {
+        val ix = index
+        if (ix == null || q.trim().length < 2) { result = null; return@LaunchedEffect }
+        kotlinx.coroutines.delay(200)
+        val query = q.trim()
+        result = query to kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { TeamSearch.search(ix, state, query) }
+    }
+    val groups = result?.second ?: emptyList()
+    val ready = result?.first == q.trim()
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize(), color = DeepSpace) {
             Column(Modifier.fillMaxSize()) {
@@ -92,6 +114,7 @@ fun TeamSearchDialog(state: AppUiState, onOpen: (TopPick) -> Unit, onClose: () -
                 )
                 when {
                     q.trim().length < 2 -> Text("Type at least 2 letters. It searches every list.", style = MaterialTheme.typography.bodyMedium, color = TextMuted, modifier = Modifier.padding(16.dp))
+                    index == null || !ready -> Text("Searching…", style = MaterialTheme.typography.bodyMedium, color = TextMuted, modifier = Modifier.padding(16.dp))
                     groups.isEmpty() -> Text("No games found for \"${q.trim()}\" in any list.", style = MaterialTheme.typography.bodyMedium, color = TextMuted, modifier = Modifier.padding(16.dp))
                     else -> LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         groups.forEach { (label, hits) ->

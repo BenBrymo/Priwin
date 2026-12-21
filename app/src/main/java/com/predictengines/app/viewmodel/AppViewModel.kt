@@ -1135,18 +1135,22 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** Opens a Top-picks entry: switches to its league if needed, then opens that fixture's analysis. */
-    fun openTopPick(pick: TopPick) {
-        viewModelScope.launch {
+    private var openPickJob: Job? = null
+
+    /** [onFail] runs if the game can't be opened, so the screen doesn't wait for it forever. */
+    fun openTopPick(pick: TopPick, onFail: () -> Unit = {}) {
+        openPickJob?.cancel()
+        openPickJob = viewModelScope.launch {
             val current = _state.value.selected
             if (current?.id != pick.leagueId) {
-                val league = _state.value.leagues.firstOrNull { it.id == pick.leagueId } ?: return@launch
+                val league = _state.value.leagues.firstOrNull { it.id == pick.leagueId } ?: run { onFail(); return@launch }
                 repo.setLastLeague(league.id)
                 _state.update { it.copy(selected = league, openFixtureId = null, fixtureAnalysis = null, manualAnalysis = null, manualError = null) }
                 load(league, resetTeams = true).join()
             }
             val item = _state.value.fixtures.firstOrNull {
                 it.fixture.date == pick.date && it.home == pick.home && it.away == pick.away
-            } ?: return@launch
+            } ?: run { onFail(); return@launch }
             openFixture(item.id)
         }
     }
@@ -1470,7 +1474,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun closeFixture() = _state.update { it.copy(openFixtureId = null, fixtureAnalysis = null) }
+    fun closeFixture() { openPickJob?.cancel(); _state.update { it.copy(openFixtureId = null, fixtureAnalysis = null) } }
 
     // ---- misc ------------------------------------------------------------------------------
 

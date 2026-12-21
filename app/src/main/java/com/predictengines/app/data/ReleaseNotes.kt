@@ -10,6 +10,14 @@ object ReleaseNotes {
     class Note(val version: String, val pro: List<String>, val lite: List<String>)
 
     val ALL = listOf(
+        Note("26.5",
+            pro = listOf("Find a team is smooth now: the lists are prepared in the background, so typing no longer freezes the screen.", "The survey just says thank you and goes away."),
+            lite = listOf(
+                "Find a team is smooth now, and it only searches the lists shown in Priwin Picks.",
+                "Fixed: pressing Back in a game's analysis no longer jumps to the league's fixtures first.",
+                "The survey just says thank you and goes away.",
+                "Buy me Indomie: shorter wording."
+            )),
         Note("26.4",
             pro = listOf("Premium bot: the code now comes as its own message you can tap to copy."),
             lite = listOf(

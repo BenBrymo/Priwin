@@ -6,6 +6,8 @@ import androidx.activity.compose.BackHandler
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -133,8 +135,12 @@ fun LiteRoot(vm: AppViewModel) {
     var tabIndex by rememberSaveable { mutableIntStateOf(LiteTab.HOME.ordinal) }
     // Leagues is no longer a tab: it only hosts a game's analysis, and Back returns to where the pick was opened
     var backTab by rememberSaveable { mutableIntStateOf(LiteTab.HOME.ordinal) }
-    fun openAnalysis(p: com.predictengines.app.data.TopPick) { backTab = tabIndex; vm.openTopPick(p); tabIndex = LiteTab.LEAGUES.ordinal }
     fun closeAnalysis() { vm.closeFixture(); tabIndex = backTab }
+    fun openAnalysis(p: com.predictengines.app.data.TopPick) {
+        backTab = tabIndex.takeIf { it != LiteTab.LEAGUES.ordinal } ?: backTab
+        vm.openTopPick(p) { tabIndex = backTab }
+        tabIndex = LiteTab.LEAGUES.ordinal
+    }
     val tab = LiteTab.entries[tabIndex.coerceIn(0, LiteTab.entries.size - 1)]
     androidx.compose.runtime.SideEffect { com.predictengines.app.data.PremiumLite.goSettings = { tabIndex = LiteTab.ABOUT.ordinal } }
     val snackbar = remember { SnackbarHostState() }
@@ -215,7 +221,10 @@ fun LiteRoot(vm: AppViewModel) {
                                 LiteTab.SLIPS -> LockedGate(Modifier.fillMaxSize()) { LiteSlipsScreen(state, insights, onOpenPick = { openAnalysis(it) }) }
                                 LiteTab.BUILD -> LockedGate(Modifier.fillMaxSize()) { LiteBuilderScreen(state, insights, mixer, onOpenPick = { openAnalysis(it) }) }
                                 LiteTab.BETS -> LiteBetsScreen(state, onMoney = vm::setBetMoney, onRemove = vm::removeBet, onRemoveLeg = vm::removeBetLeg, onCombine = vm::combineBets, onUndo = vm::undoBets, onOpenSlips = { tabIndex = LiteTab.SLIPS.ordinal })
-                                LiteTab.LEAGUES -> FixturesScreen(
+                                LiteTab.LEAGUES -> if (state.openFixtureId == null) {
+                                    // the game is still opening: show a blank wait, never the league's fixtures list
+                                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                                } else FixturesScreen(
                                     state = state,
                                     onOpen = vm::openFixture,
                                     onClose = { closeAnalysis() },

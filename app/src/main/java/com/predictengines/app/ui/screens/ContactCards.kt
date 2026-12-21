@@ -119,7 +119,12 @@ internal fun SurveyCard() {
     val q = QUESTIONS[(today.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)) % QUESTIONS.size]
     var answer by remember { mutableStateOf(prefs.getString("a_$week", null)) }
     var hidden by remember { mutableStateOf(prefs.getBoolean("h_$week", false)) }
-    if (hidden) return
+    var justAnswered by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(justAnswered) {
+        if (justAnswered) { kotlinx.coroutines.delay(2000); hidden = true; prefs.edit().putBoolean("h_$week", true).apply() }
+    }
+    // already answered in an earlier visit: nothing to show
+    if (hidden || (answer != null && !justAnswered)) return
     AppCard(
         title = "Quick question",
         subtitle = q.ask,
@@ -132,14 +137,14 @@ internal fun SurveyCard() {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(q.answers) { a ->
                     PillChip(a, selected = false, onClick = {
-                        answer = a; prefs.edit().putString("a_$week", a).apply()
+                        answer = a; justAnswered = true; prefs.edit().putString("a_$week", a).apply()
                         // goes to the developer's Telegram by itself, with the user's ID
                         com.predictengines.app.CrashReporter.sendSurvey(ctx, week, "Survey\n${q.ask}\n→ $a\nID: ${com.predictengines.app.data.PremiumLite.userId(ctx)}\n${Contact.header()}")
                     })
                 }
             }
         } else {
-            Text("Thanks! You said: $answer", style = MaterialTheme.typography.bodyMedium)
+            Text("Thank you for your feedback!", style = MaterialTheme.typography.bodyMedium)
         }
     }
 }

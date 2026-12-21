@@ -276,7 +276,7 @@ fun LiteHomeScreen(
                 }
                 var searching by remember { mutableStateOf(false) }
                 IconButton(onClick = { searching = true }) { Icon(Icons.Outlined.Search, contentDescription = "Find a team", tint = TextSecondary) }
-                if (searching) com.predictengines.app.ui.screens.TeamSearchDialog(state, onOpenPick) { searching = false }
+                if (searching) com.predictengines.app.ui.screens.TeamSearchDialog(state, onOpenPick, qualified.keys) { searching = false }
                 IconButton(onClick = onAbout) { Icon(Icons.Outlined.Settings, contentDescription = "About and settings", tint = TextSecondary) }
             }
         }
