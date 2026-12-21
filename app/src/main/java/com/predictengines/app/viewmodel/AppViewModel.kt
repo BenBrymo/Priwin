@@ -405,7 +405,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         com.predictengines.app.data.FixtureOverview.fixtures = { l -> repo.loadFixtures(l) }
         com.predictengines.app.data.FixtureOverview.stamp = { l -> repo.fixtureStamp(l) }
         com.predictengines.app.data.SecondaryCheck.mainMatches = { l -> repo.loadMatchesMain(l) }
-        com.predictengines.app.data.SecondaryCheck.onChanged = { _ -> viewModelScope.launch { invalidateCache(); _state.value.selected?.let { reloadKeepingView(it) } } }
+        com.predictengines.app.data.SecondaryCheck.onChanged = { id ->
+            // only the league whose file changed is worked out again; the others keep their saved calculations
+            viewModelScope.launch {
+                invalidateLeague(id)
+                val sel = _state.value.selected
+                if (sel != null && sel.id == id) reloadKeepingView(sel) else refreshTopPicks()
+            }
+        }
         com.predictengines.app.data.NearDates.duplicateCount = { l -> repo.duplicateAddedResults(l).size }
         com.predictengines.app.data.NearDates.removeDuplicates = { l ->
             autoBackupIfDue(force = true)
@@ -1879,7 +1886,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val cfg = repo.loadCaptainConfig()
         val visible = _state.value.leagues.map { it.id }.toSet()
         val props = com.predictengines.app.data.CaptainPlanet.proposals(_state.value.marks.values, visible, cfg, repo.captainBans(), repo.captainDeclined(),
-            entries = _state.value.listEntries)
+            entries = _state.value.listEntries, banDates = repo.captainBanDates())
         _state.update { it.copy(cpProposals = props, cpBans = repo.captainBans(), cpConfig = cfg) }
         if (!cfg.notify) return
         val seen = repo.captainSeen()

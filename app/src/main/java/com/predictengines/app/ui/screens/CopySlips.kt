@@ -78,7 +78,7 @@ private fun CopyHeader(c: CustomLists.Copy, picks: List<TopPick>, state: AppUiSt
     val csrc = CustomLists.sourceOf(c.id)
     var changing by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
-    val verdicts = picks.mapNotNull { tp -> state.marks[PredictionRecord.idOf(tp.leagueId, tp.date, tp.home, tp.away, csrc, tp.pick.key)]?.correct }
+    val verdicts = picks.mapNotNull { tp -> PredictionRecord.markOf(state.marks, tp.leagueId, tp.date, tp.home, tp.away, csrc, tp.pick.key)?.correct }
     val right = verdicts.count { it }
     val wrong = verdicts.count { !it }
     AppCard(title = c.name, subtitle = "Copy of ${c.source} · ${picks.size} games · record: $right right, $wrong wrong", accentColor = DrawAmber) {

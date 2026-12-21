@@ -184,7 +184,7 @@ internal fun LazyListScope.flexItems(
         if (!com.predictengines.app.BuildConfig.LITE) {
             // games of this list that are played but have no result: the list's record is not final until they are added
             val needing = shownLegs.map { it.pick }.filter { tp ->
-                DateUtils.isPlayed(tp.date, tp.time) && state.marks[PredictionRecord.idOf(tp.leagueId, tp.date, tp.home, tp.away, source, tp.pick.key)]?.correct == null
+                DateUtils.isPlayed(tp.date, tp.time) && PredictionRecord.markOf(state.marks, tp.leagueId, tp.date, tp.home, tp.away, source, tp.pick.key)?.correct == null
             }.distinctBy { "${it.leagueId}|${it.date}|${it.home}|${it.away}" }
             if (needing.isNotEmpty()) {
                 var showNeeding by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
@@ -386,7 +386,7 @@ private fun FlexStepper(source: String, value: Int, suggested: Int?, isMine: Boo
 private fun BetSlipCard(slip: Slips.Slip, source: String, state: AppUiState, onOpen: (TopPick) -> Unit, listName: String = source, flex: Int? = null, titleOverride: String? = null, splitExport: Boolean = false) {
     val strongHere = state.strongLeagues[listName].orEmpty()
     val twice: Map<String, String> = if (com.predictengines.app.BuildConfig.LITE) emptyMap() else com.predictengines.app.data.PlaysTwice.warned(state, listName)
-    fun correct(tp: TopPick) = state.marks[PredictionRecord.idOf(tp.leagueId, tp.date, tp.home, tp.away, source, tp.pick.key)]?.correct
+    fun correct(tp: TopPick) = PredictionRecord.markOf(state.marks, tp.leagueId, tp.date, tp.home, tp.away, source, tp.pick.key)?.correct
     val played = slip.legs.map { DateUtils.isPlayed(it.pick.date, it.pick.time) }
     val allPlayed = played.all { it }
     val right = slip.legs.count { correct(it.pick) == true }
@@ -574,7 +574,7 @@ internal fun FlexWeekLine(state: AppUiState, source: String, picks: List<TopPick
             val chunk = legs.subList(from, from + n); from += n
             var w = 0; var d = 0
             for (p in chunk) {
-                val m = state.marks[PredictionRecord.idOf(p.leagueId, p.date, p.home, p.away, source, p.pick.key)]
+                val m = PredictionRecord.markOf(state.marks, p.leagueId, p.date, p.home, p.away, source, p.pick.key)
                 if (m != null) { d++; if (!m.correct) w++ }
             }
             wrong += w; done += d

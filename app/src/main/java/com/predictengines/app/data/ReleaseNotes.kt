@@ -10,6 +10,9 @@ object ReleaseNotes {
     class Note(val version: String, val pro: List<String>, val lite: List<String>)
 
     val ALL = listOf(
+        Note("26.91",
+            pro = listOf("Adding a secondary matches file now works out only that league again, not every league.", "Goals mix: a game that was settled no longer keeps the \"awaiting\" tag when the strongest of its three goals picks changed after it was written down."),
+            lite = emptyList()),
         Note("26.9",
             pro = listOf("Every list now keeps one game per team in a week: when a team plays twice, its second game is left out automatically (games already played stay)."),
             lite = listOf("Lists now keep one game per team in a week, so a team never appears twice.")),

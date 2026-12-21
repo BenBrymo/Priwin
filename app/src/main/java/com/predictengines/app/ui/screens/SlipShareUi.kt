@@ -30,7 +30,7 @@ import java.io.File
 @Composable
 internal fun SlipShareRow(listTitle: String, weekTitle: String, slips: List<Slips.Slip>, source: String, state: AppUiState, withText: Boolean = true) {
     val context = LocalContext.current
-    fun result(tp: TopPick) = state.marks[PredictionRecord.idOf(tp.leagueId, tp.date, tp.home, tp.away, source, tp.pick.key)]?.correct
+    fun result(tp: TopPick) = PredictionRecord.markOf(state.marks, tp.leagueId, tp.date, tp.home, tp.away, source, tp.pick.key)?.correct
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (withText) TextButton(onClick = {
             val text = SlipShare.text(listTitle, weekTitle, SlipShare.blocks(slips, ::result))
