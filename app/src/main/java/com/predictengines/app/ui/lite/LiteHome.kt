@@ -6,6 +6,9 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.size
+import com.predictengines.app.data.ListPicksStore
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -132,28 +135,68 @@ private fun PickTile(p: TopPick, onClick: () -> Unit) {
     }
 }
 
-/** A ready-made slip as a tile: its number, the chance every pick lands, and its first games. */
+/** One list in the slips panel: its picture, and its first slip if it has one this week. */
+internal class SlipTileData(val label: String, val image: Int, val slip: Slips.Slip?)
+
+/** "This week's slips" as a dark panel: title and "All" on top, then square picture tiles to swipe through. */
 @Composable
-private fun SlipTile(slip: Slips.Slip, list: String, onClick: () -> Unit) {
-    AppCard(modifier = Modifier.width(240.dp), onClick = onClick) {
-        Box(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-                .background(Brush.linearGradient(listOf(IndigoPrimary.copy(alpha = 0.28f), Color.Transparent)))
-                .padding(12.dp)
-        ) {
-            Column {
-                Text("$list · Slip ${slip.number}", style = MaterialTheme.typography.titleLarge, color = TextPrimary)
-                Text(
-                    "${slip.legs.size} picks · ${LiteLabels.slipTag(slip.chance)}",
-                    style = MaterialTheme.typography.labelMedium, color = TextSecondary
-                )
-                Spacer(Modifier.height(10.dp))
-                slip.legs.take(3).forEach { l ->
-                    Text("${l.pick.homeDisplay} v ${l.pick.awayDisplay}", style = MaterialTheme.typography.labelLarge, color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(LiteLabels.pickName(l.pick), style = MaterialTheme.typography.labelMedium, color = WinGreen, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Spacer(Modifier.height(4.dp))
+private fun SlipsPanel(tiles: List<SlipTileData>, onSlips: () -> Unit, onSoon: (SlipTileData) -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(com.predictengines.app.ui.theme.CardSurface).padding(top = 12.dp, bottom = 14.dp)
+    ) {
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("This week's slips", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = TextPrimary, modifier = Modifier.weight(1f))
+            TextButton(onClick = onSlips) { Text("All", color = WinGreen, fontWeight = FontWeight.Bold) }
+        }
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(horizontal = 16.dp)) {
+            items(tiles, key = { it.label }) { t -> SlipTileSquare(t, if (t.slip != null) onSlips else ({ onSoon(t) })) }
+        }
+    }
+}
+
+@Composable
+private fun SlipTileSquare(t: SlipTileData, onClick: () -> Unit) {
+    val ready = t.slip != null
+    Column(Modifier.width(132.dp).clickable(onClick = onClick)) {
+        Box(Modifier.size(132.dp).clip(RoundedCornerShape(14.dp))) {
+            androidx.compose.foundation.Image(
+                painter = androidx.compose.ui.res.painterResource(t.image), contentDescription = null,
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize()
+            )
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = if (ready) 0.75f else 0.85f)), startY = 120f)))
+            if (!ready) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)))
+            Box(
+                Modifier.align(Alignment.TopEnd).padding(6.dp).clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 8.dp, vertical = 3.dp)
+            ) {
+                Text(if (ready) com.predictengines.app.data.LiteLabels.slipTag(t.slip?.chance) else "Soon", style = MaterialTheme.typography.labelSmall, color = if (ready) WinGreen else TextSecondary)
+            }
+            Column(Modifier.align(Alignment.BottomStart).padding(10.dp)) {
+                Text(if (ready) "Slip ${t.slip?.number}" else "Cooking", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                if (ready) Text("${t.slip?.legs?.size} picks", style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.85f))
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(t.label, style = MaterialTheme.typography.labelLarge, color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** A list that isn't shown in Priwin Picks, or has no slip yet: its screen says it is still being prepared. */
+@Composable
+private fun GatheringDialog(t: SlipTileData, onClose: () -> Unit) {
+    androidx.compose.ui.window.Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = com.predictengines.app.ui.theme.DeepSpace) {
+            Column(Modifier.fillMaxSize().padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Row(Modifier.fillMaxWidth().padding(top = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(t.label, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = TextPrimary, modifier = Modifier.weight(1f))
+                    TextButton(onClick = onClose) { Text("Close", color = IndigoPrimary) }
                 }
-                if (slip.legs.size > 3) Text("+ ${slip.legs.size - 3} more", style = MaterialTheme.typography.labelMedium, color = TextMuted)
+                Spacer(Modifier.height(28.dp))
+                androidx.compose.foundation.Image(
+                    painter = androidx.compose.ui.res.painterResource(t.image), contentDescription = null,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.size(220.dp).clip(RoundedCornerShape(20.dp))
+                )
+                Spacer(Modifier.height(24.dp))
+                Text("This list's ingredients are being gathered. They will be cooked soon.", style = MaterialTheme.typography.titleMedium, color = TextPrimary, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
         }
     }
@@ -251,14 +294,27 @@ fun LiteHomeScreen(
     val today = LocalDate.now()
     val qualified = insights?.qualified ?: emptyMap()
     // this week's slips from every list that qualifies, the same ones as the Slips tab
-    val slips = remember(state.trendPicks, state.handicapPicks, state.cornerPicks, state.listRates, qualified, state.liteListModes, state.topPicks, state.over15Picks, state.kornerPicks, state.cardPicks, state.bookingPicks, state.over25Picks, state.under25Picks, state.ggPicks, state.winDrawPicks, state.totalCornerPicks, com.predictengines.app.data.PremiumLite.tops) {
-        com.predictengines.app.data.LiteLists.ALL.flatMap { (label, source) ->
-            if (source !in qualified) return@flatMap emptyList()
-            val picks = com.predictengines.app.data.LiteLists.picksOf(state, source)
-            val tag = if (source in (insights?.unproven ?: emptySet())) " · ${com.predictengines.app.data.LiteLists.TAG}" else ""
-            Slips.build(weekRanked(picks, source)) { legChance(state, source, it) }.take(1).map { (label + tag) to it }
-        }.take(6)
+    val tiles = remember(state.trendPicks, state.handicapPicks, state.cornerPicks, state.listRates, qualified, state.liteListModes, state.topPicks, state.over15Picks, state.kornerPicks, state.cardPicks, state.bookingPicks, state.over25Picks, state.under25Picks, state.ggPicks, state.winDrawPicks, state.totalCornerPicks, com.predictengines.app.data.PremiumLite.tops) {
+        val R = com.predictengines.app.R.drawable
+        val img = mapOf(
+            ListPicksStore.OVER15 to R.tile_goals, ListPicksStore.OVER25 to R.tile_goals, ListPicksStore.TEAM13 to R.tile_goals,
+            ListPicksStore.HANDICAP to R.tile_clash, ListPicksStore.WINDRAW to R.tile_clash,
+            ListPicksStore.UNDER25 to R.tile_keeper, ListPicksStore.H1U25 to R.tile_keeper,
+            ListPicksStore.CARDS to R.tile_cards, ListPicksStore.BOOKINGS to R.tile_cards,
+            ListPicksStore.GG to R.tile_gg,
+            ListPicksStore.KORNERS to R.tile_corners, ListPicksStore.UNDER35 to R.tile_corners
+        )
+        // only lists that have a picture get a tile; a list with a slip comes first, the others open the "being gathered" screen
+        com.predictengines.app.data.LiteLists.ALL.mapNotNull { (label, source) ->
+            val pic = img[source] ?: return@mapNotNull null
+            val slip = if (source in qualified) {
+                Slips.build(weekRanked(com.predictengines.app.data.LiteLists.picksOf(state, source), source)) { legChance(state, source, it) }.firstOrNull()
+            } else null
+            SlipTileData(label, pic, slip)
+        }.sortedBy { it.slip == null }
     }
+    var gathering by remember { mutableStateOf<SlipTileData?>(null) }
+    gathering?.let { GatheringDialog(it) { gathering = null } }
     val won = insights?.won.orEmpty()
     LazyColumn(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
@@ -305,22 +361,11 @@ fun LiteHomeScreen(
                 }
             }
         }
-        item { Appear(4) { SectionHeader("This week's slips", "See all", onSlips) } }
         item {
-            Appear(5) {
-              LockedGate(Modifier.fillMaxWidth(), compact = true) {
-                if (slips.isEmpty()) {
-                    AppCard(
-                        title = "No slips right now",
-                        subtitle = "No slip meets our standard this week.",
-                        accentColor = IndigoPrimary
-                    ) {}
-                } else {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(end = 16.dp)) {
-                        items(slips, key = { "${it.first}|${it.second.number}" }) { (label, s) -> SlipTile(s, label, onSlips) }
-                    }
+            Appear(4) {
+                LockedGate(Modifier.fillMaxWidth(), compact = true) {
+                    SlipsPanel(tiles, onSlips) { gathering = it }
                 }
-              }
             }
         }
         item {

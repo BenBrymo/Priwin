@@ -10,6 +10,9 @@ object ReleaseNotes {
     class Note(val version: String, val pro: List<String>, val lite: List<String>)
 
     val ALL = listOf(
+        Note("26.7",
+            pro = emptyList(),
+            lite = listOf("This week's slips on Home is now a panel of picture tiles. Tap a tile for its slip; a list that isn't ready yet says its ingredients are being gathered.")),
         Note("26.6",
             pro = listOf(
                 "Date check: games with no kick-off time (00:00) in the next 14 days are listed, and you can type the time there. They no longer show \"time TBC\".",
