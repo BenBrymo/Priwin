@@ -10,6 +10,9 @@ object ReleaseNotes {
     class Note(val version: String, val pro: List<String>, val lite: List<String>)
 
     val ALL = listOf(
+        Note("26.96",
+            pro = emptyList(),
+            lite = listOf("Premium: the \"I have a code\" card is hidden while premium or a trial is on, so it can't be tapped by accident.")),
         Note("26.95",
             pro = emptyList(),
             lite = listOf("Premium: the early file download tries twice, waits longer, and the Premium page says exactly why a download failed.")),

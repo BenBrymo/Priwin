@@ -104,7 +104,7 @@ fun LitePremiumContent() {
             }
         }
 
-        if (!trialOn) AppCard(title = "I have a code", subtitle = null, accentColor = IndigoPrimary) {
+        if (status !is PremiumLite.Status.Active) AppCard(title = "I have a code", subtitle = null, accentColor = IndigoPrimary) {
             OutlinedTextField(
                 value = typed, onValueChange = { typed = it; error = null },
                 modifier = Modifier.fillMaxWidth(), placeholder = { Text("Paste your code") }, maxLines = 3
