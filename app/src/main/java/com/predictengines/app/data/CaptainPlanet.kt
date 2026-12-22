@@ -127,7 +127,8 @@ object CaptainPlanet {
     fun proposals(
         records: Collection<PredictionRecord>, visible: Set<String>, cfg: Config,
         banned: Set<String>, declined: Map<String, Int>, today: LocalDate = LocalDate.now(),
-        entries: Collection<ListPicksStore.Entry> = emptyList()
+        entries: Collection<ListPicksStore.Entry> = emptyList(),
+        banDates: Map<String, String> = emptyMap()
     ): List<Proposal> {
         val from = PerformanceReport.cutoff(cfg.window, today)
         fun inWindow(r: PredictionRecord) = from == null || DateUtils.parse(r.date)?.let { !it.isBefore(from) } == true
@@ -206,13 +207,16 @@ object CaptainPlanet {
             if (entry.startsWith(LISTHIDE)) {
                 // the list keeps recording its picks while its tab is hidden, so its latest picks show whether it has recovered
                 val src = entry.removePrefix(LISTHIDE)
-                val recent = records.filter { it.source == src && it.leagueId in visible }.sortedByDescending { it.date }.take(RECENT)
+                // only games played after you dropped it count towards its recovery
+                val since = banDates[entry]
+                val recent = records.filter { it.source == src && it.leagueId in visible && (since == null || it.date > since) }.sortedByDescending { it.date }.take(RECENT)
                 val t = tally(recent)
                 val p = Proposal(entry, "$src list", t, true, recent.size)
                 if (t.total >= RECENT_MIN && t.rate >= RECOVER_RATE && p.count >= (declined[p.id]?.plus(RETRY_AFTER) ?: 0)) open.add(p)
                 continue
             }
-            val x = hidden.filter { covers(entry, it.key, it.group, it.leagueId) || coversGame(entry, it.leagueId, it.home, it.away) }
+            val since = banDates[entry]
+            val x = hidden.filter { (covers(entry, it.key, it.group, it.leagueId) || coversGame(entry, it.leagueId, it.home, it.away)) && (since == null || it.date > since) }
             val recent = x.sortedByDescending { it.date }.take(RECENT)
             val t = tally(recent)
             val p = Proposal(entry, nameOf(entry) { id -> hidden.firstOrNull { it.leagueId == id }?.leagueName ?: id }.replace(" (every pick of this type)", ""), t, true, x.size)

@@ -114,7 +114,18 @@ class LeagueRepository(context: Context) {
 
     fun captainBans(): Set<String> = prefs.getString("cp_bans", "").orEmpty().split('\n').filter { it.isNotBlank() }.toSet()
 
-    fun saveCaptainBans(b: Set<String>) { prefs.edit().putString("cp_bans", b.joinToString("\n")).apply() }
+    /** Drop entry -> the day you approved it. Drops from before this was kept have no day, and are judged as they always were. */
+    fun captainBanDates(): Map<String, String> =
+        prefs.getString("cp_bandates", "").orEmpty().lines().filter { '\t' in it }.associate { it.substringBefore('\t') to it.substringAfter('\t') }
+
+    fun saveCaptainBans(b: Set<String>) {
+        val before = captainBans()
+        val dates = captainBanDates().toMutableMap()
+        val today = java.time.LocalDate.now().toString()
+        for (e in b) if (e !in before) dates[e] = today
+        dates.keys.retainAll(b)
+        prefs.edit().putString("cp_bans", b.joinToString("\n")).putString("cp_bandates", dates.entries.joinToString("\n") { it.key + "\t" + it.value }).apply()
+    }
 
     /** Proposal id -> how many picks the market had when you said "Not now". */
     fun captainDeclined(): Map<String, Int> = prefs.getString("cp_declined", "").orEmpty().split('\n').mapNotNull { l ->
