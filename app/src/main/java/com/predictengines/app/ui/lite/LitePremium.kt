@@ -62,7 +62,7 @@ fun LitePremiumContent() {
     var typed by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     var confirmStop by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { PremiumLite.refresh(ctx) }
+    LaunchedEffect(Unit) { PremiumLite.markTrialIfNeeded(ctx); PremiumLite.refresh(ctx) }
     val status = PremiumLite.status(ctx)
     val trialOn = status is PremiumLite.Status.Active && status.kind == "trial"
 
@@ -88,7 +88,10 @@ fun LitePremiumContent() {
                 PrimaryButton("Continue for $PRICE", onClick = { Contact.premiumRequest(ctx, id, "Hello, I want to continue Priwin Picks premium ($PRICE). My user ID is $id.") })
             }
             is PremiumLite.Status.NotYet -> AppCard(title = "Your code is ready", subtitle = "It starts on ${status.startsOn}.", accentColor = IndigoPrimary) {}
-            else -> PremiumBanner(
+            else -> if (PremiumLite.trialUsed(ctx)) PremiumBanner(
+                cta = "Buy premium · $PRICE", showTrial = false,
+                onCta = { Contact.premiumRequest(ctx, id, "Hello, I want to buy Priwin Picks premium ($PRICE). My user ID is $id.") }
+            ) else PremiumBanner(
                 cta = "Start free trial", onCta = { Contact.premiumRequest(ctx, id, "Hello, I want the 1 month free trial of Priwin Picks premium. My user ID is $id.") }
             )
         }
@@ -177,7 +180,7 @@ fun PremiumHomeBanner(onOpen: () -> Unit) {
 
 /** A colourful premium advert: moving gradient, frosted glass panel, three reasons and a strong button. */
 @Composable
-fun PremiumBanner(cta: String, onCta: () -> Unit, onClose: (() -> Unit)? = null) {
+fun PremiumBanner(cta: String, onCta: () -> Unit, onClose: (() -> Unit)? = null, showTrial: Boolean = true) {
     val move by androidx.compose.animation.core.rememberInfiniteTransition(label = "bannerGradient").animateFloat(
         initialValue = 0f, targetValue = 1f,
         animationSpec = androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(7000, easing = androidx.compose.animation.core.LinearEasing), androidx.compose.animation.core.RepeatMode.Reverse),
@@ -208,7 +211,7 @@ fun PremiumBanner(cta: String, onCta: () -> Unit, onClose: (() -> Unit)? = null)
             Text("Get slips as early as Monday", style = MaterialTheme.typography.titleSmall, color = Color.White)
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 BannerPoint(Icons.Filled.Bolt, "Early picks in your slips", "See the week's games days before everyone")
-                BannerPoint(Icons.Filled.CardGiftcard, "Try it free for 1 month", "No payment to start")
+                if (showTrial) BannerPoint(Icons.Filled.CardGiftcard, "Try it free for 1 month", "No payment to start")
                 BannerPoint(Icons.Filled.Payments, "$PRICE", "Pay by Mobile Money, stop any time")
             }
             Box(

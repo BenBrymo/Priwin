@@ -10,6 +10,9 @@ object ReleaseNotes {
     class Note(val version: String, val pro: List<String>, val lite: List<String>)
 
     val ALL = listOf(
+        Note("26.93",
+            pro = emptyList(),
+            lite = listOf("Premium: once your free trial has been used or stopped, the button says Buy premium instead of Start free trial.")),
         Note("26.92",
             pro = listOf("Lists: \"Hide slip\" now scrolls to that slip's own place in the list.", "Lists: an up/down jump button, like the Data tab's."),
             lite = listOf("\"Hide slip\" now scrolls to that slip's own place in the list.")),

@@ -96,11 +96,22 @@ object PremiumLite {
         val clean = text.trim()
         EarlyPack.decode(clean, userId(ctx)) ?: return "That code doesn't work on this phone. Check that you typed all of it, and that it was made for your ID (${userId(ctx)})."
         prefs(ctx).edit().putString("code", clean).apply()
+        markTrialIfNeeded(ctx)
         tick++
         return null
     }
 
-    fun clearCode(ctx: Context) { prefs(ctx).edit().remove("code").apply(); tops = emptyList(); tick++ }
+    fun clearCode(ctx: Context) { markTrialIfNeeded(ctx); prefs(ctx).edit().remove("code").apply(); tops = emptyList(); tick++ }
+
+    /** True once this phone has had a free trial (running, stopped or finished): the page then offers Buy premium, not another trial. */
+    fun trialUsed(ctx: Context): Boolean = prefs(ctx).getBoolean("trial_used", false)
+
+    /** Remembers that the saved code is a free trial. */
+    fun markTrialIfNeeded(ctx: Context) {
+        val raw = code(ctx)
+        if (raw.isBlank() || trialUsed(ctx)) return
+        if (EarlyPack.decode(raw, userId(ctx))?.kind == "trial") prefs(ctx).edit().putBoolean("trial_used", true).apply()
+    }
 
     private fun earlyUrl(): String? {
         val u = BuildConfig.PACK_URL
