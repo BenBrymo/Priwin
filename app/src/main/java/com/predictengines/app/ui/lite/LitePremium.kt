@@ -82,6 +82,7 @@ fun LitePremiumContent() {
                     Spacer(Modifier.height(8.dp))
                     PrimaryButton("Continue for $PRICE", onClick = { Contact.premiumRequest(ctx, id, "Hello, I want to continue Priwin Picks premium ($PRICE). My user ID is $id.") })
                 }
+                Text(PremiumLite.diag(ctx), style = MaterialTheme.typography.labelSmall, color = TextMuted, modifier = Modifier.padding(top = 6.dp))
                 if (trialOn) TextButton(onClick = { confirmStop = true }) { Text("Stop free trial", color = TextMuted) }
             }
             is PremiumLite.Status.Expired -> AppCard(title = "Your premium has ended", subtitle = "The normal lists on Thursday are still free.", accentColor = DrawAmber) {

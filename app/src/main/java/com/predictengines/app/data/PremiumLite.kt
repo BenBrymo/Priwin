@@ -35,6 +35,18 @@ object PremiumLite {
     var loading by mutableStateOf(false)
         private set
     var note by mutableStateOf<String?>(null)
+    var fetchNote by mutableStateOf("not checked yet")
+        private set
+
+    /** One plain line for the Premium page: which week the early file is for, and whether this phone's code opens it. */
+    fun diag(ctx: Context): String {
+        val thisWeek = EarlyPack.weekId(today())
+        val raw = code(ctx)
+        val d = if (raw.isBlank()) null else EarlyPack.decode(raw, userId(ctx))
+        val file = onlineWeek ?: "none"
+        val covers = onlineWeek != null && d != null && d.keys.containsKey(onlineWeek)
+        return "Early file: week $file ($fetchNote) · this week: $thisWeek · your code opens it: ${if (covers) "yes" else "no"} · games: ${tops.size}"
+    }
     private var tick by mutableStateOf(0)
 
     private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences("premium", Context.MODE_PRIVATE)
@@ -127,15 +139,19 @@ object PremiumLite {
         loading = true
         Thread {
             try {
-                val c = URL(url).openConnection() as HttpURLConnection
+                // a new address each time, so GitHub's cache can't hand back last week's file for a few minutes
+                val c = URL(url + "?t=" + System.currentTimeMillis()).openConnection() as HttpURLConnection
                 c.connectTimeout = 15_000; c.readTimeout = 30_000
                 c.setRequestProperty("User-Agent", "PriwinPicks")
+                c.setRequestProperty("Cache-Control", "no-cache")
                 val f = File(app.filesDir, "early.txt")
-                if (c.responseCode == 200) f.writeText(c.inputStream.use { String(it.readBytes(), Charsets.UTF_8) })
+                if (c.responseCode == 200) { f.writeText(c.inputStream.use { String(it.readBytes(), Charsets.UTF_8) }); fetchNote = "downloaded just now" }
+                else fetchNote = "server answered ${c.responseCode}, using the saved file"
                 TrustedClock.note(app, c.getHeaderFieldDate("Date", 0L))
                 c.disconnect()
                 if (f.exists()) apply(app, f.readText())
             } catch (e: Throwable) {
+                fetchNote = "no connection, using the saved file"
                 val f = File(app.filesDir, "early.txt")
                 if (f.exists()) apply(app, f.readText())
             } finally { loading = false }

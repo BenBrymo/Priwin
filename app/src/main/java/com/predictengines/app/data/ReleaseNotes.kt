@@ -10,6 +10,9 @@ object ReleaseNotes {
     class Note(val version: String, val pro: List<String>, val lite: List<String>)
 
     val ALL = listOf(
+        Note("26.94",
+            pro = emptyList(),
+            lite = listOf("Premium: the early pack is fetched fresh (no stale copy) and as soon as its notification arrives. The Premium page shows one line saying which week the early file is for and whether your code opens it.")),
         Note("26.93",
             pro = emptyList(),
             lite = listOf("Premium: once your free trial has been used or stopped, the button says Buy premium instead of Start free trial.")),

@@ -62,6 +62,8 @@ object PackWatch {
     fun onPush(c: Context, week: String, part: Int) {
         val id = "$week|$part"
         val label = "week $week, ${if (part == 2) "Thursday" else "Monday"} pack"
+        // a new pack is out: fetch the early file now, so it is already open when the reader taps the notification
+        PremiumLite.refresh(c)
         val p = prefs(c)
         if (p.getString("notified", null) == id) { PushLog.received(c, "$label: no notification, you were already told about this pack"); return }
         val thisWeek = EarlyPack.weekId(TrustedClock.today(c))
