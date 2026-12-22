@@ -181,23 +181,13 @@ fun LiteRoot(vm: AppViewModel) {
                 containerColor = DeepSpace,
                 snackbarHost = { SnackbarHost(snackbar) },
                 bottomBar = {
-                    NavigationBar(containerColor = Color(0xFF0A0A0A), tonalElevation = 0.dp) {
-                        LiteTab.entries.filter { it != LiteTab.ABOUT && it != LiteTab.LEAGUES }.forEach { t ->
-                            val shownTab = if (tab == LiteTab.LEAGUES) LiteTab.entries[backTab] else tab
-                            val on = t == shownTab || (t == LiteTab.HOME && shownTab == LiteTab.ABOUT)
-                            NavigationBarItem(
-                                selected = on,
-                                onClick = { tabIndex = t.ordinal },
-                                icon = { Icon(if (on) t.icon else t.iconOff, contentDescription = t.label) },
-                                label = { Text(t.label) },
-                                alwaysShowLabel = true,
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = TextPrimary, selectedTextColor = TextPrimary, indicatorColor = Color.Transparent,
-                                    unselectedIconColor = TextMuted, unselectedTextColor = TextMuted
-                                )
-                            )
-                        }
-                    }
+                    val barTabs = LiteTab.entries.filter { it != LiteTab.ABOUT && it != LiteTab.LEAGUES }
+                    val shownTab = if (tab == LiteTab.LEAGUES) LiteTab.entries[backTab] else tab
+                    LiteBottomBar(
+                        items = barTabs.map { LiteBarItem(it.label, it.icon, it.iconOff) },
+                        selectedIndex = barTabs.indexOfFirst { it == shownTab || (it == LiteTab.HOME && shownTab == LiteTab.ABOUT) },
+                        onSelect = { tabIndex = barTabs[it].ordinal }
+                    )
                 }
             ) { inner: PaddingValues ->
                 Column(Modifier.fillMaxSize().background(DeepSpace).padding(inner)) {
