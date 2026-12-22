@@ -10,6 +10,9 @@ object ReleaseNotes {
     class Note(val version: String, val pro: List<String>, val lite: List<String>)
 
     val ALL = listOf(
+        Note("26.92",
+            pro = listOf("Lists: \"Hide slip\" now scrolls to that slip's own place in the list.", "Lists: an up/down jump button, like the Data tab's."),
+            lite = listOf("\"Hide slip\" now scrolls to that slip's own place in the list.")),
         Note("26.91",
             pro = listOf("Adding a secondary matches file now works out only that league again, not every league.", "Goals mix: a game that was settled no longer keeps the \"awaiting\" tag when the strongest of its three goals picks changed after it was written down."),
             lite = emptyList()),

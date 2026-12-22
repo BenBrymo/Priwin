@@ -113,6 +113,10 @@ internal fun flexHistoryCached(state: AppUiState, source: String): com.predicten
 }
 
 /** One slip card per Flex-plan slip of a week's list (one pick per game). */
+/** The list the slips sit in, and the key of the list item holding the slip being drawn (so "Hide slip" can scroll to the right place). */
+internal val LocalSlipList = androidx.compose.runtime.staticCompositionLocalOf<androidx.compose.foundation.lazy.LazyListState?> { null }
+internal val LocalSlipKey = androidx.compose.runtime.staticCompositionLocalOf<String?> { null }
+
 internal fun LazyListScope.slipItems(
     keyBase: String, ranked: List<Pair<Int, TopPick>>, listName: String, source: String,
     state: AppUiState, onOpen: (TopPick) -> Unit, weekTitle: String = "", only: Set<Int>? = null
@@ -123,7 +127,9 @@ internal fun LazyListScope.slipItems(
         SlipShareRow(if (com.predictengines.app.BuildConfig.LITE) sourceName(shareTitle) else shareTitle, weekTitle, slips, source, state, withText = !com.predictengines.app.BuildConfig.LITE)
     }
     slips.forEach { s ->
-        item(key = "slip_${keyBase}_${s.number}") { BetSlipCard(s, source, state, onOpen, listName) }
+        item(key = "slip_${keyBase}_${s.number}") {
+            androidx.compose.runtime.CompositionLocalProvider(LocalSlipKey provides "slip_${keyBase}_${s.number}") { BetSlipCard(s, source, state, onOpen, listName) }
+        }
     }
 }
 
@@ -258,6 +264,7 @@ internal fun LazyListScope.flexItems(
         val no = numbers[i]
         val proNo = origNumbers[i]
         item(key = "flex_${keyBase}_$i") {
+            androidx.compose.runtime.CompositionLocalProvider(LocalSlipKey provides "flex_${keyBase}_$i") {
             Column {
                 if (part.isNotEmpty()) BetSlipCard(Slips.Slip(no, part, n), source, state, onOpen, listName, flex = flexOf(n, proNo), titleOverride = if (com.predictengines.app.BuildConfig.LITE) "Slip $no · $n picks" else "Part $no of $totalSlips · $n picks")
                 else Text("Part $no of $totalSlips · empty", style = MaterialTheme.typography.titleSmall, color = TextMuted)
@@ -271,6 +278,7 @@ internal fun LazyListScope.flexItems(
                     }
                 }
                 if (editing) SlipEditor(part, i, parts.size, onChange = { f -> change(f(baseLayout())) })
+            }
             }
         }
     }
@@ -288,9 +296,11 @@ internal fun LazyListScope.flexItems(
         val all = Slips.Slip(1, shownLegs, shownLegs.size)
         // Sportybet gives a big slip a flex of 3, so the all-games slip uses 3 (a number set by hand wins)
         val allFlex = slipMine(0) ?: 3
+        androidx.compose.runtime.CompositionLocalProvider(LocalSlipKey provides "flexall_$keyBase") {
         Column {
             BetSlipCard(all, source, state, onOpen, listName, flex = allFlex, titleOverride = "All games on one slip · ${shownLegs.size} picks · riskier, bigger payout", splitExport = true)
             if (!com.predictengines.app.BuildConfig.LITE) FlexStepper(slipKey(0), allFlex, 3, isMine = slipMine(0) != null, resetLabel = "Use Sportybet's")
+        }
         }
     }
 }
@@ -421,6 +431,8 @@ private fun BetSlipCard(slip: Slips.Slip, source: String, state: AppUiState, onO
     val legsShown = if (hidden) emptyList() else slip.legs.filter { l -> query.isBlank() || l.pick.homeDisplay.contains(query.trim(), true) || l.pick.awayDisplay.contains(query.trim(), true) }
     val foldScope = androidx.compose.runtime.rememberCoroutineScope()
     val topRequester = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    val slipList = LocalSlipList.current
+    val slipKey = LocalSlipKey.current
     Box(
         (if (bets == null) Modifier else Modifier.pointerInput(bet.id) {
             detectTapGestures(onLongPress = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); bets.toggle(bet) })
@@ -529,7 +541,12 @@ private fun BetSlipCard(slip: Slips.Slip, source: String, state: AppUiState, onO
         if (!hidden) TextButton(onClick = {
             SlipFold.set(foldCtx, foldKey, true)
             // the slip folds up, so bring its top back into view instead of leaving the screen far below it
-            foldScope.launch { kotlinx.coroutines.delay(60); topRequester.bringIntoView() }
+            val at = if (slipList != null && slipKey != null) slipList.layoutInfo.visibleItemsInfo.firstOrNull { it.key == slipKey }?.index else null
+            foldScope.launch {
+                kotlinx.coroutines.delay(80)
+                // in a list: go to this slip's own place in the list, not wherever the shorter list now leaves the screen
+                if (slipList != null && at != null) slipList.animateScrollToItem(at) else topRequester.bringIntoView()
+            }
         }) { Text("Hide slip ▲", color = TextMuted) }
         if (!com.predictengines.app.BuildConfig.LITE && !hidden) {
             var saved by remember(foldKey) { mutableStateOf(false) }

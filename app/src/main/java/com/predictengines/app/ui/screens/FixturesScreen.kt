@@ -506,6 +506,8 @@ private fun TopPicksList(
         val past = groups.mapNotNull { it.first }.filter { thisWeekStart != null && it < thisWeekStart }.sorted()
         past.dropLast(2).toSet()
     }
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
+    androidx.compose.runtime.CompositionLocalProvider(LocalSlipList provides listState) {
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
@@ -678,6 +680,9 @@ private fun TopPicksList(
                 if (!showFlexPlan) slipItems("row_$key", list.filter { !com.predictengines.app.data.SlipLayout.isOut(source, it.second) }, source, source, state, onOpenTopPick, weekTitle = title)
             }
         }
+    }
+    JumpFab(listState, Modifier.align(Alignment.BottomEnd))
+    }
     }
 }
 
