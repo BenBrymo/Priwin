@@ -31,16 +31,17 @@ private val PredictEnginesColorScheme = darkColorScheme(
  * Built each time (not once) so a switch between dark and light is picked up straight away.
  */
 private fun liteScheme(light: Boolean): ColorScheme = if (light) lightColorScheme(
-    primary = IndigoPrimary, onPrimary = Color.White,
+    primary = IndigoPrimary, onPrimary = OnAccent,
     secondary = VioletAccent, onSecondary = Color.White,
     background = DeepSpace, onBackground = TextPrimary,
     surface = MidnightSurface, onSurface = TextPrimary,
     surfaceVariant = CardSurfaceAlt, onSurfaceVariant = TextSecondary,
     secondaryContainer = CardSurfaceAlt, onSecondaryContainer = TextPrimary,
     outline = OutlineSubtle, outlineVariant = OutlineSubtle, error = LossRed,
+    // light to deep: white, the page grey, then three steps down to the secondary surface and a little beyond
     surfaceDim = Color(0xFFDDE1DA), surfaceBright = Color(0xFFFFFFFF),
-    surfaceContainerLowest = Color(0xFFFFFFFF), surfaceContainerLow = Color(0xFFF2F4F1),
-    surfaceContainer = Color(0xFFFFFFFF), surfaceContainerHigh = Color(0xFFFFFFFF), surfaceContainerHighest = Color(0xFFEEF1EC)
+    surfaceContainerLowest = Color(0xFFFFFFFF), surfaceContainerLow = Color(0xFFF7F8FA),
+    surfaceContainer = Color(0xFFF2F4F1), surfaceContainerHigh = Color(0xFFEEF1EC), surfaceContainerHighest = Color(0xFFE6EAE3)
 ) else darkColorScheme(
     primary = IndigoPrimary, onPrimary = OnAccent,
     secondary = VioletAccent, onSecondary = OnAccent,

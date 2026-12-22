@@ -23,7 +23,12 @@ object Spacing {
     val xxxl: Dp = 32.dp
 }
 
-/** Corner radii. [card] and [button] keep each app's current look (Priwin 20 dp cards, Priwin Picks 14 dp). */
+/**
+ * Corner radii. [card] keeps each app's current look (Priwin 20 dp, Priwin Picks 14 dp).
+ * [button] matches the real button shapes: they are written as a percentage of the shortest side
+ * (`RoundedCornerShape(50)` for Priwin Picks = a full pill, `RoundedCornerShape(16)` for Priwin = 16% of the
+ * 50 dp height = 8 dp), so as dp that is a pill (50 dp, clamped to half the height) and 8 dp.
+ */
 object Radius {
     val xs: Dp = 4.dp
     val sm: Dp = 8.dp
@@ -32,7 +37,7 @@ object Radius {
     val xl: Dp = 24.dp
     val pill: Dp = 50.dp
     val card: Dp get() = if (BuildConfig.LITE) 14.dp else 20.dp
-    val button: Dp get() = if (BuildConfig.LITE) 50.dp else 16.dp
+    val button: Dp get() = if (BuildConfig.LITE) 50.dp else 8.dp
 }
 
 /** Sizes that matter for tapping. */

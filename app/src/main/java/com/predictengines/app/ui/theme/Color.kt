@@ -29,5 +29,5 @@ val TextPrimary: Color get() = if (BuildConfig.LITE) (if (ThemeMode.isLight) Col
 val TextSecondary: Color get() = if (BuildConfig.LITE) (if (ThemeMode.isLight) Color(0xFF4A524A) else Color(0xFFC4C4C4)) else Color(0xFFA5ABC7)
 val TextMuted: Color get() = if (BuildConfig.LITE) (if (ThemeMode.isLight) Color(0xFF6B736A) else Color(0xFFA3A3A3)) else Color(0xFF6E749A)
 
-/** Text and icons on top of the accent colour: black on the bright green of Priwin Picks, white on Priwin's indigo. */
-val OnAccent: Color get() = if (BuildConfig.LITE) (if (ThemeMode.isLight) Color(0xFFFFFFFF) else Color(0xFF000000)) else Color(0xFFF3F4F8)
+/** Text and icons on top of the accent colour: black on the bright green of Priwin Picks (dark), near-black on its light-mode green (white was only 3.6:1), white on Priwin's indigo. */
+val OnAccent: Color get() = if (BuildConfig.LITE) (if (ThemeMode.isLight) Color(0xFF111411) else Color(0xFF000000)) else Color(0xFFF3F4F8)
