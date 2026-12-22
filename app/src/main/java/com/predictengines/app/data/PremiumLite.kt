@@ -138,22 +138,39 @@ object PremiumLite {
         val url = earlyUrl() ?: return
         loading = true
         Thread {
+            val f = File(app.filesDir, "early.txt")
             try {
-                // a new address each time, so GitHub's cache can't hand back last week's file for a few minutes
-                val c = URL(url + "?t=" + System.currentTimeMillis()).openConnection() as HttpURLConnection
-                c.connectTimeout = 15_000; c.readTimeout = 30_000
-                c.setRequestProperty("User-Agent", "PriwinPicks")
-                c.setRequestProperty("Cache-Control", "no-cache")
-                val f = File(app.filesDir, "early.txt")
-                if (c.responseCode == 200) { f.writeText(c.inputStream.use { String(it.readBytes(), Charsets.UTF_8) }); fetchNote = "downloaded just now" }
-                else fetchNote = "server answered ${c.responseCode}, using the saved file"
-                TrustedClock.note(app, c.getHeaderFieldDate("Date", 0L))
-                c.disconnect()
+                var lastError = ""
+                var done = false
+                // try twice: first with a new address (so GitHub's cache can't hand back last week's file), then the plain address
+                for (attempt in 0..1) {
+                    if (done) break
+                    try {
+                        val u = if (attempt == 0) url + "?t=" + System.currentTimeMillis() else url
+                        val c = URL(u).openConnection() as HttpURLConnection
+                        c.connectTimeout = 20_000; c.readTimeout = 60_000
+                        c.setRequestProperty("User-Agent", "PriwinPicks")
+                        if (attempt == 0) c.setRequestProperty("Cache-Control", "no-cache")
+                        val code = c.responseCode
+                        if (code == 200) {
+                            f.writeText(c.inputStream.use { String(it.readBytes(), Charsets.UTF_8) })
+                            runCatching { TrustedClock.note(app, c.getHeaderFieldDate("Date", 0L)) }
+                            fetchNote = "downloaded just now"; done = true
+                        } else lastError = "server answered $code"
+                        c.disconnect()
+                    } catch (e: Throwable) {
+                        lastError = when (e) {
+                            is java.net.UnknownHostException -> "can't find the server (no internet or DNS)"
+                            is java.net.SocketTimeoutException -> "timed out"
+                            is javax.net.ssl.SSLException -> "secure connection failed"
+                            else -> "${e.javaClass.simpleName}: ${e.message.orEmpty().take(60)}"
+                        }
+                    }
+                }
+                if (!done) fetchNote = "$lastError, using the saved file"
                 if (f.exists()) apply(app, f.readText())
             } catch (e: Throwable) {
-                fetchNote = "no connection, using the saved file"
-                val f = File(app.filesDir, "early.txt")
-                if (f.exists()) apply(app, f.readText())
+                fetchNote = "${e.javaClass.simpleName}, using the saved file"
             } finally { loading = false }
         }.start()
     }
