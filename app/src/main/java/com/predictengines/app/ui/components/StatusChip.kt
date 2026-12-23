@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import com.predictengines.app.data.Bet
 import com.predictengines.app.ui.theme.Spacing
 import com.predictengines.app.ui.theme.StatusDangerText
@@ -34,9 +35,16 @@ import com.predictengines.app.ui.theme.ThemeMode
 /** The look of a status. These are looks, not data: nothing here adds a new kind of status to the app. */
 enum class StatusTone { Neutral, Info, Success, Warning, Danger }
 
+/**
+ * Blue for "still in progress", so green stays for good outcomes only. At least 4.7:1 on cards, the page and the
+ * second-level surface (dark #6DB3FF, light #1D58A0), on its own tint.
+ */
+private val InfoText: Color get() = if (ThemeMode.isLight) Color(0xFF1D58A0) else Color(0xFF6DB3FF)
+
 private fun StatusTone.textColor(): Color = when (this) {
     StatusTone.Neutral -> TextSecondary
-    StatusTone.Info, StatusTone.Success -> StatusSuccessText
+    StatusTone.Info -> InfoText
+    StatusTone.Success -> StatusSuccessText
     StatusTone.Warning -> StatusWarningText
     StatusTone.Danger -> StatusDangerText
 }
