@@ -1,5 +1,6 @@
 package com.predictengines.app.ui.lite
 
+import com.predictengines.app.ui.theme.BrandPrimaryText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.animation.core.animateFloat
@@ -175,7 +176,7 @@ fun PremiumHomeBanner(onOpen: () -> Unit) {
         Box(Modifier.size(8.dp).clip(RoundedCornerShape(50)).background(WinGreen))
         Spacer(Modifier.size(10.dp))
         Text(text, style = MaterialTheme.typography.bodyMedium, color = TextPrimary, modifier = Modifier.weight(1f))
-        Text("Open", style = MaterialTheme.typography.labelLarge, color = IndigoPrimary)
+        Text("Open", style = MaterialTheme.typography.labelLarge, color = BrandPrimaryText)
     }
 }
 

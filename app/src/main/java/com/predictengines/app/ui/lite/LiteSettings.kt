@@ -1,5 +1,6 @@
 package com.predictengines.app.ui.lite
 
+import com.predictengines.app.ui.theme.BrandPrimaryText
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -142,13 +143,13 @@ private fun SettingsList(onPremium: () -> Unit, onLook: () -> Unit, onHelp: () -
             androidx.compose.material3.TextButton(onClick = {
                 val msg = com.predictengines.app.reminders.PackWatch.resetAndTest(pctx)
                 android.widget.Toast.makeText(pctx, msg, android.widget.Toast.LENGTH_LONG).show()
-            }) { Text("Reset and test", color = IndigoPrimary) }
+            }) { Text("Reset and test", color = BrandPrimaryText) }
             val tokenNow = com.predictengines.app.reminders.PushLog.tokenValue(pctx)
             if (tokenNow != null) androidx.compose.material3.TextButton(onClick = {
                 val cm = pctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                 cm.setPrimaryClip(android.content.ClipData.newPlainText("Phone ID", tokenNow))
                 android.widget.Toast.makeText(pctx, "Phone ID copied", android.widget.Toast.LENGTH_SHORT).show()
-            }) { Text("Copy phone ID", color = IndigoPrimary) }
+            }) { Text("Copy phone ID", color = BrandPrimaryText) }
         }
         Spacer(Modifier.height(16.dp))
         Text(

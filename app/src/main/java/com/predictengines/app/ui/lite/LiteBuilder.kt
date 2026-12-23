@@ -1,5 +1,6 @@
 package com.predictengines.app.ui.lite
 
+import com.predictengines.app.ui.theme.BrandPrimaryText
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
@@ -216,7 +217,7 @@ fun LiteBuilderScreen(state: AppUiState, insights: LiteInsights?, mixer: MixerSt
             Row(verticalAlignment = Alignment.CenterVertically) {
                 PrimaryButton(text = "Re-mix", onClick = { mixer.shuffle(pool) }, modifier = Modifier.weight(1f))
                 Spacer(Modifier.padding(4.dp))
-                if (mixer.locked.isNotEmpty()) TextButton(onClick = { mixer.locked = emptySet() }) { Text("Unlock all", color = WinGreen) }
+                if (mixer.locked.isNotEmpty()) TextButton(onClick = { mixer.locked = emptySet() }) { Text("Unlock all", color = BrandPrimaryText) }
             }
             if (cur.size < mixer.size) Text(
                 "Only ${cur.size} games are available this week.", style = MaterialTheme.typography.labelMedium, color = TextMuted, modifier = Modifier.padding(top = 6.dp)
@@ -251,7 +252,7 @@ fun LiteBuilderScreen(state: AppUiState, insights: LiteInsights?, mixer: MixerSt
         if (bet != null) item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (bets != null) {
-                    if (added) OutlinedButton(onClick = { bets.toggle(bet) }) { Text("Added ✓", color = WinGreen) }
+                    if (added) OutlinedButton(onClick = { bets.toggle(bet) }) { Text("Added ✓", color = BrandPrimaryText) }
                     else PrimaryButton(text = "Add to bet", onClick = { bets.toggle(bet) })
                 }
                 TextButton(onClick = {
@@ -263,7 +264,7 @@ fun LiteBuilderScreen(state: AppUiState, insights: LiteInsights?, mixer: MixerSt
                         )
                     }
                     shareImages(ctx, "Build a Slip", "", listOf(SlipShare.Block("My slip · ${cur.size} picks", "Mixed from this week's lists", legs)))
-                }) { Text("Bookmark slip", color = WinGreen) }
+                }) { Text("Bookmark slip", color = BrandPrimaryText) }
             }
             Text(
                 "Tip: lock the games you like, then Re-mix to change the rest.",

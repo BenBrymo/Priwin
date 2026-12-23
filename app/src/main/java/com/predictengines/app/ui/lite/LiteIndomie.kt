@@ -1,5 +1,6 @@
 package com.predictengines.app.ui.lite
 
+import com.predictengines.app.ui.theme.BrandPrimaryText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -58,7 +59,7 @@ fun IndomieHomeLink(onOpen: () -> Unit) {
             Text("Enjoying the picks?", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
             Text("Buy me Indomie", style = MaterialTheme.typography.bodySmall, color = TextMuted)
         }
-        Text("Open", style = MaterialTheme.typography.labelLarge, color = IndigoPrimary)
+        Text("Open", style = MaterialTheme.typography.labelLarge, color = BrandPrimaryText)
     }
 }
 
@@ -85,12 +86,12 @@ fun IndomieContent() {
                 if (amount == "Any") "Send any amount by Mobile Money to:" else "Send GHS $amount by Mobile Money to:",
                 style = MaterialTheme.typography.bodyMedium, color = TextMuted
             )
-            Text(Support.MOMO_NUMBER, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = WinGreen)
+            Text(Support.MOMO_NUMBER, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = BrandPrimaryText)
             if (Support.MOMO_NAME.isNotBlank()) Text(Support.MOMO_NAME, style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
-            TextButton(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(Support.MOMO_NUMBER)); copied = true }) { Text(if (copied) "Number copied" else "Copy number", color = WinGreen) }
+            TextButton(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(Support.MOMO_NUMBER)); copied = true }) { Text(if (copied) "Number copied" else "Copy number", color = BrandPrimaryText) }
             Spacer(Modifier.height(6.dp))
             if (!sent) PrimaryButton(text = "I've sent it", onClick = { sent = true })
-            else Text("Thank you! \uD83C\uDF5C You just fed the cook, and the picks will keep coming.", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = WinGreen)
+            else Text("Thank you! \uD83C\uDF5C You just fed the cook, and the picks will keep coming.", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = BrandPrimaryText)
         }
     }
     Spacer(Modifier.height(8.dp))

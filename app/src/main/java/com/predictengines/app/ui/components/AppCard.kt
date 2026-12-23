@@ -3,6 +3,7 @@ package com.predictengines.app.ui.components
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -31,10 +32,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.predictengines.app.BuildConfig
+import com.predictengines.app.ui.theme.OutlineSubtle
+import com.predictengines.app.ui.theme.Spacing
+import com.predictengines.app.ui.theme.SurfaceSecondary
+import com.predictengines.app.ui.theme.ThemeMode
 import com.predictengines.app.ui.theme.CardSurface
 import com.predictengines.app.ui.theme.TextPrimary
 import com.predictengines.app.ui.theme.TextSecondary
+
+/** Which surface a card sits on. [Raised] is the second-level surface; only Priwin Picks uses it. */
+enum class CardTone { Surface, Raised }
 
 /**
  * A modern rounded card with an optional colored accent dot + title row, used
@@ -48,8 +61,12 @@ fun AppCard(
     subtitle: String? = null,
     onClick: (() -> Unit)? = null,
     trailing: @Composable (() -> Unit)? = null,
+    // the last two only change Priwin Picks; Priwin ignores them
+    tone: CardTone = CardTone.Surface,
+    contentPadding: Dp? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val lite = BuildConfig.LITE
     val shape = RoundedCornerShape(if (com.predictengines.app.BuildConfig.LITE) 14.dp else 20.dp)
     // a card you can tap sinks a little while pressed
     val source = remember { MutableInteractionSource() }
@@ -58,11 +75,13 @@ fun AppCard(
     Card(
         modifier = modifier.fillMaxWidth().graphicsLayer { scaleX = scale; scaleY = scale },
         shape = shape,
-        colors = CardDefaults.cardColors(containerColor = CardSurface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+        colors = CardDefaults.cardColors(containerColor = if (lite && tone == CardTone.Raised) SurfaceSecondary else CardSurface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        // in light mode a white card on the pale page needs a fine edge to stand out
+        border = if (lite && ThemeMode.isLight) BorderStroke(1.dp, OutlineSubtle) else null
     ) {
-        val clickable = if (onClick != null) Modifier.clip(shape).clickable(interactionSource = source, indication = LocalIndication.current, onClick = onClick) else Modifier
-        Column(modifier = clickable.fillMaxWidth().padding(18.dp)) {
+        val clickable = if (onClick != null) Modifier.clip(shape).clickable(interactionSource = source, indication = LocalIndication.current, role = if (lite) Role.Button else null, onClick = onClick) else Modifier
+        Column(modifier = clickable.fillMaxWidth().padding(contentPadding ?: if (lite) Spacing.lg else 18.dp)) {
             if (title != null) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -78,7 +97,11 @@ fun AppCard(
                         Spacer(Modifier.width(8.dp))
                     }
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(text = title, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                        Text(
+                            text = title, style = MaterialTheme.typography.titleMedium, color = TextPrimary,
+                            // only the title line is a heading for screen readers, never the whole card
+                            modifier = if (lite) Modifier.semantics { heading() } else Modifier
+                        )
                         if (subtitle != null) {
                             Text(text = subtitle, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
                         }

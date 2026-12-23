@@ -1,5 +1,6 @@
 package com.predictengines.app.ui.lite
 
+import com.predictengines.app.ui.theme.BrandPrimaryText
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -88,7 +89,7 @@ fun LiteBetsScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("My Bets", style = MaterialTheme.typography.headlineMedium, color = TextPrimary, modifier = Modifier.weight(1f))
                 if (state.bets.size >= 2) TextButton(onClick = { selecting = !selecting; picked = emptySet() }) {
-                    Text(if (selecting) "Cancel" else "Combine", color = WinGreen)
+                    Text(if (selecting) "Cancel" else "Combine", color = BrandPrimaryText)
                 }
             }
         }
@@ -96,7 +97,7 @@ fun LiteBetsScreen(
             AppCard(accentColor = IndigoPrimary) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Bets changed", style = MaterialTheme.typography.bodyMedium, color = TextPrimary, modifier = Modifier.weight(1f))
-                    TextButton(onClick = onUndo) { Text("Undo", color = WinGreen) }
+                    TextButton(onClick = onUndo) { Text("Undo", color = BrandPrimaryText) }
                 }
             }
         }
@@ -119,7 +120,7 @@ fun LiteBetsScreen(
         if (state.bets.isEmpty()) {
             item {
                 AppCard(title = "No bets yet", subtitle = "On the Slips tab, press and hold a slip, or tap Add to bet.", accentColor = IndigoPrimary) {
-                    TextButton(onClick = onOpenSlips) { Text("Go to Slips", color = WinGreen) }
+                    TextButton(onClick = onOpenSlips) { Text("Go to Slips", color = BrandPrimaryText) }
                 }
             }
             return@LazyColumn
@@ -215,7 +216,7 @@ private fun BetCard(
                 MoneyFields(bet, onMoney)
                 val ctx = androidx.compose.ui.platform.LocalContext.current
                 Row {
-                    TextButton(onClick = { com.predictengines.app.ui.screens.shareBet(ctx, bet, state.marks) }) { Text("Bookmark slip", color = WinGreen) }
+                    TextButton(onClick = { com.predictengines.app.ui.screens.shareBet(ctx, bet, state.marks) }) { Text("Bookmark slip", color = BrandPrimaryText) }
                     var confirmRemove by remember { mutableStateOf(false) }
                     androidx.compose.material3.IconButton(onClick = { confirmRemove = true }) {
                         androidx.compose.material3.Icon(Icons.Filled.Delete, contentDescription = "Remove bet", tint = LossRed)

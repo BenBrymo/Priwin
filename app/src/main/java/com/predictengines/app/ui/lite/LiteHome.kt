@@ -1,5 +1,6 @@
 package com.predictengines.app.ui.lite
 
+import com.predictengines.app.ui.theme.BrandPrimaryText
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -77,6 +78,7 @@ import com.predictengines.app.ui.theme.TextMuted
 import com.predictengines.app.ui.theme.TextPrimary
 import com.predictengines.app.ui.theme.TextSecondary
 import com.predictengines.app.ui.components.PrimaryButton
+import com.predictengines.app.ui.components.SectionHeader
 import com.predictengines.app.ui.theme.WinGreen
 import com.predictengines.app.viewmodel.AppUiState
 import kotlinx.coroutines.delay
@@ -93,14 +95,6 @@ internal fun Appear(index: Int, content: @Composable () -> Unit) {
         visible = shown,
         enter = fadeIn(tween(380)) + slideInVertically(tween(380, easing = FastOutSlowInEasing)) { it / 12 }
     ) { content() }
-}
-
-@Composable
-private fun SectionHeader(title: String, action: String? = null, onAction: () -> Unit = {}) {
-    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(title, style = MaterialTheme.typography.titleLarge, color = TextPrimary, modifier = Modifier.weight(1f))
-        if (action != null) TextButton(onClick = onAction) { Text(action, color = TextSecondary, style = MaterialTheme.typography.labelLarge) }
-    }
 }
 
 private fun greeting(): String = when (LocalTime.now().hour) {
@@ -146,7 +140,7 @@ private fun SlipsPanel(tiles: List<SlipTileData>, onSlips: () -> Unit, onSoon: (
     ) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("This week's slips", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = TextPrimary, modifier = Modifier.weight(1f))
-            TextButton(onClick = onSlips) { Text("All", color = WinGreen, fontWeight = FontWeight.Bold) }
+            TextButton(onClick = onSlips) { Text("All", color = BrandPrimaryText, fontWeight = FontWeight.Bold) }
         }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(horizontal = 16.dp)) {
             items(tiles, key = { it.label }) { t -> SlipTileSquare(t, if (t.slip != null) onSlips else ({ onSoon(t) })) }
@@ -188,7 +182,7 @@ private fun GatheringDialog(t: SlipTileData, onClose: () -> Unit) {
             Column(Modifier.fillMaxSize().padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Row(Modifier.fillMaxWidth().padding(top = 24.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(t.label, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = TextPrimary, modifier = Modifier.weight(1f))
-                    TextButton(onClick = onClose) { Text("Close", color = IndigoPrimary) }
+                    TextButton(onClick = onClose) { Text("Close", color = BrandPrimaryText) }
                 }
                 Spacer(Modifier.height(28.dp))
                 androidx.compose.foundation.Image(
