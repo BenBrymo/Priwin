@@ -104,6 +104,7 @@ fun StakeWrappedDialog(state: AppUiState, startSetup: Boolean, onClose: () -> Un
     fun save() {
         val s = start ?: LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).toString()
         prefs.edit().putInt("per_week", perWeek).putString("usual", usual).putString("highest", highest).putInt("weeks", weeks).putString("start", s).apply()
+        com.predictengines.app.data.StakePlanStore.changed()
         start = s
     }
 
@@ -185,16 +186,13 @@ private fun androidx.compose.foundation.layout.BoxScope.Summary(
 ) {
     val weekly = perWeek * usual
     val period = weekly * weeks
-    val monday = LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-    val periodStart = runCatching { LocalDate.parse(start) }.getOrDefault(monday)
-    fun dayOf(b: Bet) = Instant.ofEpochMilli(b.addedAt).atZone(ZoneId.systemDefault()).toLocalDate()
-    val thisWeek = state.bets.filter { !dayOf(it).isBefore(monday) }
-    val inPeriod = state.bets.filter { !dayOf(it).isBefore(periodStart) }
-    val spentWeek = thisWeek.sumOf { it.stake ?: 0.0 }
-    val spentPeriod = inPeriod.sumOf { it.stake ?: 0.0 }
-    val plWeek = thisWeek.mapNotNull { it.profit(state.marks) }.sum()
-    val plPeriod = inPeriod.mapNotNull { it.profit(state.marks) }.sum()
-    val over = state.bets.count { (it.stake ?: 0.0) > usual * 1.0001 }
+    // the sums come from one shared helper, so this screen and the Home budget card cannot disagree
+    val r = com.predictengines.app.data.StakeBudget.compute(state.bets, state.marks, com.predictengines.app.data.StakeBudget.Plan(perWeek, usual, weeks, start))
+    val spentWeek = r.spentWeek
+    val spentPeriod = r.spentPeriod
+    val plWeek = r.plWeek
+    val plPeriod = r.plPeriod
+    val over = r.overStake
     val highV = highest.replace(',', '.').toDoubleOrNull()?.takeIf { it > 0 }
     val pager = rememberPagerState(pageCount = { 5 })
 

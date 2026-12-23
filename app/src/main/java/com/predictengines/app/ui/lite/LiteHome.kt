@@ -321,7 +321,10 @@ fun LiteHomeScreen(
                         Text(greeting(), style = MaterialTheme.typography.headlineLarge, color = TextPrimary, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                         ProBadge()
                     }
-                    Text("18+ · Bet responsibly", style = MaterialTheme.typography.labelMedium, color = TextMuted)
+                    Text(
+                        today.format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM", java.util.Locale.getDefault())) + " · 18+ · Bet responsibly",
+                        style = MaterialTheme.typography.labelMedium, color = TextSecondary, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                    )
                 }
                 var searching by remember { mutableStateOf(false) }
                 IconButton(onClick = { searching = true }) { Icon(Icons.Outlined.Search, contentDescription = "Find a team", tint = TextSecondary) }
@@ -329,6 +332,7 @@ fun LiteHomeScreen(
                 IconButton(onClick = onAbout) { Icon(Icons.Outlined.Settings, contentDescription = "About and settings", tint = TextSecondary) }
             }
         }
+        item { HomeBudgetCard(state) }
         if (won.isNotEmpty()) {
             item { Appear(0) { SectionHeader("Slips that landed") } }
             item {
