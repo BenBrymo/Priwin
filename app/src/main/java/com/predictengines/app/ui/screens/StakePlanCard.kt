@@ -222,8 +222,8 @@ private fun androidx.compose.foundation.layout.BoxScope.Summary(
                 Box(Modifier.padding(top = 18.dp).fillMaxWidth().height(14.dp).clip(RoundedCornerShape(7.dp)).background(Snow.copy(alpha = 0.2f))) {
                     Box(Modifier.fillMaxWidth(frac).fillMaxHeight().clip(RoundedCornerShape(7.dp)).background(Snow))
                 }
-                Line("Left this week: ${fmt(maxOf(0.0, weekly - spentWeek))}")
-                Line("Left in the $weeks-week plan: ${fmt(maxOf(0.0, period - spentPeriod))}")
+                Line("Left this week: ${fmt(r.leftWeek)}")
+                Line("Left in the $weeks-week plan: ${fmt(r.leftPeriod)}")
                 if (spentWeek >= weekly) Text("Weekly budget used. Next slips start Monday.", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Snow, modifier = Modifier.padding(top = 14.dp))
                 if (spentPeriod > period) Text("You are over the budget for this plan.", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = LossRed, modifier = Modifier.padding(top = 8.dp))
                 if (over > 0) Text("$over ${if (over == 1) "bet has" else "bets have"} a stake above your plan.", style = MaterialTheme.typography.titleMedium, color = Snow, modifier = Modifier.padding(top = 8.dp))
