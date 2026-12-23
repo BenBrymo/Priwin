@@ -333,6 +333,7 @@ fun LiteHomeScreen(
             }
         }
         item { HomeBudgetCard(state) }
+        item { TodayPredictionsSection(state, insights, onOpenPick, onSlips) }
         if (won.isNotEmpty()) {
             item { Appear(0) { SectionHeader("Slips that landed") } }
             item {
@@ -372,6 +373,7 @@ fun LiteHomeScreen(
                 }
             }
         }
+        item { UpcomingFixturesSection(state) }
         item { Appear(8) { SectionHeader("Track record") } }
         item { Appear(9) { RecordStrip(insights) } }
         item { com.predictengines.app.ui.screens.SurveyCard() }
