@@ -23,19 +23,17 @@ object FixtureOverview {
     private fun gamesOf(l: League): List<Game> {
         val st = try { stamp(l) } catch (e: Exception) { "" }
         cache[l.id]?.let { if (it.first == st) return it.second }
-        val list = try {
-            fixtures(l).mapNotNull { f ->
-                val d = DateUtils.parse(f.date) ?: return@mapNotNull null
-                if (f.homeGoals != null) null else Game(l.id, l.name, d, f.time, f.homeTeam, f.awayTeam)
-            }
-        } catch (e: Exception) { emptyList() }
+        val list = read(l)
         cache[l.id] = st to list
         return list
     }
 
-    /** Forgets every file read so far. A refresh can change dates and times without changing a fixtures file. */
-    @Synchronized
-    fun forget() = cache.clear()
+    private fun read(l: League): List<Game> = try {
+        fixtures(l).mapNotNull { f ->
+            val d = DateUtils.parse(f.date) ?: return@mapNotNull null
+            if (f.homeGoals != null) null else Game(l.id, l.name, d, f.time, f.homeTeam, f.awayTeam)
+        }
+    } catch (e: Exception) { emptyList() }
 
     /**
      * The games still to be played on exactly [days] calendar dates, starting today, each game once, in kick-off order.
@@ -51,6 +49,13 @@ object FixtureOverview {
 
     fun upcoming(leagues: List<League>, now: LocalDateTime = LocalDateTime.now()): List<Game> =
         leagues.flatMap { l -> gamesOf(l).filter { !DateUtils.isPlayed(it.day.toString(), it.time, now) } }
+
+    /**
+     * Like [upcoming], but reads every league's file now: it neither uses nor changes what was read before. A refresh can
+     * change dates and times without changing a fixtures file, and a read that started earlier must leave nothing behind.
+     */
+    fun readUpcoming(leagues: List<League>, now: LocalDateTime = LocalDateTime.now()): List<Game> =
+        leagues.flatMap { l -> read(l).filter { !DateUtils.isPlayed(it.day.toString(), it.time, now) } }
 
     /** Each league's first game still to be played, earliest first. */
     fun firstPerLeague(games: List<Game>): List<Game> =

@@ -7,9 +7,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.predictengines.app.data.FixtureOverview
 import com.predictengines.app.data.Slips
@@ -44,12 +43,19 @@ internal class HomeCache {
 
     fun games(key: List<Any?>): List<FixtureOverview.Game>? = fixtures?.takeIf { it.first == key }?.second
 
-    fun storeGames(key: List<Any?>, games: List<FixtureOverview.Game>) {
-        fixtures = key to games
+    /** The number of the newest fixture read; a read that is no longer the newest may not store its result. */
+    private var newestLoad = 0
+
+    /** Call before reading the fixtures, and pass the number to [storeGames]. Main thread only. */
+    fun beginLoad(): Int = ++newestLoad
+
+    fun storeGames(load: Int, key: List<Any?>, games: List<FixtureOverview.Game>) {
+        if (load == newestLoad) fixtures = key to games
     }
 
     fun invalidate() {
         generation++
+        newestLoad++
         slipsKey = null
         slips.clear()
         fixtures = null
@@ -59,10 +65,10 @@ internal class HomeCache {
 /** Today's date. It changes (and redraws its readers) only when the day does, including after the phone has slept. */
 @Composable
 internal fun rememberToday(): LocalDate {
-    val owner = LocalContext.current as? LifecycleOwner
+    val owner = LocalLifecycleOwner.current
     var today by remember { mutableStateOf(LocalDate.now()) }
     LaunchedEffect(owner) {
-        owner?.lifecycle?.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (true) {
                 today = LocalDate.now()
                 delay(60_000L - System.currentTimeMillis() % 60_000L)

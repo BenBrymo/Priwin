@@ -133,7 +133,6 @@ fun LiteRoot(vm: AppViewModel) {
     // a refresh drops what Home worked out before it, even while another tab is open
     LaunchedEffect(state.homeBusy) {
         if (state.homeBusy) homeCache.invalidate()
-        com.predictengines.app.data.FixtureOverview.forget()
     }
     val mixer = remember { MixerState() }
     var intro by remember { mutableStateOf(!introSeen(ctx)) }

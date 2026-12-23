@@ -316,7 +316,9 @@ internal fun LiteHomeScreen(
     val fixturesKey = listOf(cache.generation, state.leagues, state.packAt)
     LaunchedEffect(fixturesKey, busy) {
         if (!busy && cache.games(fixturesKey) == null) {
-            cache.storeGames(fixturesKey, withContext(Dispatchers.IO) { FixtureOverview.upcoming(state.leagues) })
+            val load = cache.beginLoad()
+            val read = withContext(Dispatchers.IO) { FixtureOverview.readUpcoming(state.leagues) }
+            cache.storeGames(load, fixturesKey, read)
         }
     }
     val games = if (busy) null else cache.games(fixturesKey)
