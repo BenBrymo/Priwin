@@ -33,6 +33,22 @@ object FixtureOverview {
         return list
     }
 
+    /** Forgets every file read so far. A refresh can change dates and times without changing a fixtures file. */
+    @Synchronized
+    fun forget() = cache.clear()
+
+    /**
+     * The games still to be played on exactly [days] calendar dates, starting today, each game once, in kick-off order.
+     */
+    fun window(games: List<Game>, now: LocalDateTime, days: Long): List<Game> {
+        val first = now.toLocalDate()
+        val last = first.plusDays(days - 1)
+        return games
+            .filter { it.day >= first && it.day <= last && !DateUtils.isPlayed(it.day.toString(), it.time, now) }
+            .distinctBy { "${it.leagueId}|${it.day}|${it.home}|${it.away}" }
+            .sortedBy { it.sortKey }
+    }
+
     fun upcoming(leagues: List<League>, now: LocalDateTime = LocalDateTime.now()): List<Game> =
         leagues.flatMap { l -> gamesOf(l).filter { !DateUtils.isPlayed(it.day.toString(), it.time, now) } }
 

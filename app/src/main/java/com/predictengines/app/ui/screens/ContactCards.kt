@@ -128,7 +128,6 @@ internal fun SurveyCard() {
     AppCard(
         title = "Quick question",
         subtitle = q.ask,
-        accentColor = IndigoPrimary,
         trailing = {
             TextButton(onClick = { hidden = true; prefs.edit().putBoolean("h_$week", true).apply() }) { Text("✕", color = TextMuted) }
         }

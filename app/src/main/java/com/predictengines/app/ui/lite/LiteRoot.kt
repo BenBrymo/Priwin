@@ -129,6 +129,12 @@ fun LiteRoot(vm: AppViewModel) {
     com.predictengines.app.ui.screens.StakePlanPrompt(state)
     com.predictengines.app.ui.screens.ReleaseNotesPrompt()
     val insights = rememberLiteInsights(state)
+    val homeCache = remember { HomeCache() }
+    // a refresh drops what Home worked out before it, even while another tab is open
+    LaunchedEffect(state.homeBusy) {
+        if (state.homeBusy) homeCache.invalidate()
+        com.predictengines.app.data.FixtureOverview.forget()
+    }
     val mixer = remember { MixerState() }
     var intro by remember { mutableStateOf(!introSeen(ctx)) }
     fun endIntro() { markIntroSeen(ctx); intro = false }
@@ -206,7 +212,8 @@ fun LiteRoot(vm: AppViewModel) {
                                     onSlips = { tabIndex = LiteTab.SLIPS.ordinal },
                                     onSingles = {},
                                     onAbout = { tabIndex = LiteTab.ABOUT.ordinal },
-                                    onBuild = { tabIndex = LiteTab.BUILD.ordinal }
+                                    onBuild = { tabIndex = LiteTab.BUILD.ordinal },
+                                    cache = homeCache
                                 )
                                 LiteTab.SLIPS -> LockedGate(Modifier.fillMaxSize()) { LiteSlipsScreen(state, insights, onOpenPick = { openAnalysis(it) }) }
                                 LiteTab.BUILD -> LockedGate(Modifier.fillMaxSize()) { LiteBuilderScreen(state, insights, mixer, onOpenPick = { openAnalysis(it) }) }

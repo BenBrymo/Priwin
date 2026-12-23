@@ -63,18 +63,17 @@ internal fun HomeBudgetCard(state: AppUiState) {
 
     if (plan == null) {
         AppCard(
-            title = "Weekly budget", accentColor = BrandPrimary,
-            subtitle = "Set how many slips you play and your usual stake. Home then shows what you have used and what is left."
+            title = "Weekly budget"
         ) {
             PrimaryButton(text = "Set up my plan", onClick = { dialog = 1 }, modifier = Modifier.fillMaxWidth())
         }
     } else {
-        val today = remember { LocalDate.now() }
+        val today = rememberToday()
         val r = remember(plan, state.bets, state.marks, today) { StakeBudget.compute(state.bets, state.marks, plan, today) }
         val over = r.leftWeek < 0
         val frac = if (plan.weekly > 0) (r.spentWeek / plan.weekly).coerceIn(0.0, 1.0).toFloat() else 0f
         AppCard(
-            title = "Weekly budget", accentColor = BrandPrimary,
+            title = "Weekly budget",
             subtitle = "Monday ${day(r.weekStart)} to Sunday ${day(r.weekStart.plusDays(6))}",
             trailing = { TextButton(onClick = { dialog = 2 }) { Text("My plan", color = BrandPrimaryText, style = MaterialTheme.typography.labelLarge) } }
         ) {

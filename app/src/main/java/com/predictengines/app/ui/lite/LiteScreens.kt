@@ -160,7 +160,9 @@ private fun computeInsights(state: AppUiState): LiteInsights {
 /** Null until the first result is ready; it is kept while a newer one is worked out. */
 @Composable
 internal fun rememberLiteInsights(state: AppUiState): LiteInsights? {
-    val result by androidx.compose.runtime.produceState<LiteInsights?>(null, state.listEntries, state.marks, state.leagues, state.liteListModes) {
+    // the four-week record moves with the date
+    val today = rememberToday()
+    val result by androidx.compose.runtime.produceState<LiteInsights?>(null, state.listEntries, state.marks, state.leagues, state.liteListModes, today) {
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { computeInsights(state) }
     }
     return result

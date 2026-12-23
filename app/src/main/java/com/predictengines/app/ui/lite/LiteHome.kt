@@ -82,8 +82,13 @@ import com.predictengines.app.ui.components.SectionHeader
 import com.predictengines.app.ui.theme.WinGreen
 import com.predictengines.app.viewmodel.AppUiState
 import kotlinx.coroutines.delay
-import java.time.LocalDate
-import java.time.LocalTime
+import androidx.compose.runtime.key
+import com.predictengines.app.data.FixtureOverview
+import com.predictengines.app.data.LiteLists
+import com.predictengines.app.data.PremiumLite
+import com.predictengines.app.ui.components.LocalNow
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** Fades and lifts its content in, a beat after the one before it. Remembered, so scrolling back does not replay it. */
 @Composable
@@ -97,7 +102,7 @@ internal fun Appear(index: Int, content: @Composable () -> Unit) {
     ) { content() }
 }
 
-private fun greeting(): String = when (LocalTime.now().hour) {
+private fun greeting(hour: Int): String = when (hour) {
     in 5..11 -> "Good morning"
     in 12..17 -> "Good afternoon"
     else -> "Good evening"
@@ -281,14 +286,42 @@ private fun RecordStrip(insights: LiteInsights?) {
 
 /** Priwin Picks home: today's singles, this week's slips, and the track record, in that order. */
 @Composable
-fun LiteHomeScreen(
+internal fun LiteHomeScreen(
     state: AppUiState, insights: LiteInsights?, onOpenPick: (TopPick) -> Unit,
-    onSlips: () -> Unit, onSingles: () -> Unit, onAbout: () -> Unit, onBuild: () -> Unit = {}
+    onSlips: () -> Unit, onSingles: () -> Unit, onAbout: () -> Unit, onBuild: () -> Unit = {},
+    cache: HomeCache
 ) {
-    val today = LocalDate.now()
+    // the app's minute clock: reading it keeps the date, the lock and the finished games current while Home stays open
+    val now = LocalNow.current
+    val today = now.toLocalDate()
     val qualified = insights?.qualified ?: emptyMap()
+    // every input of the slips below; they are built again only when one of these changes
+    val lists = listOf(
+        state.trendPicks, state.topPicks, state.handicapPicks, state.over15Picks, state.over25Picks, state.under25Picks, state.winDrawPicks,
+        state.lokiPicks, state.cornerPicks, state.kornerPicks, state.cardPicks, state.bookingPicks, state.ggPicks, state.totalCornerPicks,
+        state.h1u25Picks, state.teamGoalPicks, PremiumLite.tops
+    )
+    // a finished game can move a list on to its next week, so the number finished is an input too
+    val finished = remember(lists, now) { lists.sumOf { list -> list.count { DateUtils.isPlayed(it.date, it.time, now) } } }
+    val slipsKey = listOf(lists, state.listRates, state.liteListModes, qualified, PublishedTop.map.toMap(), PremiumLite.useEarly(), finished, today, cache.generation)
+    fun slipsOf(source: String) = cache.slips(slipsKey, source) {
+        Slips.build(weekRanked(LiteLists.picksOf(state, source), source)) { legChance(state, source, it) }
+    }
+    val busy = state.homeBusy
+    val locked = PremiumLite.locked()
+    val todayPicks = remember(slipsKey, locked, busy, insights == null) {
+        if (locked || busy || insights == null) null else todayRows(state, qualified, today, ::slipsOf)
+    }
+    // read the fixtures once per data set; this sits outside the list, so scrolling does not restart it
+    val fixturesKey = listOf(cache.generation, state.leagues, state.packAt)
+    LaunchedEffect(fixturesKey, busy) {
+        if (!busy && cache.games(fixturesKey) == null) {
+            cache.storeGames(fixturesKey, withContext(Dispatchers.IO) { FixtureOverview.upcoming(state.leagues) })
+        }
+    }
+    val games = if (busy) null else cache.games(fixturesKey)
     // this week's slips from every list that qualifies, the same ones as the Slips tab
-    val tiles = remember(state.trendPicks, state.handicapPicks, state.cornerPicks, state.listRates, qualified, state.liteListModes, state.topPicks, state.over15Picks, state.kornerPicks, state.cardPicks, state.bookingPicks, state.over25Picks, state.under25Picks, state.ggPicks, state.winDrawPicks, state.totalCornerPicks, com.predictengines.app.data.PremiumLite.tops) {
+    val tiles = remember(slipsKey) {
         val img = mapOf(
             ListPicksStore.OVER15 to com.predictengines.app.R.drawable.tile_goals, ListPicksStore.OVER25 to com.predictengines.app.R.drawable.tile_goals, ListPicksStore.TEAM13 to com.predictengines.app.R.drawable.tile_goals,
             ListPicksStore.HANDICAP to com.predictengines.app.R.drawable.tile_clash, ListPicksStore.WINDRAW to com.predictengines.app.R.drawable.tile_clash,
@@ -298,11 +331,9 @@ fun LiteHomeScreen(
             ListPicksStore.KORNERS to com.predictengines.app.R.drawable.tile_corners, ListPicksStore.UNDER35 to com.predictengines.app.R.drawable.tile_corners
         )
         // only lists that have a picture get a tile; a list with a slip comes first, the others open the "being gathered" screen
-        com.predictengines.app.data.LiteLists.ALL.mapNotNull { (label, source) ->
+        LiteLists.ALL.mapNotNull { (label, source) ->
             val pic = img[source] ?: return@mapNotNull null
-            val slip = if (source in qualified) {
-                Slips.build(weekRanked(com.predictengines.app.data.LiteLists.picksOf(state, source), source)) { legChance(state, source, it) }.firstOrNull()
-            } else null
+            val slip = if (source in qualified) slipsOf(source).firstOrNull() else null
             SlipTileData(label, pic, slip)
         }.sortedBy { it.slip == null }
     }
@@ -318,7 +349,7 @@ fun LiteHomeScreen(
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(greeting(), style = MaterialTheme.typography.headlineLarge, color = TextPrimary, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                        Text(greeting(now.hour), style = MaterialTheme.typography.headlineLarge, color = TextPrimary, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                         ProBadge()
                     }
                     Text(
@@ -333,7 +364,7 @@ fun LiteHomeScreen(
             }
         }
         item { HomeBudgetCard(state) }
-        item { TodayPredictionsSection(state, insights, onOpenPick, onSlips) }
+        item { TodayPredictionsSection(locked, todayPicks, onOpenPick, onSlips) }
         if (won.isNotEmpty()) {
             item { Appear(0) { SectionHeader("Slips that landed") } }
             item {
@@ -361,19 +392,22 @@ fun LiteHomeScreen(
         }
         item {
             Appear(4) {
-                LockedGate(Modifier.fillMaxWidth(), compact = true) {
-                    SlipsPanel(tiles, onSlips) { gathering = it }
+                // keyed, so the gate is drawn again as soon as the lock opens or closes (for example at midnight)
+                key(locked) {
+                    LockedGate(Modifier.fillMaxWidth(), compact = true) {
+                        SlipsPanel(tiles, onSlips) { gathering = it }
+                    }
                 }
             }
         }
         item {
             Appear(6) {
-                AppCard(title = "Build a Slip", subtitle = "Mix this week's picks from every list into your own slip.", accentColor = WinGreen, onClick = onBuild) {
+                AppCard(title = "Build a Slip", onClick = onBuild) {
                     PrimaryButton(text = "Start mixing", onClick = onBuild)
                 }
             }
         }
-        item { UpcomingFixturesSection(state) }
+        item { UpcomingFixturesSection(games) }
         item { Appear(8) { SectionHeader("Track record") } }
         item { Appear(9) { RecordStrip(insights) } }
         item { com.predictengines.app.ui.screens.SurveyCard() }
