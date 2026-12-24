@@ -27,7 +27,7 @@ private val PredictEnginesColorScheme = darkColorScheme(
 
 /**
  * Priwin Picks colour schemes. Besides the main roles they fill in the "surface container" roles, so dialogs,
- * menus, sheets and text fields use the app's own greys instead of Material's default purple-tinted ones.
+ * menus, sheets and text fields use the app's own Ice Violet neutrals instead of Material's default tints.
  * Built each time (not once) so a switch between dark and light is picked up straight away.
  */
 private fun liteScheme(light: Boolean): ColorScheme = if (light) lightColorScheme(
@@ -38,10 +38,11 @@ private fun liteScheme(light: Boolean): ColorScheme = if (light) lightColorSchem
     surfaceVariant = CardSurfaceAlt, onSurfaceVariant = TextSecondary,
     secondaryContainer = CardSurfaceAlt, onSecondaryContainer = TextPrimary,
     outline = OutlineSubtle, outlineVariant = OutlineSubtle, error = LossRed,
-    // light to deep: white, the page grey, then three steps down to the secondary surface and a little beyond
-    surfaceDim = Color(0xFFDDE1DA), surfaceBright = Color(0xFFFFFFFF),
-    surfaceContainerLowest = Color(0xFFFFFFFF), surfaceContainerLow = Color(0xFFF7F8FA),
-    surfaceContainer = Color(0xFFF2F4F1), surfaceContainerHigh = Color(0xFFEEF1EC), surfaceContainerHighest = Color(0xFFE6EAE3)
+    primaryContainer = Color(0xFFE4E0F2), onPrimaryContainer = Color(0xFF30264E), inversePrimary = Color(0xFFC1B4F4),
+    // white first, then pale lavender steps for grouping
+    surfaceDim = Color(0xFFDEDAEC), surfaceBright = Color(0xFFFFFFFF),
+    surfaceContainerLowest = Color(0xFFFFFFFF), surfaceContainerLow = Color(0xFFFBFAFE),
+    surfaceContainer = Color(0xFFF7F6FD), surfaceContainerHigh = Color(0xFFF4F2FC), surfaceContainerHighest = Color(0xFFECE9F8)
 ) else darkColorScheme(
     primary = IndigoPrimary, onPrimary = OnAccent,
     secondary = VioletAccent, onSecondary = OnAccent,
@@ -50,9 +51,11 @@ private fun liteScheme(light: Boolean): ColorScheme = if (light) lightColorSchem
     surfaceVariant = CardSurface, onSurfaceVariant = TextSecondary,
     secondaryContainer = CardSurfaceAlt, onSecondaryContainer = TextPrimary,
     outline = OutlineSubtle, outlineVariant = OutlineSubtle, error = LossRed,
-    surfaceDim = Color(0xFF0A0A0A), surfaceBright = Color(0xFF2E2E2E),
-    surfaceContainerLowest = Color(0xFF0A0A0A), surfaceContainerLow = Color(0xFF121212),
-    surfaceContainer = Color(0xFF1A1A1A), surfaceContainerHigh = Color(0xFF242424), surfaceContainerHighest = Color(0xFF2E2E2E)
+    primaryContainer = Color(0xFF30264E), onPrimaryContainer = Color(0xFFF3F1FB), inversePrimary = Color(0xFF57458B),
+    // deep ink, then layered steps up to the raised violet
+    surfaceDim = Color(0xFF171426), surfaceBright = Color(0xFF3A3159),
+    surfaceContainerLowest = Color(0xFF171426), surfaceContainerLow = Color(0xFF1C1830),
+    surfaceContainer = Color(0xFF211C38), surfaceContainerHigh = Color(0xFF292247), surfaceContainerHighest = Color(0xFF30264E)
 )
 
 /** Priwin is dark-only and keeps its own scheme exactly as it was; Priwin Picks can also be light (Settings > Appearance). */

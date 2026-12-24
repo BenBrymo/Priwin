@@ -8,8 +8,8 @@ import com.predictengines.app.BuildConfig
 /*
  * Design tokens. Nothing here changes how an existing screen looks: these are names for values, so new and
  * updated components can share one scale. The colour getters in Color.kt stay the source of truth; the
- * names below are flavor-neutral aliases for them (Priwin is indigo and always dark, Priwin Picks is green
- * and can be light).
+ * names below are flavor-neutral aliases for them (Priwin is indigo and always dark, Priwin Picks is Ice
+ * Violet and can be light).
  */
 
 /** Space between and inside things, on a 4 dp scale. */
@@ -53,7 +53,7 @@ object Sizing {
 
 // ---- flavor-neutral colour names (same values as the getters in Color.kt) ----
 
-/** The brand colour for fills, buttons and indicators: indigo in Priwin, green in Priwin Picks. */
+/** The brand colour for fills, buttons and indicators: indigo in Priwin, violet in Priwin Picks. */
 val BrandPrimary: Color get() = IndigoPrimary
 
 /** The raised "second level" surface (chips, inset boxes). */
@@ -62,20 +62,23 @@ val SurfaceSecondary: Color get() = CardSurfaceAlt
 /** Caution colour. Lighter in dark mode, darker in light mode so it stays readable. */
 val WarningAmber: Color get() = DrawAmber
 
+/** The brand colour for SMALL TEXT. Priwin Picks' violet reads well as text in both themes, so it is the same colour. */
+val BrandPrimaryText: Color get() = IndigoPrimary
+
 /**
- * The brand colour for SMALL TEXT. The light-mode green (BrandPrimary) is too pale to read as small text on
- * white, so Priwin Picks uses a deeper green there. Priwin and the dark mode are unchanged.
+ * Priwin Picks' gradient, deep violet to violet ink, with white content on it. Only for primary actions and the
+ * Stake Plan hero, never for ordinary surfaces.
  */
-val BrandPrimaryText: Color get() = if (BuildConfig.LITE && ThemeMode.isLight) IndigoPrimaryDim else IndigoPrimary
+val BrandGradient: List<Color> = listOf(Color(0xFF57458B), Color(0xFF30264E))
 
 // ---- Patch 2: borders and status text ----
 
 /**
  * The border of a control (an outlined button), strong enough to see against the page and cards: at least 3:1
- * on every surface it can sit on (dark #0A0A0A / #1A1A1A / #242424 gives 4.1 / 3.6 / 3.2; light #F7F8FA / #FFFFFF /
- * #EEF1EC gives 3.7 / 4.0 / 3.5). Only Priwin Picks uses it.
+ * on every surface it can sit on (dark #171426 / #211C38 / #30264E gives 4.2 / 3.8 / 3.3; light #FFFFFF / #F4F2FC
+ * gives 4.1 / 3.7). Only Priwin Picks uses it.
  */
-val OutlineStrong: Color get() = if (BuildConfig.LITE) (if (ThemeMode.isLight) Color(0xFF7A8278) else Color(0xFF727272)) else OutlineSubtle
+val OutlineStrong: Color get() = if (BuildConfig.LITE) (if (ThemeMode.isLight) Color(0xFF807A9C) else Color(0xFF7D75A0)) else OutlineSubtle
 
 /*
  * Text colours for status labels. Each is drawn on a faint tint of itself (16% dark, 12% light) and stays at
@@ -83,5 +86,5 @@ val OutlineStrong: Color get() = if (BuildConfig.LITE) (if (ThemeMode.isLight) C
  * deeper than the normal green, red and amber, which are too pale for small text on white.
  */
 val StatusSuccessText: Color get() = if (ThemeMode.isLight) Color(0xFF0A6B30) else Color(0xFF1ED760)
-val StatusDangerText: Color get() = if (ThemeMode.isLight) Color(0xFFB42318) else Color(0xFFFF7377)
+val StatusDangerText: Color get() = if (ThemeMode.isLight) Color(0xFFB42318) else if (BuildConfig.LITE) Color(0xFFFF8A8E) else Color(0xFFFF7377)
 val StatusWarningText: Color get() = if (ThemeMode.isLight) Color(0xFF7F5200) else Color(0xFFFBBF24)

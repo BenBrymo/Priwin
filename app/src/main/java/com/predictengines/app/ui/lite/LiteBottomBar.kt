@@ -16,11 +16,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.predictengines.app.ui.theme.BrandPrimary
-import com.predictengines.app.ui.theme.DeepSpace
+import com.predictengines.app.ui.theme.BrandPrimaryText
+import com.predictengines.app.ui.theme.MidnightSurface
+import com.predictengines.app.ui.theme.OnAccent
 import com.predictengines.app.ui.theme.OutlineSubtle
 import com.predictengines.app.ui.theme.TextMuted
-import com.predictengines.app.ui.theme.TextPrimary
-import com.predictengines.app.ui.theme.ThemeMode
 
 /** One entry of the bottom bar: what to show, nothing about where it goes. */
 class LiteBarItem(val label: String, val icon: ImageVector, val iconOff: ImageVector)
@@ -33,7 +33,7 @@ class LiteBarItem(val label: String, val icon: ImageVector, val iconOff: ImageVe
 fun LiteBottomBar(items: List<LiteBarItem>, selectedIndex: Int, onSelect: (Int) -> Unit) {
     Column {
         Box1dpLine()
-        NavigationBar(containerColor = DeepSpace, tonalElevation = 0.dp) {
+        NavigationBar(containerColor = MidnightSurface, tonalElevation = 0.dp) {
             items.forEachIndexed { i, item ->
                 val on = i == selectedIndex
                 NavigationBarItem(
@@ -44,9 +44,9 @@ fun LiteBottomBar(items: List<LiteBarItem>, selectedIndex: Int, onSelect: (Int) 
                     label = { Text(item.label, maxLines = 1, overflow = TextOverflow.Clip, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium) },
                     alwaysShowLabel = true,
                     colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = TextPrimary, selectedTextColor = TextPrimary,
-                        // a soft green pill behind the selected item
-                        indicatorColor = BrandPrimary.copy(alpha = if (ThemeMode.isLight) 0.16f else 0.20f),
+                        // a solid violet pill behind the selected icon, with the label in violet too
+                        selectedIconColor = OnAccent, selectedTextColor = BrandPrimaryText,
+                        indicatorColor = BrandPrimary,
                         unselectedIconColor = TextMuted, unselectedTextColor = TextMuted
                     )
                 )
@@ -58,5 +58,5 @@ fun LiteBottomBar(items: List<LiteBarItem>, selectedIndex: Int, onSelect: (Int) 
 /** A fine line on top of the bar, so it reads as separate from the page in both themes. */
 @Composable
 private fun Box1dpLine() {
-    androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(1.dp).background(OutlineSubtle.copy(alpha = 0.6f)))
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(1.dp).background(OutlineSubtle))
 }
