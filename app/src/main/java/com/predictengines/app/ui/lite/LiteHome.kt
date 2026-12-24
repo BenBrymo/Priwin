@@ -1,5 +1,11 @@
 package com.predictengines.app.ui.lite
 
+import com.predictengines.app.ui.theme.ThemeMode
+import com.predictengines.app.ui.theme.SurfaceSecondary
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.border
 import com.predictengines.app.ui.theme.BrandPrimaryText
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -108,6 +114,10 @@ private fun greeting(hour: Int): String = when (hour) {
     else -> "Good evening"
 }
 
+/** The header's round tonal buttons: a lavender tint on the white page, the surface colour on the dark one. */
+@Composable
+private fun roundButton(): Modifier = Modifier.size(48.dp).clip(CircleShape).background(if (ThemeMode.isLight) SurfaceSecondary else CardSurface)
+
 /** A single pick as a big tile, tinted by how well that kind of pick has done. */
 @Composable
 private fun PickTile(p: TopPick, onClick: () -> Unit) {
@@ -141,7 +151,8 @@ internal class SlipTileData(val label: String, val image: Int, val slip: Slips.S
 @Composable
 private fun SlipsPanel(tiles: List<SlipTileData>, onSlips: () -> Unit, onSoon: (SlipTileData) -> Unit) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(com.predictengines.app.ui.theme.CardSurface).padding(top = 12.dp, bottom = 14.dp)
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(SurfaceSecondary)
+            .border(1.dp, OutlineSubtle, RoundedCornerShape(14.dp)).padding(top = 12.dp, bottom = 14.dp)
     ) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("This week's slips", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = TextPrimary, modifier = Modifier.weight(1f))
@@ -195,7 +206,7 @@ private fun GatheringDialog(t: SlipTileData, onClose: () -> Unit) {
                     contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.size(220.dp).clip(RoundedCornerShape(20.dp))
                 )
                 Spacer(Modifier.height(24.dp))
-                Text("This list's ingredients are being gathered. They will be cooked soon.", style = MaterialTheme.typography.titleMedium, color = TextPrimary, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                Text("Coming soon", style = MaterialTheme.typography.titleMedium, color = TextPrimary, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
         }
     }
@@ -209,46 +220,40 @@ private fun WonTile(w: Slips.WonSlip, marks: Map<String, com.predictengines.app.
     LaunchedEffect(Unit) { if (first) { delay(150L + index * 110L); pop = true } }
     val scale by animateFloatAsState(if (pop) 1f else 0.85f, spring(dampingRatio = 0.6f, stiffness = 260f), label = "wonScale")
     val alpha by animateFloatAsState(if (pop) 1f else 0f, tween(300), label = "wonAlpha")
-    val sweep by rememberInfiniteTransition(label = "shine").animateFloat(
-        initialValue = -0.4f, targetValue = 1.4f,
-        animationSpec = infiniteRepeatable(tween(2600, easing = LinearEasing, delayMillis = 800 + index * 300), RepeatMode.Restart), label = "sweep"
-    )
     val label = if (w.right == w.size) "All ${w.size} landed" else "${w.right} of ${w.size} landed"
     AppCard(modifier = Modifier.width(280.dp).graphicsLayer { scaleX = scale; scaleY = scale; this.alpha = alpha }) {
-        Box(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-                .background(Brush.linearGradient(listOf(WinGreen.copy(alpha = 0.10f), WinGreen.copy(alpha = 0.32f + 0.18f * (1f - Math.abs(sweep - 0.5f).coerceAtMost(1f))), WinGreen.copy(alpha = 0.10f))))
-                .padding(12.dp)
-        ) {
-            Column {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("✓", style = MaterialTheme.typography.headlineMedium, color = WinGreen)
-                    Spacer(Modifier.width(8.dp))
-                    Column {
-                        Text(label, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-                        Text(
-                            (if (w.source == Trends.SOURCE) "Best mix" else w.source) + " · Slip ${w.number} · week of ${w.week.dayOfMonth} " +
-                                w.week.month.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault()),
-                            style = MaterialTheme.typography.labelMedium, color = TextSecondary
-                        )
-                    }
+        Column(Modifier.fillMaxWidth()) {
+            // a flat green tint behind the heading only: green still means the slip landed
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(WinGreen.copy(alpha = 0.12f)).padding(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("✓", style = MaterialTheme.typography.headlineMedium, color = WinGreen)
+                Spacer(Modifier.width(8.dp))
+                Column {
+                    Text(label, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                    Text(
+                        (if (w.source == Trends.SOURCE) "Best mix" else w.source) + " · Slip ${w.number} · week of ${w.week.dayOfMonth} " +
+                            w.week.month.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault()),
+                        style = MaterialTheme.typography.labelMedium, color = TextSecondary
+                    )
                 }
-                Spacer(Modifier.height(8.dp))
-                w.legs.take(3).forEach { e ->
-                    val home = e.homeDisplay.ifBlank { e.home }
-                    val away = e.awayDisplay.ifBlank { e.away }
-                    if (home.isBlank() && away.isBlank()) return@forEach
-                    val ok = marks[e.id]?.correct
-                    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text("$home v $away", style = MaterialTheme.typography.labelLarge, color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(com.predictengines.app.data.LiteLabels.clean(e.label.substringBefore(" · ")), style = MaterialTheme.typography.labelSmall, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        Text(if (ok == true) "✓" else if (ok == false) "✗" else "–", style = MaterialTheme.typography.titleMedium, color = if (ok == true) WinGreen else if (ok == false) LossRed else TextMuted)
-                    }
-                }
-                if (w.legs.size > 3) Text("+ ${w.legs.size - 3} more", style = MaterialTheme.typography.labelMedium, color = TextMuted, modifier = Modifier.padding(top = 2.dp))
             }
+            Spacer(Modifier.height(8.dp))
+            w.legs.take(3).forEach { e ->
+                val home = e.homeDisplay.ifBlank { e.home }
+                val away = e.awayDisplay.ifBlank { e.away }
+                if (home.isBlank() && away.isBlank()) return@forEach
+                val ok = marks[e.id]?.correct
+                Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("$home v $away", style = MaterialTheme.typography.labelLarge, color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(com.predictengines.app.data.LiteLabels.clean(e.label.substringBefore(" · ")), style = MaterialTheme.typography.labelSmall, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Text(if (ok == true) "✓" else if (ok == false) "✗" else "–", style = MaterialTheme.typography.titleMedium, color = if (ok == true) WinGreen else if (ok == false) LossRed else TextMuted)
+                }
+            }
+            if (w.legs.size > 3) Text("+ ${w.legs.size - 3} more", style = MaterialTheme.typography.labelMedium, color = TextMuted, modifier = Modifier.padding(top = 2.dp))
         }
     }
 }
@@ -260,7 +265,7 @@ private fun RecordStrip(insights: LiteInsights?) {
     AppCard {
         if (all == 0) {
             Text("Our record", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-            Text(if (insights == null) "One moment..." else "Builds up as games finish.", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+            Text(if (insights == null) "Loading…" else "No results yet", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
             return@AppCard
         }
         val pct = (100.0 * right / all).toFloat()
@@ -271,7 +276,7 @@ private fun RecordStrip(insights: LiteInsights?) {
         Row(verticalAlignment = Alignment.Bottom) {
             Text("${shown.toInt()}%", style = MaterialTheme.typography.headlineLarge, color = if (pct >= 65) WinGreen else if (pct < 50) LossRed else TextPrimary)
             Spacer(Modifier.width(10.dp))
-            Text("right in the last 4 weeks", style = MaterialTheme.typography.bodyMedium, color = TextSecondary, modifier = Modifier.padding(bottom = 6.dp))
+            Text("right · last 4 weeks", style = MaterialTheme.typography.bodyMedium, color = TextSecondary, modifier = Modifier.padding(bottom = 6.dp))
         }
         Spacer(Modifier.height(10.dp))
         LinearProgressIndicator(
@@ -351,22 +356,23 @@ internal fun LiteHomeScreen(
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(greeting(now.hour), style = MaterialTheme.typography.headlineLarge, color = TextPrimary, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                        Text(greeting(now.hour), style = MaterialTheme.typography.headlineMedium, color = TextPrimary, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                         ProBadge()
                     }
                     Text(
                         today.format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM", java.util.Locale.getDefault())) + " · 18+ · Bet responsibly",
-                        style = MaterialTheme.typography.labelMedium, color = TextSecondary, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                        style = MaterialTheme.typography.labelMedium, color = TextSecondary, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                     )
                 }
                 var searching by remember { mutableStateOf(false) }
-                IconButton(onClick = { searching = true }) { Icon(Icons.Outlined.Search, contentDescription = "Find a team", tint = TextSecondary) }
+                IconButton(onClick = { searching = true }, modifier = roundButton()) { Icon(Icons.Outlined.Search, contentDescription = "Find a team", tint = TextSecondary) }
                 if (searching) com.predictengines.app.ui.screens.TeamSearchDialog(state, onOpenPick, qualified.keys) { searching = false }
-                IconButton(onClick = onAbout) { Icon(Icons.Outlined.Settings, contentDescription = "About and settings", tint = TextSecondary) }
+                Spacer(Modifier.width(8.dp))
+                IconButton(onClick = onAbout, modifier = roundButton()) { Icon(Icons.Outlined.Settings, contentDescription = "About and settings", tint = TextSecondary) }
             }
         }
-        item { HomeBudgetCard(state) }
         item { TodayPredictionsSection(locked, todayPicks, onOpenPick, onSlips) }
+        item { HomeBudgetCard(state) }
         if (won.isNotEmpty()) {
             item { Appear(0) { SectionHeader("Slips that landed") } }
             item {
@@ -405,7 +411,7 @@ internal fun LiteHomeScreen(
         item {
             Appear(6) {
                 AppCard(title = "Build a Slip", onClick = onBuild) {
-                    PrimaryButton(text = "Start mixing", onClick = onBuild)
+                    PrimaryButton(text = "Start", onClick = onBuild, modifier = Modifier.semantics { contentDescription = "Start building a slip" })
                 }
             }
         }

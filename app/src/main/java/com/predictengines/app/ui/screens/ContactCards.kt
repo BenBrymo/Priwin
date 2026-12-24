@@ -1,5 +1,7 @@
 package com.predictengines.app.ui.screens
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -126,10 +128,9 @@ internal fun SurveyCard() {
     // already answered in an earlier visit: nothing to show
     if (hidden || (answer != null && !justAnswered)) return
     AppCard(
-        title = "Quick question",
-        subtitle = q.ask,
+        title = q.ask,
         trailing = {
-            TextButton(onClick = { hidden = true; prefs.edit().putBoolean("h_$week", true).apply() }) { Text("✕", color = TextMuted) }
+            TextButton(onClick = { hidden = true; prefs.edit().putBoolean("h_$week", true).apply() }) { Text("✕", color = TextMuted, modifier = Modifier.semantics { contentDescription = "Dismiss question" }) }
         }
     ) {
         if (answer == null) {
@@ -143,7 +144,7 @@ internal fun SurveyCard() {
                 }
             }
         } else {
-            Text("Thank you for your feedback!", style = MaterialTheme.typography.bodyMedium)
+            Text("Thanks!", style = MaterialTheme.typography.bodyMedium)
         }
     }
 }

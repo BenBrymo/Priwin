@@ -1,5 +1,6 @@
 package com.predictengines.app.ui.lite
 
+import com.predictengines.app.ui.components.CardTone
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -85,9 +86,9 @@ internal fun TodayPredictionsSection(locked: Boolean, rows: List<TodayRow>?, onO
         SectionHeader("Today's predictions", action = "All slips", onAction = onSlips)
         when {
             locked -> LockedNote()
-            all == null -> AppCard(title = "Getting today's picks ready...") {}
+            all == null -> AppCard(title = "Loading picks…") {}
             all.isEmpty() -> AppCard(title = "No picks for today") {
-                SecondaryButton(text = "See this week's slips", onClick = onSlips, modifier = Modifier.fillMaxWidth())
+                SecondaryButton(text = "View Slips", onClick = onSlips, modifier = Modifier.fillMaxWidth())
             }
             else -> {
                 AppCard {
@@ -105,7 +106,7 @@ internal fun TodayPredictionsSection(locked: Boolean, rows: List<TodayRow>?, onO
                     if (all.size > TODAY_SHOWN) {
                         RowDivider()
                         Text(
-                            "+ ${all.size - TODAY_SHOWN} more today in the slips",
+                            "+ ${all.size - TODAY_SHOWN} more",
                             style = MaterialTheme.typography.labelMedium, color = TextSecondary, modifier = Modifier.padding(top = Spacing.sm)
                         )
                     }
@@ -120,11 +121,11 @@ internal fun TodayPredictionsSection(locked: Boolean, rows: List<TodayRow>?, onO
 private fun LockedNote() {
     val premium = PremiumLite.isPremium()
     val cooking = PremiumLite.updating() || premium
-    AppCard {
+    AppCard(tone = CardTone.Raised) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
             Icon(Icons.Filled.Lock, contentDescription = null, tint = DrawAmber)
             Text(
-                if (cooking) "Slips are being cooked. Check back soon." else "Today's predictions open for everyone on Thursday.",
+                if (cooking) "Picks coming soon" else "Picks open Thursday",
                 style = MaterialTheme.typography.bodyMedium, color = TextPrimary, modifier = Modifier.weight(1f)
             )
         }
@@ -151,12 +152,12 @@ internal fun UpcomingFixturesSection(games: List<FixtureOverview.Game>?) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         SectionHeader("Upcoming fixtures")
         if (games == null) {
-            AppCard(title = "Getting the fixtures ready...") {}
+            AppCard(title = "Loading fixtures…") {}
             return@Column
         }
         val coming = remember(games, now) { FixtureOverview.window(games, now, FIXTURE_DAYS) }
         if (coming.isEmpty()) {
-            AppCard(title = "No fixtures in the next $FIXTURE_DAYS days") {}
+            AppCard(title = "No fixtures in $FIXTURE_DAYS days") {}
             return@Column
         }
         val shown = coming.take(FIXTURES_SHOWN) to coming.size
@@ -173,7 +174,7 @@ internal fun UpcomingFixturesSection(games: List<FixtureOverview.Game>?) {
             }
             if (shown.second > shown.first.size) {
                 Text(
-                    "Next ${shown.first.size} of ${shown.second} games in the coming $FIXTURE_DAYS days",
+                    "${shown.first.size} of ${shown.second} games",
                     style = MaterialTheme.typography.labelMedium, color = TextSecondary, modifier = Modifier.padding(top = Spacing.sm)
                 )
             }

@@ -56,8 +56,7 @@ fun IndomieHomeLink(onOpen: () -> Unit) {
     ) {
         IndomieImage(Modifier.size(44.dp))
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
-            Text("Enjoying the picks?", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
-            Text("Buy me Indomie", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+            Text("Buy me Indomie", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
         }
         Text("Open", style = MaterialTheme.typography.labelLarge, color = BrandPrimaryText)
     }

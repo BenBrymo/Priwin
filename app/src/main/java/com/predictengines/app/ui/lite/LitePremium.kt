@@ -1,5 +1,6 @@
 package com.predictengines.app.ui.lite
 
+import com.predictengines.app.ui.theme.BrandPrimary
 import com.predictengines.app.ui.theme.BrandPrimaryText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -274,7 +275,7 @@ fun LockedGate(modifier: Modifier = Modifier, compact: Boolean = false, content:
             ) {
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Icon(Icons.Filled.Lock, contentDescription = "Locked", tint = DrawAmber)
-                    if (cooking) Text("Slips are being cooked. Check back soon.", style = MaterialTheme.typography.bodyMedium, color = TextPrimary, modifier = Modifier.width(200.dp)) else if (synced) ThursdayCountdown(MaterialTheme.typography.titleMedium) else Text("Go online once", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+                    if (cooking) Text("Slips coming soon", style = MaterialTheme.typography.bodyMedium, color = TextPrimary) else if (synced) ThursdayCountdown(MaterialTheme.typography.titleMedium) else Text("Go online once", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
                 }
                 if (!PremiumLite.isPremium()) UnlockButton()
             } else Column(
@@ -322,7 +323,7 @@ private fun GlassCard(modifier: Modifier, sheen: androidx.compose.ui.graphics.Br
 @Composable
 fun ProBadge() {
     val ctx = LocalContext.current
-    if (PremiumLite.status(ctx) is PremiumLite.Status.Active) Box(Modifier.clip(RoundedCornerShape(50)).background(WinGreen).padding(horizontal = 8.dp, vertical = 2.dp)) {
+    if (PremiumLite.status(ctx) is PremiumLite.Status.Active) Box(Modifier.clip(RoundedCornerShape(50)).background(BrandPrimary).padding(horizontal = 8.dp, vertical = 2.dp)) {
         Text("PRO", style = MaterialTheme.typography.labelSmall, color = OnAccent)
     }
 }

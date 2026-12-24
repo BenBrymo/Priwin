@@ -1,5 +1,12 @@
 package com.predictengines.app.ui.lite
 
+import com.predictengines.app.ui.theme.ThemeMode
+import com.predictengines.app.ui.theme.DeepSpace
+import com.predictengines.app.ui.components.CardTone
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -62,10 +69,11 @@ internal fun HomeBudgetCard(state: AppUiState) {
     var dialog by remember { mutableIntStateOf(0) }
 
     if (plan == null) {
-        AppCard(
-            title = "Weekly budget"
-        ) {
-            PrimaryButton(text = "Set up my plan", onClick = { dialog = 1 }, modifier = Modifier.fillMaxWidth())
+        AppCard(title = "Weekly budget", tone = CardTone.Raised) {
+            PrimaryButton(
+                text = "Set Up", onClick = { dialog = 1 },
+                modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Set up stake plan" }
+            )
         }
     } else {
         val today = rememberToday()
@@ -74,56 +82,64 @@ internal fun HomeBudgetCard(state: AppUiState) {
         val frac = if (plan.weekly > 0) (r.spentWeek / plan.weekly).coerceIn(0.0, 1.0).toFloat() else 0f
         AppCard(
             title = "Weekly budget",
-            subtitle = "Monday ${day(r.weekStart)} to Sunday ${day(r.weekStart.plusDays(6))}",
-            trailing = { TextButton(onClick = { dialog = 2 }) { Text("My plan", color = BrandPrimaryText, style = MaterialTheme.typography.labelLarge) } }
+            subtitle = "${day(r.weekStart)} – ${day(r.weekStart.plusDays(6))}",
+            tone = CardTone.Raised,
+            trailing = { TextButton(onClick = { dialog = 2 }) { Text("Stake Plan", color = BrandPrimaryText, style = MaterialTheme.typography.labelLarge) } }
         ) {
             Text(money(plan.weekly), style = MaterialTheme.typography.headlineLarge, color = TextPrimary, maxLines = 1)
             Text(
-                "${plan.perWeek} ${if (plan.perWeek == 1) "slip" else "slips"} a week × ${money(plan.usual)}",
+                "${plan.perWeek} ${if (plan.perWeek == 1) "slip" else "slips"} × ${money(plan.usual)}",
                 style = MaterialTheme.typography.labelMedium, color = TextSecondary
             )
             Spacer(Modifier.height(Spacing.md))
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                StatTile("Used", money(r.spentWeek), Modifier.weight(1f), supporting = "bets added this week")
+            val used: @Composable (Modifier) -> Unit = { m -> StatTile("Used", money(r.spentWeek), m) }
+            val left: @Composable (Modifier) -> Unit = { m ->
                 StatTile(
-                    "Left", money(r.leftWeek), Modifier.weight(1f),
-                    supporting = if (over) "Over budget" else "of this week's budget",
+                    "Left", money(r.leftWeek), m,
+                    supporting = if (over) "Over budget" else null,
                     valueColor = if (over) StatusWarningText else TextPrimary
                 )
+            }
+            // at large text sizes the two figures stack, so no amount is cut off
+            if (LocalDensity.current.fontScale > 1.3f) {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    used(Modifier.fillMaxWidth())
+                    left(Modifier.fillMaxWidth())
+                }
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                    used(Modifier.weight(1f))
+                    left(Modifier.weight(1f))
+                }
             }
             Spacer(Modifier.height(Spacing.md))
             LinearProgressIndicator(
                 progress = { frac },
                 modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)),
-                color = if (over) StatusWarningText else BrandPrimary, trackColor = OutlineSubtle
+                color = if (over) StatusWarningText else BrandPrimary,
+                trackColor = if (ThemeMode.isLight) OutlineSubtle else DeepSpace
             )
             Spacer(Modifier.height(Spacing.md))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("In running bets", style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
-                    Text("Waiting for results. Information only, never taken off again.", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+                    Text("Not deducted again", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
                 }
                 Text(money(r.runningStake), style = MaterialTheme.typography.titleMedium, color = TextPrimary, modifier = Modifier.padding(start = Spacing.sm))
             }
-            Spacer(Modifier.height(Spacing.md))
-            if (r.plPeriodCount > 0) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Settled profit / loss", style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
-                        Text(
-                            "This plan so far, from ${r.plPeriodCount} settled ${if (r.plPeriodCount == 1) "bet" else "bets"} with a stake. Wins count when odds are entered.",
-                            style = MaterialTheme.typography.labelMedium, color = TextSecondary
-                        )
-                    }
+            HorizontalDivider(Modifier.padding(vertical = Spacing.md), color = OutlineSubtle)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Profit / loss", style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
                     Text(
-                        signedMoney(r.plPeriod), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = Spacing.sm),
-                        color = if (r.plPeriod > 0) StatusSuccessText else if (r.plPeriod < 0) StatusDangerText else TextPrimary
+                        if (r.plPeriodCount > 0) "This plan · ${r.plPeriodCount} settled ${if (r.plPeriodCount == 1) "bet" else "bets"}"
+                        else "Add stake and odds to bets",
+                        style = MaterialTheme.typography.labelMedium, color = TextSecondary
                     )
                 }
-            } else {
-                Text(
-                    "Settled profit or loss shows here once a bet with a stake is settled (wins also need odds).",
-                    style = MaterialTheme.typography.labelMedium, color = TextSecondary
+                if (r.plPeriodCount > 0) Text(
+                    signedMoney(r.plPeriod), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = Spacing.sm),
+                    color = if (r.plPeriod > 0) StatusSuccessText else if (r.plPeriod < 0) StatusDangerText else TextPrimary
                 )
             }
         }
