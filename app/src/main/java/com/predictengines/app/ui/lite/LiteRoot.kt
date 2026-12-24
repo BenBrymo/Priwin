@@ -88,7 +88,9 @@ private enum class LiteTab(val label: String, val icon: ImageVector, val iconOff
     BUILD("Build", Icons.Filled.Shuffle, Icons.Outlined.Shuffle),
     BETS("Bets", Icons.Filled.Bookmarks, Icons.Outlined.Bookmarks),
     LEAGUES("Leagues", Icons.Filled.SportsSoccer, Icons.Outlined.SportsSoccer),
-    ABOUT("Settings", Icons.Filled.Settings, Icons.Outlined.Settings)
+    ABOUT("Settings", Icons.Filled.Settings, Icons.Outlined.Settings),
+    // added last so the saved place of every older tab stays the same
+    STATS("Stats", Icons.Filled.Assessment, Icons.Outlined.Assessment)
 }
 
 private fun ageConfirmed(ctx: Context) = ctx.getSharedPreferences("lite", Context.MODE_PRIVATE).getBoolean("age_ok", false)
@@ -233,6 +235,7 @@ fun LiteRoot(vm: AppViewModel) {
                                     onSaveScores = vm::saveScores,
                                     scoreHints = vm::scoreHints
                                 )
+                                LiteTab.STATS -> TrackRecordScreen(state)
                                 LiteTab.ABOUT -> LiteSettingsScreen(state, onCheck = { vm.updatePack(manual = true) })
                             }
                         }
