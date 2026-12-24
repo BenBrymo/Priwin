@@ -2,6 +2,9 @@
 
 package com.predictengines.app.ui.screens
 
+import com.predictengines.app.ui.theme.SurfaceSecondary
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.material3.HorizontalDivider
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -60,10 +63,8 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
 import com.predictengines.app.data.Bet
-import com.predictengines.app.ui.components.AppCard
 import com.predictengines.app.ui.components.PillChip
 import com.predictengines.app.ui.components.PrimaryButton
-import com.predictengines.app.ui.components.StatTile
 import com.predictengines.app.ui.theme.BrandGradient
 import com.predictengines.app.ui.theme.BrandPrimary
 import com.predictengines.app.ui.theme.BrandPrimaryText
@@ -127,15 +128,27 @@ private fun Big(text: String, color: Color) = Text(
     fontWeight = FontWeight.Black, color = color
 )
 
+/** A warning sits straight on the page: the icon and the colour are enough, no box. */
 @Composable
 private fun Note(text: String, color: Color) {
-    AppCard {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            Icon(Icons.Filled.Warning, contentDescription = null, tint = color)
-            Text(text, style = MaterialTheme.typography.bodyMedium, color = color, modifier = Modifier.weight(1f))
-        }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+        Icon(Icons.Filled.Warning, contentDescription = null, tint = color)
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = color, modifier = Modifier.weight(1f))
     }
 }
+
+/** A supporting figure on the page itself: lighter than the hero, with no card or outline. */
+@Composable
+private fun Figure(label: String, value: String, modifier: Modifier = Modifier, supporting: String? = null, valueColor: Color = TextPrimary) {
+    Column(modifier.semantics(mergeDescendants = true) { }) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+        Text(value, style = MaterialTheme.typography.headlineMedium, color = valueColor)
+        if (supporting != null) Text(supporting, style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+    }
+}
+
+@Composable
+private fun Separator() = HorizontalDivider(color = OutlineSubtle)
 
 /** Two figures side by side, stacked when the text is large or an amount is long. */
 @Composable
@@ -305,8 +318,8 @@ private fun ColumnScope.Summary(
                 }
                 TilePair(
                     fmt(period).length,
-                    { m -> StatTile("1 week", fmt(weekly), m, supporting = "$perWeek × ${fmt(usual)}") },
-                    { m -> StatTile("$weeks weeks", fmt(period), m, supporting = "${fmt(weekly)} × $weeks") }
+                    { m -> Figure("1 week", fmt(weekly), m, supporting = "$perWeek × ${fmt(usual)}") },
+                    { m -> Figure("$weeks weeks", fmt(period), m, supporting = "${fmt(weekly)} × $weeks") }
                 )
             }
             2 -> Page {
@@ -315,42 +328,48 @@ private fun ColumnScope.Summary(
                     Big(fmt(spentWeek), White)
                 }
                 val frac = if (weekly > 0) (spentWeek / weekly).coerceIn(0.0, 1.0).toFloat() else 0f
-                val usedUp = spentWeek >= weekly
-                AppCard {
+                Column {
                     Box(
                         Modifier.fillMaxWidth().height(14.dp).clip(RoundedCornerShape(7.dp))
-                            .background(if (ThemeMode.isLight) OutlineSubtle else DeepSpace)
+                            .background(if (ThemeMode.isLight) OutlineSubtle else SurfaceSecondary)
                             .clearAndSetSemantics { contentDescription = "Used ${fmt(spentWeek)} of ${fmt(weekly)}" }
                     ) {
-                        Box(Modifier.fillMaxWidth(frac).fillMaxHeight().clip(RoundedCornerShape(7.dp)).background(if (usedUp) StatusWarningText else BrandPrimary))
+                        Box(Modifier.fillMaxWidth(frac).fillMaxHeight().clip(RoundedCornerShape(7.dp)).background(BrandPrimary))
                     }
                     Text("of ${fmt(weekly)}", style = MaterialTheme.typography.labelMedium, color = TextSecondary, modifier = Modifier.padding(top = Spacing.sm))
                 }
+                Separator()
                 TilePair(
                     maxOf(fmt(r.leftWeek).length, fmt(r.leftPeriod).length),
-                    { m -> StatTile("Left this week", fmt(r.leftWeek), m) },
-                    { m -> StatTile("Left in plan", fmt(r.leftPeriod), m) }
+                    { m -> Figure("Left this week", fmt(r.leftWeek), m) },
+                    { m -> Figure("Left in plan", fmt(r.leftPeriod), m) }
                 )
-                if (usedUp) Note("Weekly budget used. Next slips start Monday.", StatusWarningText)
+                if (spentWeek >= weekly) Note("Weekly budget used. Next slips start Monday.", StatusWarningText)
                 if (spentPeriod > period) Note("Over plan budget", StatusDangerText)
                 if (over > 0) Note("$over ${if (over == 1) "bet" else "bets"} above your stake", StatusWarningText)
             }
             3 -> Page {
-                AppCard {
+                // neutral and borderless, so the green or red figure reads clearly
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(SurfaceSecondary)
+                        .padding(horizontal = Spacing.xl, vertical = Spacing.xxl)
+                ) {
                     Text("Profit / loss · this plan", style = MaterialTheme.typography.titleMedium, color = TextSecondary)
                     Big(signed(plPeriod), amountColor(plPeriod, TextPrimary, StatusSuccessText, StatusDangerText))
                 }
-                StatTile("This week", signed(plWeek), Modifier.fillMaxWidth(), valueColor = amountColor(plWeek, TextPrimary, StatusSuccessText, StatusDangerText))
+                Separator()
+                Figure("This week", signed(plWeek), valueColor = amountColor(plWeek, TextPrimary, StatusSuccessText, StatusDangerText))
             }
             else -> Page {
                 Hero {
                     HeroLabel("Your rule")
                     Text("Same stake every slip. Never raise it to win back a loss.", style = MaterialTheme.typography.headlineMedium, color = White)
                 }
-                AppCard {
+                Column {
                     Text("Break even: odds 1.5 must win 2 in 3 · odds 2.0 must win 1 in 2.", style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
                     Text("Only bet money you can afford to lose. Bet responsibly.", style = MaterialTheme.typography.bodyMedium, color = BrandPrimaryText, modifier = Modifier.padding(top = Spacing.sm))
                 }
+                Separator()
                 PrimaryButton(text = "Change Plan", onClick = onChange, modifier = Modifier.fillMaxWidth())
                 TextButton(onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text("Done", color = TextSecondary) }
             }
@@ -379,8 +398,6 @@ fun StakePlanPrompt(state: AppUiState) {
 @Composable
 fun StakePlanButton(state: AppUiState) {
     var open by remember { mutableStateOf(false) }
-    AppCard {
-        PrimaryButton(text = "Stake Plan", onClick = { open = true }, modifier = Modifier.fillMaxWidth())
-    }
+    PrimaryButton(text = "Stake Plan", onClick = { open = true }, modifier = Modifier.fillMaxWidth())
     if (open) StakeWrappedDialog(state, startSetup = false, onClose = { open = false })
 }

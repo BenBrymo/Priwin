@@ -221,7 +221,11 @@ private fun WonTile(w: Slips.WonSlip, marks: Map<String, com.predictengines.app.
     val scale by animateFloatAsState(if (pop) 1f else 0.85f, spring(dampingRatio = 0.6f, stiffness = 260f), label = "wonScale")
     val alpha by animateFloatAsState(if (pop) 1f else 0f, tween(300), label = "wonAlpha")
     val label = if (w.right == w.size) "All ${w.size} landed" else "${w.right} of ${w.size} landed"
-    AppCard(modifier = Modifier.width(280.dp).graphicsLayer { scaleX = scale; scaleY = scale; this.alpha = alpha }) {
+    // no card outline or shadow: a faint tonal fill is all that sets one slip apart from the next
+    Box(
+        Modifier.width(280.dp).graphicsLayer { scaleX = scale; scaleY = scale; this.alpha = alpha }
+            .clip(RoundedCornerShape(14.dp)).background(if (ThemeMode.isLight) SurfaceSecondary else CardSurface).padding(16.dp)
+    ) {
         Column(Modifier.fillMaxWidth()) {
             // a flat green tint behind the heading only: green still means the slip landed
             Row(
