@@ -1,5 +1,7 @@
 package com.predictengines.app.ui.lite
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material3.HorizontalDivider
 import com.predictengines.app.ui.theme.ThemeMode
 import com.predictengines.app.ui.theme.SurfaceSecondary
 import androidx.compose.ui.semantics.semantics
@@ -147,18 +149,12 @@ private fun PickTile(p: TopPick, onClick: () -> Unit) {
 /** One list in the slips panel: its picture, and its first slip if it has one this week. */
 internal class SlipTileData(val label: String, val image: Int, val slip: Slips.Slip?)
 
-/** "This week's slips" as a dark panel: title and "All" on top, then square picture tiles to swipe through. */
+/** "This week's slips" on the page itself: heading and "All", then square picture tiles to swipe through. */
 @Composable
 private fun SlipsPanel(tiles: List<SlipTileData>, onSlips: () -> Unit, onSoon: (SlipTileData) -> Unit) {
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(SurfaceSecondary)
-            .border(1.dp, OutlineSubtle, RoundedCornerShape(14.dp)).padding(top = 12.dp, bottom = 14.dp)
-    ) {
-        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("This week's slips", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = TextPrimary, modifier = Modifier.weight(1f))
-            TextButton(onClick = onSlips) { Text("All", color = BrandPrimaryText, fontWeight = FontWeight.Bold) }
-        }
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(horizontal = 16.dp)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionHeader("This week's slips", action = "All", onAction = onSlips)
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(end = 16.dp)) {
             items(tiles, key = { it.label }) { t -> SlipTileSquare(t, if (t.slip != null) onSlips else ({ onSoon(t) })) }
         }
     }
@@ -266,11 +262,11 @@ private fun WonTile(w: Slips.WonSlip, marks: Map<String, com.predictengines.app.
 @Composable
 private fun RecordStrip(insights: LiteInsights?) {
     val (right, all) = insights?.record ?: (0 to 0)
-    AppCard {
+    Column(Modifier.fillMaxWidth()) {
         if (all == 0) {
             Text("Our record", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
             Text(if (insights == null) "Loading…" else "No results yet", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
-            return@AppCard
+            return@Column
         }
         val pct = (100.0 * right / all).toFloat()
         val firstPlay = remember { Played.first("record") }
@@ -414,12 +410,16 @@ internal fun LiteHomeScreen(
         }
         item {
             Appear(6) {
-                AppCard(title = "Build a Slip", onClick = onBuild) {
+                Column(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onBuild), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    HorizontalDivider(color = OutlineSubtle)
+                    SectionHeader("Build a Slip")
                     PrimaryButton(text = "Start", onClick = onBuild, modifier = Modifier.semantics { contentDescription = "Start building a slip" })
                 }
             }
         }
+        item { HorizontalDivider(color = OutlineSubtle) }
         item { UpcomingFixturesSection(games) }
+        item { HorizontalDivider(color = OutlineSubtle) }
         item { Appear(8) { SectionHeader("Track record") } }
         item { Appear(9) { RecordStrip(insights) } }
         item { com.predictengines.app.ui.screens.SurveyCard() }

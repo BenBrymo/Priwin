@@ -1,5 +1,6 @@
 package com.predictengines.app.ui.lite
 
+import androidx.compose.ui.graphics.Color
 import com.predictengines.app.ui.theme.ThemeMode
 import com.predictengines.app.ui.theme.DeepSpace
 import com.predictengines.app.ui.components.CardTone
@@ -33,7 +34,6 @@ import com.predictengines.app.data.StakeBudget
 import com.predictengines.app.data.StakePlanStore
 import com.predictengines.app.ui.components.AppCard
 import com.predictengines.app.ui.components.PrimaryButton
-import com.predictengines.app.ui.components.StatTile
 import com.predictengines.app.ui.screens.StakeWrappedDialog
 import com.predictengines.app.ui.theme.BrandPrimary
 import com.predictengines.app.ui.theme.BrandPrimaryText
@@ -55,6 +55,16 @@ private fun money(v: Double): String = if (v == Math.rint(v)) String.format(Loca
 private fun signedMoney(v: Double): String = (if (v > 0) "+" else "") + money(v)
 
 private fun day(d: LocalDate): String = d.format(DateTimeFormatter.ofPattern("d MMM", Locale.getDefault()))
+
+/** A figure inside the budget card, with no box of its own. */
+@Composable
+private fun BudgetFigure(label: String, value: String, modifier: Modifier = Modifier, supporting: String? = null, valueColor: Color = TextPrimary) {
+    Column(modifier.semantics(mergeDescendants = true) { }) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = TextSecondary, maxLines = 1)
+        Text(value, style = MaterialTheme.typography.headlineMedium, color = valueColor, maxLines = 1)
+        if (supporting != null) Text(supporting, style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+    }
+}
 
 /**
  * The weekly budget from the user's stake plan. This is a spending plan, not a balance: it only knows the stakes entered on
@@ -92,9 +102,9 @@ internal fun HomeBudgetCard(state: AppUiState) {
                 style = MaterialTheme.typography.labelMedium, color = TextSecondary
             )
             Spacer(Modifier.height(Spacing.md))
-            val used: @Composable (Modifier) -> Unit = { m -> StatTile("Used", money(r.spentWeek), m) }
+            val used: @Composable (Modifier) -> Unit = { m -> BudgetFigure("Used", money(r.spentWeek), m) }
             val left: @Composable (Modifier) -> Unit = { m ->
-                StatTile(
+                BudgetFigure(
                     "Left", money(r.leftWeek), m,
                     supporting = if (over) "Over budget" else null,
                     valueColor = if (over) StatusWarningText else TextPrimary

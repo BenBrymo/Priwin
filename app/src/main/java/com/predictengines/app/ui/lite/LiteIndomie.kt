@@ -1,5 +1,7 @@
 package com.predictengines.app.ui.lite
 
+import com.predictengines.app.ui.theme.OutlineSubtle
+import androidx.compose.material3.HorizontalDivider
 import com.predictengines.app.ui.theme.BrandPrimaryText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -50,15 +52,18 @@ fun IndomieImage(modifier: Modifier = Modifier) {
 fun IndomieHomeLink(onOpen: () -> Unit) {
     val ctx = LocalContext.current
     if (!Support.visible(ctx)) return
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(CardSurface).clickable(onClick = onOpen).padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-    ) {
-        IndomieImage(Modifier.size(44.dp))
-        Column(Modifier.weight(1f).padding(start = 12.dp)) {
-            Text("Buy me Indomie", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
+    Column {
+        HorizontalDivider(color = OutlineSubtle)
+        Row(
+            Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(vertical = 8.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+        ) {
+            IndomieImage(Modifier.size(44.dp))
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                Text("Buy me Indomie", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
+            }
+            Text("Open", style = MaterialTheme.typography.labelLarge, color = BrandPrimaryText)
         }
-        Text("Open", style = MaterialTheme.typography.labelLarge, color = BrandPrimaryText)
     }
 }
 

@@ -1,5 +1,9 @@
 package com.predictengines.app.ui.screens
 
+import com.predictengines.app.ui.theme.TextPrimary
+import androidx.compose.ui.semantics.heading
+import com.predictengines.app.ui.theme.OutlineSubtle
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import android.content.ClipData
@@ -127,12 +131,12 @@ internal fun SurveyCard() {
     }
     // already answered in an earlier visit: nothing to show
     if (hidden || (answer != null && !justAnswered)) return
-    AppCard(
-        title = q.ask,
-        trailing = {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        HorizontalDivider(color = OutlineSubtle)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(q.ask, style = MaterialTheme.typography.titleMedium, color = TextPrimary, modifier = Modifier.weight(1f).semantics { heading() })
             TextButton(onClick = { hidden = true; prefs.edit().putBoolean("h_$week", true).apply() }) { Text("✕", color = TextMuted, modifier = Modifier.semantics { contentDescription = "Dismiss question" }) }
         }
-    ) {
         if (answer == null) {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(q.answers) { a ->
@@ -144,7 +148,7 @@ internal fun SurveyCard() {
                 }
             }
         } else {
-            Text("Thanks!", style = MaterialTheme.typography.bodyMedium)
+            Text("Thanks!", style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
         }
     }
 }

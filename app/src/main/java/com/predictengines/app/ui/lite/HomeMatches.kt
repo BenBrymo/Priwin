@@ -1,6 +1,5 @@
 package com.predictengines.app.ui.lite
 
-import com.predictengines.app.ui.components.CardTone
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -86,8 +85,9 @@ internal fun TodayPredictionsSection(locked: Boolean, rows: List<TodayRow>?, onO
         SectionHeader("Today's predictions", action = "All slips", onAction = onSlips)
         when {
             locked -> LockedNote()
-            all == null -> AppCard(title = "Loading picks…") {}
-            all.isEmpty() -> AppCard(title = "No picks for today") {
+            all == null -> Text("Loading picks…", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+            all.isEmpty() -> {
+                Text("No picks for today", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
                 SecondaryButton(text = "View Slips", onClick = onSlips, modifier = Modifier.fillMaxWidth())
             }
             else -> {
@@ -121,7 +121,7 @@ internal fun TodayPredictionsSection(locked: Boolean, rows: List<TodayRow>?, onO
 private fun LockedNote() {
     val premium = PremiumLite.isPremium()
     val cooking = PremiumLite.updating() || premium
-    AppCard(tone = CardTone.Raised) {
+    Column(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
             Icon(Icons.Filled.Lock, contentDescription = null, tint = DrawAmber)
             Text(
@@ -152,17 +152,17 @@ internal fun UpcomingFixturesSection(games: List<FixtureOverview.Game>?) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         SectionHeader("Upcoming fixtures")
         if (games == null) {
-            AppCard(title = "Loading fixtures…") {}
+            Text("Loading fixtures…", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
             return@Column
         }
         val coming = remember(games, now) { FixtureOverview.window(games, now, FIXTURE_DAYS) }
         if (coming.isEmpty()) {
-            AppCard(title = "No fixtures in $FIXTURE_DAYS days") {}
+            Text("No fixtures in $FIXTURE_DAYS days", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
             return@Column
         }
         val shown = coming.take(FIXTURES_SHOWN) to coming.size
         val today = now.toLocalDate()
-        AppCard {
+        Column(Modifier.fillMaxWidth()) {
             var lastDay: LocalDate? = null
             shown.first.forEachIndexed { i, g ->
                 if (g.day != lastDay) {
