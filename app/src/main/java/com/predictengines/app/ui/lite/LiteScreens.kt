@@ -1,5 +1,8 @@
 package com.predictengines.app.ui.lite
 
+import com.predictengines.app.ui.components.CardTone
+import com.predictengines.app.ui.theme.OutlineSubtle
+import androidx.compose.material3.HorizontalDivider
 import com.predictengines.app.ui.screens.legChance
 import com.predictengines.app.ui.screens.flexItems
 import androidx.compose.foundation.layout.Arrangement
@@ -201,39 +204,31 @@ fun LiteSlipsScreen(state: AppUiState, insights: LiteInsights?, onOpenPick: (Top
         if (source == com.predictengines.app.data.ListPicksStore.HANDICAP && com.predictengines.app.data.PremiumLite.useEarly()) item {
             AppCard(
                 title = "Early picks · Part 1",
-                subtitle = "${ranked.size} games, each team's first game of the week. The full list comes on Thursday.",
-                accentColor = WinGreen
+                subtitle = "${ranked.size} games · first game per team · full list Thursday",
+                accentColor = WinGreen,
+                tone = CardTone.Raised
             ) {}
         }
         if (lists.size > 1) item {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                itemsIndexed(lists) { i, l -> PillChip(text = l.first, selected = i == sel.coerceIn(0, lists.lastIndex), onClick = { sel = i }) }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    itemsIndexed(lists) { i, l -> PillChip(text = l.first, selected = i == sel.coerceIn(0, lists.lastIndex), onClick = { sel = i }) }
+                }
+                HorizontalDivider(color = OutlineSubtle)
             }
         }
         if (lists.isEmpty()) {
             item {
-                AppCard(
-                    title = if (state.topPicksLoading || insights == null) "Getting the picks ready..." else "No slips right now",
-                    subtitle = if (state.topPicksLoading || insights == null) "One moment..." else "No slip meets our standard this week. Check back after the next update.",
-                    accentColor = IndigoPrimary
-                ) {}
+                if (state.topPicksLoading || insights == null) LiteSlipsMessage("Getting the picks ready...", "One moment...")
+                else LiteSlipsMessage("No slips right now", "Check back after the next update.")
             }
         } else if (ranked.isEmpty()) {
             item {
-                AppCard(
-                    title = if (state.topPicksLoading) "Getting the picks ready..." else "No slip is ready yet",
-                    subtitle = if (state.topPicksLoading) "One moment..."
-                    else "Nothing here yet. Try another list.",
-                    accentColor = IndigoPrimary
-                ) {}
+                if (state.topPicksLoading) LiteSlipsMessage("Getting the picks ready...", "One moment...")
+                else LiteSlipsMessage("No slip is ready yet", "Try another list.")
             }
         } else {
-            if (unproven) item {
-                AppCard(
-                    title = com.predictengines.app.data.LiteLists.TAG,
-                    accentColor = DrawAmber
-                ) {}
-            }
+            if (unproven) item { LiteSlipsWarning(com.predictengines.app.data.LiteLists.TAG) }
             flexItems("lite_flex_$source", ranked, source, source, state, flexHistory, onOpenPick)
         }
     }

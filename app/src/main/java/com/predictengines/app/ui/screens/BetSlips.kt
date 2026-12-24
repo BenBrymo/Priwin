@@ -1,16 +1,19 @@
 @file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 package com.predictengines.app.ui.screens
 
+import com.predictengines.app.ui.theme.StatusWarningText
+import com.predictengines.app.ui.theme.StatusSuccessText
+import com.predictengines.app.ui.theme.StatusDangerText
+import com.predictengines.app.ui.theme.BrandPrimaryText
+import com.predictengines.app.ui.lite.LiteSlipHeader
+import com.predictengines.app.ui.components.RowDivider
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.background
-import androidx.compose.ui.zIndex
-import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import kotlinx.coroutines.launch
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -186,7 +189,7 @@ internal fun LazyListScope.flexItems(
             }
             TextButton(enabled = !state.listsRefreshing, onClick = { com.predictengines.app.data.ListRefresh.run?.invoke() }) { Text(if (state.listsRefreshing) "Refreshing…" else "Refresh all weeks ⟳", color = TextMuted) }
         }
-        TextButton(onClick = { foldKeys.forEach { SlipFold.set(foldCtx2, it, !allHidden) } }) { Text(if (allHidden) "Show all slips ▼" else "Hide all slips ▲", color = TextMuted) }
+        if (!com.predictengines.app.BuildConfig.LITE) TextButton(onClick = { foldKeys.forEach { SlipFold.set(foldCtx2, it, !allHidden) } }) { Text(if (allHidden) "Show all slips ▼" else "Hide all slips ▲", color = TextMuted) }
         if (!com.predictengines.app.BuildConfig.LITE) {
             // games of this list that are played but have no result: the list's record is not final until they are added
             val needing = shownLegs.map { it.pick }.filter { tp ->
@@ -215,10 +218,10 @@ internal fun LazyListScope.flexItems(
             val keysNow = arranged.map { p -> p.map { com.predictengines.app.data.SlipLayout.keyOf(it.pick) } }
             androidx.compose.runtime.SideEffect { com.predictengines.app.data.SlipSharing.sync(source, week, keysNow) }
         }
-        AppCard(
+        if (com.predictengines.app.BuildConfig.LITE) com.predictengines.app.ui.lite.LiteFlexHead(allHidden) { foldKeys.forEach { SlipFold.set(foldCtx2, it, !allHidden) } }
+        else AppCard(
             title = "Flex plan",
             subtitle = when {
-                com.predictengines.app.BuildConfig.LITE -> "A flex lets a slip still win when a few of its games lose. Each slip shows its own flex number."
                 flex == null -> "Not enough record yet to suggest a flex for this list. Set one below."
                 mine != null -> "Your flex $mine on every slip: a slip still wins when $mine or fewer of its games lose" + (if (suggested != null) " (suggested $suggested)" else "")
                 rate != null -> "The flex grows with the slip size, from this list's ${Math.round(rate * 100)}% hit rate: " +
@@ -412,6 +415,14 @@ private fun BetSlipCard(slip: Slips.Slip, source: String, state: AppUiState, onO
         slip.chance != null -> "All ${slip.legs.size} land: about ${pct(slip.chance!!)}"
         else -> "No record yet for these picks, so no chance can be worked out"
     }
+    // Priwin Picks uses the text colours that stay readable in both themes; Priwin keeps its own
+    val lite = com.predictengines.app.BuildConfig.LITE
+    val good = if (lite) StatusSuccessText else WinGreen
+    val bad = if (lite) StatusDangerText else LossRed
+    val caution = if (lite) StatusWarningText else DrawAmber
+    val action = if (lite) BrandPrimaryText else WinGreen
+    val heading = titleOverride ?: ("Slip ${slip.number} · ${slip.legs.size} ${if (slip.legs.size == 1) "pick" else "picks"}" + if (slip.isShort) " (short slip)" else "")
+    val dot = if (flex != null) (if (wrong > flex) LossRed else WinGreen) else if (wrong > 0) LossRed else WinGreen
     val bets = LocalBetActions.current
     val haptic = LocalHapticFeedback.current
     val oddsKey = remember(slip, source) { com.predictengines.app.data.SlipOdds.keyOf(source, slip.legs.map { it.pick }) }
@@ -438,14 +449,9 @@ private fun BetSlipCard(slip: Slips.Slip, source: String, state: AppUiState, onO
             detectTapGestures(onLongPress = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); bets.toggle(bet) })
         }).bringIntoViewRequester(topRequester)
     ) {
-    if (com.predictengines.app.BuildConfig.LITE && flex != null) FlexTag(flex, Modifier.align(Alignment.TopEnd).offset(x = (-10).dp, y = (-8).dp).zIndex(1f))
-    AppCard(
-        title = titleOverride ?: ("Slip ${slip.number} · ${slip.legs.size} ${if (slip.legs.size == 1) "pick" else "picks"}" + if (slip.isShort) " (short slip)" else ""),
-        subtitle = subtitle.ifBlank { null },
-        accentColor = if (flex != null) (if (wrong > flex) LossRed else WinGreen) else if (wrong > 0) LossRed else WinGreen
-    ) {
+    val body: @Composable ColumnScope.() -> Unit = {
         // the hide / show button stays at the top of the slip in both states, so the slip does not jump away when it folds
-        TextButton(onClick = { SlipFold.set(foldCtx, foldKey, !hidden) }) { Text(if (hidden) "Show slip ▼" else "Hide slip ▲", color = TextMuted) }
+        if (!lite) TextButton(onClick = { SlipFold.set(foldCtx, foldKey, !hidden) }) { Text(if (hidden) "Show slip ▼" else "Hide slip ▲", color = TextMuted) }
         if (!hidden && slip.legs.size >= 6) androidx.compose.material3.OutlinedTextField(
             value = query, onValueChange = { query = it.take(30) }, singleLine = true,
             label = { Text("Search a game in this slip") }, modifier = Modifier.fillMaxWidth(),
@@ -458,6 +464,7 @@ private fun BetSlipCard(slip: Slips.Slip, source: String, state: AppUiState, onO
             val gid = com.predictengines.app.data.ListChoices.id(source, tp)
             val edited = !com.predictengines.app.BuildConfig.LITE && gid in com.predictengines.app.data.ListChoices.pending
             val shownLabel = if (edited) state.listChoices[gid]?.let { k -> com.predictengines.app.data.ListChoices.apply(source, tp, k)?.pick?.label } ?: tp.pick.label else tp.pick.label
+            if (lite) RowDivider()
             Row(
                 Modifier.fillMaxWidth().clickable { onOpen(tp) }.padding(vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -465,7 +472,7 @@ private fun BetSlipCard(slip: Slips.Slip, source: String, state: AppUiState, onO
                 Text("#${leg.rank}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = TextMuted, modifier = Modifier.width(40.dp))
                 Column(Modifier.weight(1f)) {
                     Text("${tp.homeDisplay} v ${tp.awayDisplay}", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
-                    Text(com.predictengines.app.data.LiteLabels.clean(shownLabel.substringBefore(" · ")), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = WinGreen)
+                    Text(com.predictengines.app.data.LiteLabels.clean(shownLabel.substringBefore(" · ")), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = if (lite) BrandPrimaryText else WinGreen)
                     EditTimeButton(tp.leagueId, tp.date, tp.homeDisplay, tp.awayDisplay, tp.time, small = true, mHome = tp.home, mAway = tp.away)
                     if (edited) Text("edited · list re-ranks when you press Finished picks edit", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = DrawAmber)
                     // Korners: the record behind the pick (e.g. 7/10), so it can be checked against the team's past games
@@ -485,12 +492,12 @@ private fun BetSlipCard(slip: Slips.Slip, source: String, state: AppUiState, onO
                         val rctx = androidx.compose.ui.platform.LocalContext.current
                         val rt = com.predictengines.app.data.ResultText.text(rctx, state.extras, tp.leagueId, tp.date, tp.home, tp.away, tp.pick.key)
                         Column(horizontalAlignment = Alignment.End) {
-                            Text(if (c == true) "✓" else "✗", style = MaterialTheme.typography.titleLarge, color = if (c == true) WinGreen else LossRed)
+                            Text(if (c == true) "✓" else "✗", style = MaterialTheme.typography.titleLarge, color = if (c == true) good else bad)
                             if (rt != null) Text(rt, style = MaterialTheme.typography.labelSmall, color = TextMuted)
                         }
                     }
                     DateUtils.hasStarted(tp.date, tp.time) && !DateUtils.isPlayed(tp.date, tp.time) && com.predictengines.app.BuildConfig.LITE -> Text("Not available", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = TextMuted)
-                    DateUtils.isPlayed(tp.date, tp.time) -> Text("awaiting", style = MaterialTheme.typography.labelSmall, color = DrawAmber)
+                    DateUtils.isPlayed(tp.date, tp.time) -> Text("awaiting", style = MaterialTheme.typography.labelSmall, color = caution)
                     leg.hit != null && !com.predictengines.app.BuildConfig.LITE -> Text("${Math.round(leg.hit)}%", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
                 }
             }
@@ -521,7 +528,7 @@ private fun BetSlipCard(slip: Slips.Slip, source: String, state: AppUiState, onO
             Spacer(Modifier.height(6.dp))
             val ctx = androidx.compose.ui.platform.LocalContext.current
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (added) OutlinedButton(onClick = { bets.toggle(bet) }) { Text("Added ✓", color = WinGreen) }
+                if (added) OutlinedButton(onClick = { bets.toggle(bet) }) { Text("Added ✓", color = action) }
                 else com.predictengines.app.ui.components.PrimaryButton(text = "Add to bet", onClick = { bets.toggle(bet) })
                 TextButton(onClick = {
                     if (splitExport && slip.legs.size > 30) {
@@ -535,7 +542,7 @@ private fun BetSlipCard(slip: Slips.Slip, source: String, state: AppUiState, onO
                             }
                         shareImages(ctx, sourceName(source), "", blocks)
                     } else shareImages(ctx, sourceName(source), "", com.predictengines.app.data.SlipShare.blocks(listOf(slip), ::correct))
-                }) { Text("Bookmark slip", color = WinGreen) }
+                }) { Text("Bookmark slip", color = action) }
             }
         }
         if (!hidden) TextButton(onClick = {
@@ -553,6 +560,10 @@ private fun BetSlipCard(slip: Slips.Slip, source: String, state: AppUiState, onO
             TextButton(onClick = { com.predictengines.app.data.SlipSnapshots.saveSlip(source, slip.number, slip.legs.map { it.pick }); saved = true }) { Text(if (saved) "Saved ✓" else "Save this slip", color = WinGreen) }
         }
     }
+    if (lite) Column(Modifier.fillMaxWidth()) {
+        LiteSlipHeader(heading, subtitle.ifBlank { null }, dot, flex, hidden) { SlipFold.set(foldCtx, foldKey, !hidden) }
+        body()
+    } else AppCard(title = heading, subtitle = subtitle.ifBlank { null }, accentColor = dot, content = body)
     }
 }
 
@@ -647,7 +658,7 @@ private fun SlipCodeRow(key: String, value: String?, ended: Int = 0) {
                 Text("$value · Sportybet code", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = TextPrimary)
                 if (ended > 0 && !com.predictengines.app.BuildConfig.LITE) Text("$ended ${if (ended == 1) "game has" else "games have"} already started. Sportybet leaves started games out of the code.", style = MaterialTheme.typography.labelSmall, color = DrawAmber)
             }
-            TextButton(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(value)); copied = true }) { Text(if (copied) "Copied" else "Copy", color = WinGreen) }
+            TextButton(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(value)); copied = true }) { Text(if (copied) "Copied" else "Copy", color = BrandPrimaryText) }
         }
     }
 }
@@ -666,23 +677,6 @@ private fun SlipOddsRow(key: String, value: Double?, ended: Int = 0) {
             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal)
         )
     } else if (value != null) {
-        Text("Odds from Sportybet: ${fmt(value)} · your own odds may differ", style = MaterialTheme.typography.labelMedium, color = DrawAmber, modifier = Modifier.padding(top = 6.dp))
-    }
-}
-
-
-/** Priwin Picks: the slip's flex as a price tag in the corner of the card, so it is easy to see. */
-@Composable
-private fun FlexTag(flex: Int, modifier: Modifier = Modifier) {
-    Box(
-        modifier
-            .shadow(4.dp, androidx.compose.foundation.shape.RoundedCornerShape(topStart = 6.dp, topEnd = 14.dp, bottomEnd = 6.dp, bottomStart = 18.dp))
-            .background(
-                androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(com.predictengines.app.ui.theme.IndigoPrimary, androidx.compose.ui.graphics.Color(0xFF14A3B8))),
-                androidx.compose.foundation.shape.RoundedCornerShape(topStart = 6.dp, topEnd = 14.dp, bottomEnd = 6.dp, bottomStart = 18.dp)
-            )
-            .padding(start = 16.dp, end = 12.dp, top = 5.dp, bottom = 5.dp)
-    ) {
-        Text("Flex by $flex", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold, color = androidx.compose.ui.graphics.Color.White)
+        Text("Odds from Sportybet: ${fmt(value)} · your own odds may differ", style = MaterialTheme.typography.labelMedium, color = StatusWarningText, modifier = Modifier.padding(top = 6.dp))
     }
 }
