@@ -40,12 +40,17 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.predictengines.app.BuildConfig
+import com.predictengines.app.ui.theme.BrandGradient
+import com.predictengines.app.ui.theme.IndigoPrimaryDim
+import com.predictengines.app.ui.theme.ThemeMode
 import com.predictengines.app.ui.theme.CardSurface
 import com.predictengines.app.ui.theme.OutlineStrong
 import com.predictengines.app.ui.theme.Sizing
@@ -194,6 +199,19 @@ fun CodeLine(text: String, modifier: Modifier = Modifier) {
 // only when BuildConfig.LITE is true, and otherwise runs its original code untouched.
 // ---------------------------------------------------------------------------------------------------------
 
+/** The violet ink of the palette, for content on a bright fill. */
+private val Ink = Color(0xFF171426)
+
+/**
+ * The content colour on a filled Priwin Picks control: the brand's own pair, or for another fill (green, amber, red)
+ * whichever of white and ink reads better on it.
+ */
+private fun onFill(fill: Color): Color {
+    if (fill == IndigoPrimary) return OnAccent
+    val l = fill.luminance() + 0.05f
+    return if (1.05f / l >= l / (Ink.luminance() + 0.05f)) Color.White else Ink
+}
+
 /**
  * A compact pill (about 36 dp tall) inside a 48 dp tall tap area. Unselected chips sit on the second-level surface
  * with a fine edge, so they show up on the light page too.
@@ -202,8 +220,8 @@ fun CodeLine(text: String, modifier: Modifier = Modifier) {
 private fun LitePillChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier, accent: Color) {
     val shape = RoundedCornerShape(50)
     val background by animateColorAsState(if (selected) accent else SurfaceSecondary, tween(180), label = "chipBg")
-    val foreground by animateColorAsState(if (selected) OnAccent else TextSecondary, tween(180), label = "chipFg")
-    val edge by animateColorAsState(if (selected) Color.Transparent else OutlineSubtle, tween(180), label = "chipEdge")
+    val foreground by animateColorAsState(if (selected) onFill(accent) else TextSecondary, tween(180), label = "chipFg")
+    val edge by animateColorAsState(if (selected) Color.Transparent else OutlineStrong, tween(180), label = "chipEdge")
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.96f else 1f, label = "chipPress")
@@ -231,25 +249,35 @@ private fun LitePillChip(text: String, selected: Boolean, onClick: () -> Unit, m
     }
 }
 
-/** Filled pill button. While [loading] it shows a spinner, looks active, and cannot be tapped again. */
+/**
+ * Filled pill button. The brand button carries the violet gradient with white content (and, in dark mode, a lavender
+ * edge so it does not sink into the page); a button given its own colour stays a flat fill. While [loading] it shows a
+ * spinner, looks active, and cannot be tapped again.
+ */
 @Composable
 private fun LitePrimaryButton(
     text: String, onClick: () -> Unit, modifier: Modifier, icon: ImageVector?, color: Color, enabled: Boolean, loading: Boolean
 ) {
+    val gradient = color == IndigoPrimary && (enabled || loading)
+    val content = if (gradient) Color.White else onFill(color)
+    val shape = RoundedCornerShape(50)
     Button(
         // two guards against a double tap: the button is disabled while loading, and the tap is ignored too
         onClick = { if (!loading) onClick() },
         enabled = enabled && !loading,
-        modifier = modifier.height(Sizing.buttonHeight).then(if (loading) Modifier.semantics { stateDescription = "Loading" } else Modifier),
-        shape = RoundedCornerShape(50),
+        modifier = modifier.height(Sizing.buttonHeight)
+            .then(if (loading) Modifier.semantics { stateDescription = "Loading" } else Modifier)
+            .then(if (gradient) Modifier.background(Brush.horizontalGradient(BrandGradient), shape) else Modifier),
+        shape = shape,
+        border = if (gradient && !ThemeMode.isLight) BorderStroke(1.dp, IndigoPrimaryDim) else null,
         colors = ButtonDefaults.buttonColors(
-            containerColor = color, contentColor = OnAccent,
-            disabledContainerColor = if (loading) color else SurfaceSecondary,
-            disabledContentColor = if (loading) OnAccent else TextMuted
+            containerColor = if (gradient) Color.Transparent else color, contentColor = content,
+            disabledContainerColor = if (gradient) Color.Transparent else if (loading) color else SurfaceSecondary,
+            disabledContentColor = if (loading) content else TextMuted
         )
     ) {
         if (loading) {
-            CircularProgressIndicator(modifier = Modifier.size(Sizing.iconSmall), strokeWidth = 2.dp, color = OnAccent)
+            CircularProgressIndicator(modifier = Modifier.size(Sizing.iconSmall), strokeWidth = 2.dp, color = content)
             Spacer(Modifier.width(Spacing.sm))
         } else if (icon != null) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(Sizing.iconSmall))

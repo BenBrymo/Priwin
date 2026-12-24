@@ -11,7 +11,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import com.predictengines.app.BuildConfig
+import com.predictengines.app.ui.theme.BrandPrimaryText
 import com.predictengines.app.ui.theme.Spacing
 import com.predictengines.app.ui.theme.TextPrimary
 import com.predictengines.app.ui.theme.TextSecondary
@@ -36,6 +39,11 @@ fun SectionHeader(
             modifier = Modifier.weight(1f).semantics { heading() }
         )
         if (trailing != null) trailing()
-        else if (action != null) TextButton(onClick = onAction) { Text(action, color = TextSecondary, style = MaterialTheme.typography.labelLarge) }
+        else if (action != null) TextButton(onClick = onAction) {
+            Text(
+                action, color = if (BuildConfig.LITE) BrandPrimaryText else TextSecondary,
+                style = MaterialTheme.typography.labelLarge, fontWeight = if (BuildConfig.LITE) FontWeight.Bold else null
+            )
+        }
     }
 }

@@ -1,6 +1,7 @@
 package com.predictengines.app.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22,6 +23,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.unit.dp
+import com.predictengines.app.BuildConfig
+import com.predictengines.app.ui.theme.CardSurface
+import com.predictengines.app.ui.theme.OutlineSubtle
 import com.predictengines.app.ui.theme.Radius
 import com.predictengines.app.ui.theme.Sizing
 import com.predictengines.app.ui.theme.Spacing
@@ -57,10 +62,15 @@ fun StatTile(
         if (supporting != null) append(". ").append(supporting)
         if (trendWord != null) append(". Trend ").append(trendWord).append(if (trendText != null) ", $trendText" else "")
     }
+    val lite = BuildConfig.LITE
+    val shape = RoundedCornerShape(Radius.md)
+    // on a tinted card the tile takes the plain surface, otherwise it would disappear into the card
+    val fill = if (lite && LocalCardTone.current == CardTone.Raised) CardSurface else SurfaceSecondary
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(Radius.md))
-            .background(SurfaceSecondary)
+            .clip(shape)
+            .background(fill)
+            .then(if (lite) Modifier.border(1.dp, OutlineSubtle, shape) else Modifier)
             .padding(Spacing.md)
             .clearAndSetSemantics { contentDescription = spoken }
     ) {

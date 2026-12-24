@@ -25,6 +25,8 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.graphicsLayer
@@ -41,13 +43,15 @@ import com.predictengines.app.BuildConfig
 import com.predictengines.app.ui.theme.OutlineSubtle
 import com.predictengines.app.ui.theme.Spacing
 import com.predictengines.app.ui.theme.SurfaceSecondary
-import com.predictengines.app.ui.theme.ThemeMode
 import com.predictengines.app.ui.theme.CardSurface
 import com.predictengines.app.ui.theme.TextPrimary
 import com.predictengines.app.ui.theme.TextSecondary
 
 /** Which surface a card sits on. [Raised] is the second-level surface; only Priwin Picks uses it. */
 enum class CardTone { Surface, Raised }
+
+/** The tone of the card being drawn, so a tile inside can stand out from it. Only Priwin Picks provides it. */
+internal val LocalCardTone = compositionLocalOf { CardTone.Surface }
 
 /**
  * A modern rounded card with an optional colored accent dot + title row, used
@@ -77,8 +81,8 @@ fun AppCard(
         shape = shape,
         colors = CardDefaults.cardColors(containerColor = if (lite && tone == CardTone.Raised) SurfaceSecondary else CardSurface),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        // in light mode a white card on the pale page needs a fine edge to stand out
-        border = if (lite && ThemeMode.isLight) BorderStroke(1.dp, OutlineSubtle) else null
+        // cards sit close to the page colour in both themes, so a fine edge gives them their shape (no shadow)
+        border = if (lite) BorderStroke(1.dp, OutlineSubtle) else null
     ) {
         val clickable = if (onClick != null) Modifier.clip(shape).clickable(interactionSource = source, indication = LocalIndication.current, role = if (lite) Role.Button else null, onClick = onClick) else Modifier
         Column(modifier = clickable.fillMaxWidth().padding(contentPadding ?: if (lite) Spacing.lg else 18.dp)) {
@@ -110,7 +114,7 @@ fun AppCard(
                 }
                 Spacer(Modifier.height(14.dp))
             }
-            content()
+            if (lite) CompositionLocalProvider(LocalCardTone provides tone) { content() } else content()
         }
     }
 }
