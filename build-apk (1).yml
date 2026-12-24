@@ -1,0 +1,42 @@
+name: Build APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      CRASH_BOT_TOKEN: ${{ secrets.CRASH_BOT_TOKEN }}
+      CRASH_CHAT_ID: ${{ secrets.CRASH_CHAT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+
+      # the version comes from app/build.gradle.kts, so file and artifact names always match the build
+      - name: Read version
+        run: echo "VER=$(grep -oP 'val appVersion = "\K[^"]+' app/build.gradle.kts | head -1)" >> "$GITHUB_ENV"
+
+      # Two apps from one project: Priwin (pro) and Priwin Picks (lite, for normal bettors).
+      # Only release builds are made: optimised, much smoother than debug, and signed with the same key.
+      - name: Build release APKs
+        run: gradle assembleProRelease assembleLiteRelease --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Priwin-${{ env.VER }}-release-apk
+          path: app/build/outputs/apk/pro/release/*.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PriwinPicks-${{ env.VER }}-release-apk
+          path: app/build/outputs/apk/lite/release/*.apk
