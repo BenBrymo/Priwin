@@ -1,5 +1,14 @@
 package com.predictengines.app.ui.lite
 
+import com.predictengines.app.ui.theme.SurfaceSecondary
+import com.predictengines.app.ui.theme.BrandPrimary
+import com.predictengines.app.ui.theme.BrandGradient
+import com.predictengines.app.ui.components.SecondaryButton
+import com.predictengines.app.ui.components.RowDivider
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.foundation.layout.width
 import com.predictengines.app.ui.theme.BrandPrimaryText
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.border
@@ -59,19 +68,18 @@ import com.predictengines.app.data.SlipShare
 import com.predictengines.app.data.Slips
 import com.predictengines.app.data.TopPick
 import com.predictengines.app.data.Trends
-import com.predictengines.app.ui.components.AppCard
 import com.predictengines.app.ui.components.PillChip
 import com.predictengines.app.ui.components.PrimaryButton
 import com.predictengines.app.ui.screens.LocalBetActions
 import com.predictengines.app.ui.screens.legChance
 import com.predictengines.app.ui.screens.shareImages
-import com.predictengines.app.ui.theme.IndigoPrimary
-import com.predictengines.app.ui.theme.TextMuted
 import com.predictengines.app.ui.theme.TextPrimary
 import com.predictengines.app.ui.theme.TextSecondary
-import com.predictengines.app.ui.theme.WinGreen
 import com.predictengines.app.viewmodel.AppUiState
 import kotlin.random.Random
+
+/** The light violet of the palette, for emphasis on the gradient card. */
+private val Lavender = Color(0xFFC1B4F4)
 
 /** The most picks a built slip can hold. */
 private const val MAX_PICKS = 50
@@ -174,17 +182,14 @@ fun LiteBuilderScreen(state: AppUiState, insights: LiteInsights?, mixer: MixerSt
     val added = bet != null && bets?.added?.contains(bet.id) == true
 
     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxSize()) {
-        item {
-            Text("Build a Slip", style = MaterialTheme.typography.headlineMedium, color = TextPrimary)
-            Text("Your own mix of this week's picks, taken from every list.", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
-        }
+        item { Text("Build a Slip", style = MaterialTheme.typography.headlineMedium, color = TextPrimary) }
         item {
             val most = pool.size.coerceAtMost(MAX_PICKS)
             if (most >= 3) {
                 val n = mixer.size.coerceIn(2, most)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Picks in your slip", style = MaterialTheme.typography.titleSmall, color = TextSecondary, modifier = Modifier.weight(1f))
-                    Text("$n", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = WinGreen)
+                    Text("Picks", style = MaterialTheme.typography.titleSmall, color = TextSecondary, modifier = Modifier.weight(1f))
+                    Text("$n", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = BrandPrimaryText)
                 }
                 androidx.compose.material3.Slider(
                     value = n.toFloat(), valueRange = 2f..most.toFloat(), steps = if (most <= 20) (most - 3).coerceAtLeast(0) else 0,
@@ -199,29 +204,23 @@ fun LiteBuilderScreen(state: AppUiState, insights: LiteInsights?, mixer: MixerSt
                             } else mixer.items = cur + mixDraw(pool, k, cur)
                         }
                     },
-                    colors = androidx.compose.material3.SliderDefaults.colors(thumbColor = WinGreen, activeTrackColor = WinGreen)
+                    colors = androidx.compose.material3.SliderDefaults.colors(thumbColor = BrandPrimary, activeTrackColor = BrandPrimary, inactiveTrackColor = OutlineSubtle),
+                    modifier = Modifier.semantics { contentDescription = "Number of picks" }
                 )
             }
         }
         if (pool.isEmpty()) {
             item {
-                AppCard(
-                    title = if (state.topPicksLoading || insights == null) "Getting the picks ready..." else "No picks to mix yet",
-                    subtitle = if (state.topPicksLoading || insights == null) "One moment..." else "This week's picks will show here once the lists have slips that meet our standard.",
-                    accentColor = IndigoPrimary
-                ) {}
+                val loading = state.topPicksLoading || insights == null
+                Column(Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(if (loading) "Getting the picks ready..." else "No picks to mix yet", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                    Text(if (loading) "One moment..." else "Picks show here once this week's lists have qualifying slips.", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+                }
             }
             return@LazyColumn
         }
-        item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                PrimaryButton(text = "Re-mix", onClick = { mixer.shuffle(pool) }, modifier = Modifier.weight(1f))
-                Spacer(Modifier.padding(4.dp))
-                if (mixer.locked.isNotEmpty()) TextButton(onClick = { mixer.locked = emptySet() }) { Text("Unlock all", color = BrandPrimaryText) }
-            }
-            if (cur.size < mixer.size) Text(
-                "Only ${cur.size} games are available this week.", style = MaterialTheme.typography.labelMedium, color = TextMuted, modifier = Modifier.padding(top = 6.dp)
-            )
+        if (cur.size < mixer.size) item {
+            Text("Only ${cur.size} games are available this week.", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
         }
         item {
             var topIdx by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
@@ -244,33 +243,77 @@ fun LiteBuilderScreen(state: AppUiState, insights: LiteInsights?, mixer: MixerSt
                     }
                 }
                 Text(
-                    "Pick ${idx + 1} of $n · swipe the top card to see the next",
-                    style = MaterialTheme.typography.labelMedium, color = TextMuted
+                    "Pick ${idx + 1} of $n · swipe for next",
+                    style = MaterialTheme.typography.labelMedium, color = TextSecondary
                 )
             }
         }
-        if (bet != null) item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (bets != null) {
-                    if (added) OutlinedButton(onClick = { bets.toggle(bet) }) { Text("Added ✓", color = BrandPrimaryText) }
-                    else PrimaryButton(text = "Add to bet", onClick = { bets.toggle(bet) })
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // the one primary action: add the slip to My Bets; Re-mix sits under it as the quieter choice
+                if (bet != null && bets != null) {
+                    if (added) OutlinedButton(onClick = { bets.toggle(bet) }, modifier = Modifier.fillMaxWidth()) { Text("Added ✓", color = BrandPrimaryText) }
+                    else PrimaryButton(text = "Add to bet", onClick = { bets.toggle(bet) }, modifier = Modifier.fillMaxWidth())
                 }
-                TextButton(onClick = {
-                    fun result(m: MixPick) = state.marks[PredictionRecord.idOf(m.tp.leagueId, m.tp.date, m.tp.home, m.tp.away, m.source, m.tp.pick.key)]?.correct
-                    val legs = cur.mapIndexed { i, m ->
-                        SlipShare.LegLine(
-                            i + 1, "${m.tp.homeDisplay} v ${m.tp.awayDisplay}", com.predictengines.app.data.LiteLabels.clean(m.tp.pick.label.substringBefore(" · ")),
-                            m.listLabel + " · " + m.tp.leagueName + " · " + DateUtils.kickoffLabelWithYear(m.tp.date, m.tp.time), result(m)
-                        )
-                    }
-                    shareImages(ctx, "Build a Slip", "", listOf(SlipShare.Block("My slip · ${cur.size} picks", "Mixed from this week's lists", legs)))
-                }) { Text("Bookmark slip", color = BrandPrimaryText) }
+                SecondaryButton(text = "Re-mix", onClick = { mixer.shuffle(pool) }, modifier = Modifier.fillMaxWidth())
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    if (bet != null) TextButton(onClick = {
+                        fun result(m: MixPick) = state.marks[PredictionRecord.idOf(m.tp.leagueId, m.tp.date, m.tp.home, m.tp.away, m.source, m.tp.pick.key)]?.correct
+                        val legs = cur.mapIndexed { i, m ->
+                            SlipShare.LegLine(
+                                i + 1, "${m.tp.homeDisplay} v ${m.tp.awayDisplay}", com.predictengines.app.data.LiteLabels.clean(m.tp.pick.label.substringBefore(" · ")),
+                                m.listLabel + " · " + m.tp.leagueName + " · " + DateUtils.kickoffLabelWithYear(m.tp.date, m.tp.time), result(m)
+                            )
+                        }
+                        shareImages(ctx, "Build a Slip", "", listOf(SlipShare.Block("My slip · ${cur.size} picks", "Mixed from this week's lists", legs)))
+                    }) { Text("Bookmark slip", color = BrandPrimaryText) }
+                    Spacer(Modifier.weight(1f))
+                    if (mixer.locked.isNotEmpty()) TextButton(onClick = { mixer.locked = emptySet() }) { Text("Unlock all", color = BrandPrimaryText) }
+                }
             }
-            Text(
-                "Tip: lock the games you like, then Re-mix to change the rest.",
-                style = MaterialTheme.typography.labelMedium, color = TextMuted, modifier = Modifier.padding(top = 4.dp)
-            )
         }
+        if (cur.isNotEmpty()) item {
+            val kept = cur.count { it.id in mixer.locked }
+            Column(Modifier.fillMaxWidth()) {
+                Text(
+                    "Your picks · ${cur.size}" + if (kept > 0) " · $kept locked" else "",
+                    style = MaterialTheme.typography.titleMedium, color = TextPrimary, modifier = Modifier.semantics { heading() }
+                )
+                Text("Locked picks stay when you re-mix.", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+                Spacer(Modifier.height(8.dp))
+                cur.forEachIndexed { i, m ->
+                    RowDivider()
+                    PickRow(
+                        number = i + 1, pick = m, locked = m.id in mixer.locked,
+                        onOpen = { onOpenPick(m.tp) },
+                        onLock = { mixer.locked = if (m.id in mixer.locked) mixer.locked - m.id else mixer.locked + m.id },
+                        onSwap = { mixer.swap(pool, i) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** One pick of the slip as a compact row: tap for its analysis; lock it or swap it on the right. A locked row is tinted. */
+@Composable
+private fun PickRow(number: Int, pick: MixPick, locked: Boolean, onOpen: () -> Unit, onLock: () -> Unit, onSwap: () -> Unit) {
+    val tp = pick.tp
+    Row(
+        Modifier.fillMaxWidth().background(if (locked) SurfaceSecondary else Color.Transparent)
+            .clickable { onOpen() }.padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text("$number", style = MaterialTheme.typography.labelLarge, color = TextSecondary, modifier = Modifier.width(32.dp).padding(start = 4.dp))
+        Column(Modifier.weight(1f)) {
+            Text("${tp.homeDisplay} v ${tp.awayDisplay}", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
+            Text(com.predictengines.app.data.LiteLabels.clean(tp.pick.label.substringBefore(" · ")), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold, color = BrandPrimaryText)
+            Text(pick.listLabel + " · " + tp.leagueName + " · " + DateUtils.kickoffLabelWithYear(tp.date, tp.time), style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+        }
+        IconButton(onClick = onLock) {
+            Icon(if (locked) Icons.Filled.Lock else Icons.Filled.LockOpen, contentDescription = if (locked) "Unlock ${tp.homeDisplay} pick" else "Lock ${tp.homeDisplay} pick", tint = if (locked) BrandPrimaryText else TextSecondary)
+        }
+        IconButton(onClick = onSwap) { Icon(Icons.Filled.Refresh, contentDescription = "Swap ${tp.homeDisplay} pick", tint = TextSecondary) }
     }
 }
 
@@ -293,8 +336,8 @@ private fun StackCard(pick: MixPick, depth: Int, locked: Boolean, onOpen: () -> 
                 rotationZ = if (depth == 0) offset.value / 40f else 0f
             }
             .clip(RoundedCornerShape(24.dp))
-            .background(Brush.verticalGradient(listOf(Color(0xFF1F3B2C), Color(0xFF16181F))))
-            .border(if (locked) 2.dp else 1.dp, if (locked) WinGreen else OutlineSubtle, RoundedCornerShape(24.dp))
+            .background(Brush.verticalGradient(BrandGradient))
+            .border(if (locked) 2.dp else 1.dp, if (locked) Lavender else Color.White.copy(alpha = 0.22f), RoundedCornerShape(24.dp))
             .then(
                 if (depth != 0) Modifier else Modifier
                     .clickable { onOpen() }
@@ -318,19 +361,19 @@ private fun StackCard(pick: MixPick, depth: Int, locked: Boolean, onOpen: () -> 
         verticalArrangement = Arrangement.SpaceBetween
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(pick.listLabel, style = MaterialTheme.typography.labelMedium, color = WinGreen, modifier = Modifier.weight(1f))
+            Text(pick.listLabel, style = MaterialTheme.typography.labelMedium, color = Lavender, modifier = Modifier.weight(1f))
             if (depth == 0) {
                 IconButton(onClick = onLock) {
-                    Icon(if (locked) Icons.Filled.Lock else Icons.Filled.LockOpen, contentDescription = if (locked) "Unlock this pick" else "Lock this pick", tint = if (locked) WinGreen else TextMuted)
+                    Icon(if (locked) Icons.Filled.Lock else Icons.Filled.LockOpen, contentDescription = if (locked) "Unlock this pick" else "Lock this pick", tint = if (locked) Lavender else Color.White.copy(alpha = 0.8f))
                 }
-                IconButton(onClick = onSwap) { Icon(Icons.Filled.Refresh, contentDescription = "Swap this pick", tint = TextSecondary) }
+                IconButton(onClick = onSwap) { Icon(Icons.Filled.Refresh, contentDescription = "Swap this pick", tint = Color.White.copy(alpha = 0.8f)) }
             }
         }
         Column {
-            Text("${tp.homeDisplay} v ${tp.awayDisplay}", style = MaterialTheme.typography.titleLarge, color = TextPrimary, maxLines = 2)
+            Text("${tp.homeDisplay} v ${tp.awayDisplay}", style = MaterialTheme.typography.titleLarge, color = Color.White, maxLines = 2)
             Spacer(Modifier.height(6.dp))
-            Text(com.predictengines.app.data.LiteLabels.clean(tp.pick.label.substringBefore(" · ")), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = WinGreen)
+            Text(com.predictengines.app.data.LiteLabels.clean(tp.pick.label.substringBefore(" · ")), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Lavender)
         }
-        Text(tp.leagueName + " · " + DateUtils.kickoffLabelWithYear(tp.date, tp.time), style = MaterialTheme.typography.labelMedium, color = TextMuted)
+        Text(tp.leagueName + " · " + DateUtils.kickoffLabelWithYear(tp.date, tp.time), style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.8f))
     }
 }
