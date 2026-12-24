@@ -257,16 +257,18 @@ fun LiteBuilderScreen(state: AppUiState, insights: LiteInsights?, mixer: MixerSt
                 }
                 SecondaryButton(text = "Re-mix", onClick = { mixer.shuffle(pool) }, modifier = Modifier.fillMaxWidth())
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    if (bet != null) TextButton(onClick = {
-                        fun result(m: MixPick) = state.marks[PredictionRecord.idOf(m.tp.leagueId, m.tp.date, m.tp.home, m.tp.away, m.source, m.tp.pick.key)]?.correct
-                        val legs = cur.mapIndexed { i, m ->
-                            SlipShare.LegLine(
-                                i + 1, "${m.tp.homeDisplay} v ${m.tp.awayDisplay}", com.predictengines.app.data.LiteLabels.clean(m.tp.pick.label.substringBefore(" · ")),
-                                m.listLabel + " · " + m.tp.leagueName + " · " + DateUtils.kickoffLabelWithYear(m.tp.date, m.tp.time), result(m)
-                            )
-                        }
-                        shareImages(ctx, "Build a Slip", "", listOf(SlipShare.Block("My slip · ${cur.size} picks", "Mixed from this week's lists", legs)))
-                    }) { Text("Bookmark slip", color = BrandPrimaryText) }
+                    if (bet != null) {
+                        TextButton(onClick = {
+                            fun result(m: MixPick) = state.marks[PredictionRecord.idOf(m.tp.leagueId, m.tp.date, m.tp.home, m.tp.away, m.source, m.tp.pick.key)]?.correct
+                            val legs = cur.mapIndexed { i, m ->
+                                SlipShare.LegLine(
+                                    i + 1, "${m.tp.homeDisplay} v ${m.tp.awayDisplay}", com.predictengines.app.data.LiteLabels.clean(m.tp.pick.label.substringBefore(" · ")),
+                                    m.listLabel + " · " + m.tp.leagueName + " · " + DateUtils.kickoffLabelWithYear(m.tp.date, m.tp.time), result(m)
+                                )
+                            }
+                            shareImages(ctx, "Build a Slip", "", listOf(SlipShare.Block("My slip · ${cur.size} picks", "Mixed from this week's lists", legs)))
+                        }) { Text("Bookmark slip", color = BrandPrimaryText) }
+                    }
                     Spacer(Modifier.weight(1f))
                     if (mixer.locked.isNotEmpty()) TextButton(onClick = { mixer.locked = emptySet() }) { Text("Unlock all", color = BrandPrimaryText) }
                 }
