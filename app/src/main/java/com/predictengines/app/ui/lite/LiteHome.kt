@@ -87,6 +87,7 @@ import com.predictengines.app.ui.theme.TextPrimary
 import com.predictengines.app.ui.theme.TextSecondary
 import com.predictengines.app.ui.components.PrimaryButton
 import com.predictengines.app.ui.components.SectionHeader
+import com.predictengines.app.ui.components.RowDivider
 import com.predictengines.app.ui.theme.WinGreen
 import com.predictengines.app.viewmodel.AppUiState
 import kotlinx.coroutines.delay
@@ -149,17 +150,23 @@ private fun PickTile(p: TopPick, onClick: () -> Unit) {
 /** One list in the slips panel: its picture, and its first slip if it has one this week. */
 internal class SlipTileData(val label: String, val image: Int, val slip: Slips.Slip?)
 
-/** "This week's slips" on the page itself: heading and "All", then square picture tiles to swipe through. */
+/** "This week's slips" on the page itself: heading and "All", then two rows of picture tiles to swipe through together. */
 @Composable
 private fun SlipsPanel(tiles: List<SlipTileData>, onSlips: () -> Unit, onSoon: (SlipTileData) -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionHeader("This week's slips", action = "All", onAction = onSlips)
+        // the order runs down each column, then across, so the lists with a slip stay at the start
         LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(end = 16.dp)) {
-            items(tiles, key = { it.label }) { t -> SlipTileSquare(t, if (t.slip != null) onSlips else ({ onSoon(t) })) }
+            items(tiles.chunked(2), key = { it.first().label }) { column ->
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    column.forEach { t -> SlipTileSquare(t, if (t.slip != null) onSlips else ({ onSoon(t) })) }
+                }
+            }
         }
     }
 }
 
+/** A list's picture and name, marked "Soon" while it has no slip. */
 @Composable
 private fun SlipTileSquare(t: SlipTileData, onClick: () -> Unit) {
     val ready = t.slip != null
@@ -169,16 +176,13 @@ private fun SlipTileSquare(t: SlipTileData, onClick: () -> Unit) {
                 painter = androidx.compose.ui.res.painterResource(t.image), contentDescription = null,
                 contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize()
             )
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = if (ready) 0.75f else 0.85f)), startY = 120f)))
-            if (!ready) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)))
-            Box(
-                Modifier.align(Alignment.TopEnd).padding(6.dp).clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 8.dp, vertical = 3.dp)
-            ) {
-                Text(if (ready) com.predictengines.app.data.LiteLabels.slipTag(t.slip?.chance) else "Soon", style = MaterialTheme.typography.labelSmall, color = if (ready) WinGreen else TextSecondary)
-            }
-            Column(Modifier.align(Alignment.BottomStart).padding(10.dp)) {
-                Text(if (ready) "Slip ${t.slip?.number}" else "Cooking", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = Color.White)
-                if (ready) Text("${t.slip?.legs?.size} picks", style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.85f))
+            if (!ready) {
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)))
+                Box(
+                    Modifier.align(Alignment.TopEnd).padding(6.dp).clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 8.dp, vertical = 3.dp)
+                ) {
+                    Text("Soon", style = MaterialTheme.typography.labelSmall, color = Color.White)
+                }
             }
         }
         Spacer(Modifier.height(6.dp))
@@ -217,44 +221,39 @@ private fun WonTile(w: Slips.WonSlip, marks: Map<String, com.predictengines.app.
     val scale by animateFloatAsState(if (pop) 1f else 0.85f, spring(dampingRatio = 0.6f, stiffness = 260f), label = "wonScale")
     val alpha by animateFloatAsState(if (pop) 1f else 0f, tween(300), label = "wonAlpha")
     val label = if (w.right == w.size) "All ${w.size} landed" else "${w.right} of ${w.size} landed"
-    // no card outline or shadow: a faint tonal fill is all that sets one slip apart from the next
-    Box(
-        Modifier.width(280.dp).graphicsLayer { scaleX = scale; scaleY = scale; this.alpha = alpha }
-            .clip(RoundedCornerShape(14.dp)).background(if (ThemeMode.isLight) SurfaceSecondary else CardSurface).padding(16.dp)
-    ) {
-        Column(Modifier.fillMaxWidth()) {
-            // a flat green tint behind the heading only: green still means the slip landed
-            Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(WinGreen.copy(alpha = 0.12f)).padding(10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("✓", style = MaterialTheme.typography.headlineMedium, color = WinGreen)
-                Spacer(Modifier.width(8.dp))
-                Column {
-                    Text(label, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-                    Text(
-                        (if (w.source == Trends.SOURCE) "Best mix" else w.source) + " · Slip ${w.number} · week of ${w.week.dayOfMonth} " +
-                            w.week.month.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault()),
-                        style = MaterialTheme.typography.labelMedium, color = TextSecondary
-                    )
-                }
+    // open layout on the page: a short green rule starts each slip, thin lines part its games
+    Column(Modifier.width(280.dp).graphicsLayer { scaleX = scale; scaleY = scale; this.alpha = alpha }) {
+        Box(Modifier.width(40.dp).height(3.dp).clip(RoundedCornerShape(50)).background(WinGreen))
+        Spacer(Modifier.height(10.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("✓", style = MaterialTheme.typography.headlineMedium, color = WinGreen)
+            Spacer(Modifier.width(8.dp))
+            Column {
+                Text(label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = TextPrimary)
+                Text(
+                    (if (w.source == Trends.SOURCE) "Best mix" else w.source) + " · Slip ${w.number} · week of ${w.week.dayOfMonth} " +
+                        w.week.month.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault()),
+                    style = MaterialTheme.typography.labelMedium, color = TextSecondary
+                )
             }
-            Spacer(Modifier.height(8.dp))
-            w.legs.take(3).forEach { e ->
-                val home = e.homeDisplay.ifBlank { e.home }
-                val away = e.awayDisplay.ifBlank { e.away }
-                if (home.isBlank() && away.isBlank()) return@forEach
-                val ok = marks[e.id]?.correct
-                Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("$home v $away", style = MaterialTheme.typography.labelLarge, color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(com.predictengines.app.data.LiteLabels.clean(e.label.substringBefore(" · ")), style = MaterialTheme.typography.labelSmall, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    Text(if (ok == true) "✓" else if (ok == false) "✗" else "–", style = MaterialTheme.typography.titleMedium, color = if (ok == true) WinGreen else if (ok == false) LossRed else TextMuted)
-                }
-            }
-            if (w.legs.size > 3) Text("+ ${w.legs.size - 3} more", style = MaterialTheme.typography.labelMedium, color = TextMuted, modifier = Modifier.padding(top = 2.dp))
         }
+        Spacer(Modifier.height(6.dp))
+        val games = w.legs.take(3).filter { it.homeDisplay.ifBlank { it.home }.isNotBlank() || it.awayDisplay.ifBlank { it.away }.isNotBlank() }
+        games.forEachIndexed { i, e ->
+            if (i > 0) RowDivider()
+            val home = e.homeDisplay.ifBlank { e.home }
+            val away = e.awayDisplay.ifBlank { e.away }
+            val ok = marks[e.id]?.correct
+            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("$home v $away", style = MaterialTheme.typography.labelLarge, color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(com.predictengines.app.data.LiteLabels.clean(e.label.substringBefore(" · ")), style = MaterialTheme.typography.labelSmall, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Spacer(Modifier.width(8.dp))
+                Text(if (ok == true) "✓" else if (ok == false) "✗" else "–", style = MaterialTheme.typography.titleMedium, color = if (ok == true) WinGreen else if (ok == false) LossRed else TextMuted)
+            }
+        }
+        if (w.legs.size > 3) Text("+ ${w.legs.size - 3} more", style = MaterialTheme.typography.labelMedium, color = TextMuted, modifier = Modifier.padding(top = 2.dp))
     }
 }
 
@@ -356,7 +355,15 @@ internal fun LiteHomeScreen(
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(greeting(now.hour), style = MaterialTheme.typography.headlineMedium, color = TextPrimary, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                        // the large greeting, stepping down on narrow screens or with large text so it isn't cut off
+                        val hello = greeting(now.hour)
+                        val sizes = listOf(MaterialTheme.typography.headlineLarge, MaterialTheme.typography.headlineMedium, MaterialTheme.typography.titleLarge)
+                        var step by remember(hello) { mutableStateOf(0) }
+                        Text(
+                            hello, style = sizes[step], color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            onTextLayout = { if (step < sizes.lastIndex && (it.isLineEllipsized(0) || it.hasVisualOverflow)) step++ },
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
                         ProBadge()
                     }
                     Text(
@@ -392,7 +399,7 @@ internal fun LiteHomeScreen(
                             else { delay(1500); ls.scrollToItem(0); last = androidx.compose.runtime.withFrameNanos { it } }
                         }
                     }
-                    LazyRow(state = ls, horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(end = 16.dp)) {
+                    LazyRow(state = ls, horizontalArrangement = Arrangement.spacedBy(24.dp), contentPadding = PaddingValues(end = 16.dp)) {
                         itemsIndexed(won, key = { _, w -> "${w.source}|${w.week}|${w.number}" }) { i, w -> WonTile(w, state.marks, i) }
                     }
                 }
