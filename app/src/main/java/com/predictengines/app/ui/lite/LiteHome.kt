@@ -1,7 +1,6 @@
 package com.predictengines.app.ui.lite
 
 import androidx.compose.ui.semantics.Role
-import androidx.compose.material3.HorizontalDivider
 import com.predictengines.app.ui.theme.ThemeMode
 import com.predictengines.app.ui.theme.SurfaceSecondary
 import androidx.compose.ui.semantics.semantics
@@ -348,7 +347,8 @@ internal fun LiteHomeScreen(
     val won = insights?.won.orEmpty()
     LazyColumn(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        // sections are set apart by space alone, with no lines between them
+        verticalArrangement = Arrangement.spacedBy(28.dp),
         modifier = Modifier.fillMaxSize()
     ) {
         item {
@@ -381,26 +381,28 @@ internal fun LiteHomeScreen(
         item { TodayPredictionsSection(locked, todayPicks, onOpenPick, onSlips) }
         item { HomeBudgetCard(state) }
         if (won.isNotEmpty()) {
-            item { Appear(0) { SectionHeader("Slips that landed") } }
             item {
                 Appear(1) {
-                    val ls = rememberLazyListState()
-                    val dragged by ls.interactionSource.collectIsDraggedAsState()
-                    // drifts along smoothly without stopping; pauses while the user swipes, then carries on
-                    val speed = with(androidx.compose.ui.platform.LocalDensity.current) { 36.dp.toPx() }
-                    LaunchedEffect(won.size, dragged) {
-                        if (dragged || won.size < 2) return@LaunchedEffect
-                        var last = androidx.compose.runtime.withFrameNanos { it }
-                        while (true) {
-                            val now = androidx.compose.runtime.withFrameNanos { it }
-                            val dt = (now - last) / 1_000_000_000f
-                            last = now
-                            if (ls.canScrollForward) ls.scrollBy(speed * dt)
-                            else { delay(1500); ls.scrollToItem(0); last = androidx.compose.runtime.withFrameNanos { it } }
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SectionHeader("Slips that landed")
+                        val ls = rememberLazyListState()
+                        val dragged by ls.interactionSource.collectIsDraggedAsState()
+                        // drifts along smoothly without stopping; pauses while the user swipes, then carries on
+                        val speed = with(androidx.compose.ui.platform.LocalDensity.current) { 36.dp.toPx() }
+                        LaunchedEffect(won.size, dragged) {
+                            if (dragged || won.size < 2) return@LaunchedEffect
+                            var last = androidx.compose.runtime.withFrameNanos { it }
+                            while (true) {
+                                val now = androidx.compose.runtime.withFrameNanos { it }
+                                val dt = (now - last) / 1_000_000_000f
+                                last = now
+                                if (ls.canScrollForward) ls.scrollBy(speed * dt)
+                                else { delay(1500); ls.scrollToItem(0); last = androidx.compose.runtime.withFrameNanos { it } }
+                            }
                         }
-                    }
-                    LazyRow(state = ls, horizontalArrangement = Arrangement.spacedBy(24.dp), contentPadding = PaddingValues(end = 16.dp)) {
-                        itemsIndexed(won, key = { _, w -> "${w.source}|${w.week}|${w.number}" }) { i, w -> WonTile(w, state.marks, i) }
+                        LazyRow(state = ls, horizontalArrangement = Arrangement.spacedBy(24.dp), contentPadding = PaddingValues(end = 16.dp)) {
+                            itemsIndexed(won, key = { _, w -> "${w.source}|${w.week}|${w.number}" }) { i, w -> WonTile(w, state.marks, i) }
+                        }
                     }
                 }
             }
@@ -418,24 +420,30 @@ internal fun LiteHomeScreen(
         item {
             Appear(6) {
                 Column(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onBuild), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    HorizontalDivider(color = OutlineSubtle)
                     SectionHeader("Build a Slip")
                     PrimaryButton(text = "Start", onClick = onBuild, modifier = Modifier.semantics { contentDescription = "Start building a slip" })
                 }
             }
         }
-        item { HorizontalDivider(color = OutlineSubtle) }
         item { UpcomingFixturesSection(games) }
-        item { HorizontalDivider(color = OutlineSubtle) }
-        item { Appear(8) { SectionHeader("Track record") } }
-        item { Appear(9) { RecordStrip(insights) } }
-        item { com.predictengines.app.ui.screens.SurveyCard() }
-        item { IndomieHomeLink(onOpen = { com.predictengines.app.data.Support.openPage = true; onAbout() }) }
         item {
-            Text(
-                "No pick is guaranteed to win. Only bet what you can afford to lose.",
-                style = MaterialTheme.typography.labelMedium, color = TextMuted, modifier = Modifier.padding(top = 4.dp)
-            )
+            Appear(8) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SectionHeader("Track record")
+                    RecordStrip(insights)
+                }
+            }
+        }
+        // one item, so a hidden survey or tip link leaves no empty gap behind
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                com.predictengines.app.ui.screens.SurveyCard()
+                IndomieHomeLink(onOpen = { com.predictengines.app.data.Support.openPage = true; onAbout() })
+                Text(
+                    "No pick is guaranteed to win. Only bet what you can afford to lose.",
+                    style = MaterialTheme.typography.labelMedium, color = TextMuted
+                )
+            }
         }
     }
 }

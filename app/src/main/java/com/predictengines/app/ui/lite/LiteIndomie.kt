@@ -1,8 +1,6 @@
 package com.predictengines.app.ui.lite
 
 import com.predictengines.app.ui.theme.SurfaceSecondary
-import com.predictengines.app.ui.theme.OutlineSubtle
-import androidx.compose.material3.HorizontalDivider
 import com.predictengines.app.ui.theme.BrandPrimaryText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -50,7 +48,6 @@ fun IndomieHomeLink(onOpen: () -> Unit) {
     val ctx = LocalContext.current
     if (!Support.visible(ctx)) return
     Column {
-        HorizontalDivider(color = OutlineSubtle)
         Row(
             Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(vertical = 8.dp),
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically

@@ -138,7 +138,7 @@ internal fun SurveyCard() {
     // already answered in an earlier visit: nothing to show
     if (hidden || (answer != null && !justAnswered)) return
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        HorizontalDivider(color = OutlineSubtle)
+        if (!BuildConfig.LITE) HorizontalDivider(color = OutlineSubtle)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(q.ask, style = MaterialTheme.typography.titleMedium, color = TextPrimary, modifier = Modifier.weight(1f).semantics { heading() })
             TextButton(onClick = { hidden = true; prefs.edit().putBoolean("h_$week", true).apply() }) { Text("✕", color = TextMuted, modifier = Modifier.semantics { contentDescription = "Dismiss question" }) }
