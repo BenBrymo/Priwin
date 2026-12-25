@@ -1,5 +1,10 @@
 package com.predictengines.app.ui.lite
 
+import com.predictengines.app.ui.theme.ThemeMode
+import com.predictengines.app.ui.theme.OnAccent
+import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.border
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.material3.HorizontalDivider
@@ -275,37 +280,53 @@ fun LockedGate(modifier: Modifier = Modifier, compact: Boolean = false, content:
     val updating = PremiumLite.updating()
     val cooking = updating || PremiumLite.isPremium()
     Box(modifier) {
-        if (compact) Row(Modifier.fillMaxWidth().padding(end = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            repeat(2) { Placeholder(Modifier.weight(1f).height(130.dp)) }
+        if (compact) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            repeat(2) { Placeholder(Modifier.weight(1f).height(180.dp)) }
         } else Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            repeat(4) {
-                Placeholder(Modifier.fillMaxWidth().height(130.dp))
-                HorizontalDivider(color = OutlineSubtle)
-            }
+            repeat(4) { Placeholder(Modifier.fillMaxWidth().height(130.dp)) }
         }
         Box(
             Modifier.matchParentSize().pointerInput(Unit) { detectTapGestures { } },
             contentAlignment = androidx.compose.ui.Alignment.Center
         ) {
-            if (compact) Column(
-                Modifier.padding(12.dp).clip(RoundedCornerShape(14.dp)).background(SurfaceSecondary).padding(horizontal = 14.dp, vertical = 12.dp),
-                horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Icon(Icons.Filled.Lock, contentDescription = "Locked", tint = BrandPrimaryText)
-                    if (cooking) Text("Slips coming soon", style = MaterialTheme.typography.bodyMedium, color = TextPrimary) else if (synced) ThursdayCountdown(MaterialTheme.typography.titleMedium) else Text("Go online once", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+            val title = if (cooking) "Slips coming soon" else "Slips locked"
+            if (compact) LockPanel(Modifier.padding(12.dp), 14.dp, 8.dp) {
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    LockBadge(40.dp, 20.dp)
+                    Column {
+                        Text(title, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                        if (!cooking) { if (synced) ThursdayCountdown(MaterialTheme.typography.titleMedium) else Text("Go online once", style = MaterialTheme.typography.bodyMedium, color = TextSecondary) }
+                    }
                 }
                 if (!PremiumLite.isPremium()) UnlockButton()
-            } else Column(
-                Modifier.padding(24.dp).clip(RoundedCornerShape(14.dp)).background(SurfaceSecondary).padding(24.dp),
-                horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Icon(Icons.Filled.Lock, contentDescription = "Locked", tint = BrandPrimaryText, modifier = Modifier.size(44.dp))
-                if (cooking) Text("Slips are being cooked. Check back soon.", style = MaterialTheme.typography.titleMedium, color = TextPrimary, textAlign = androidx.compose.ui.text.style.TextAlign.Center) else if (synced) ThursdayCountdown(MaterialTheme.typography.headlineMedium) else Text("Go online once", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+            } else LockPanel(Modifier.padding(24.dp), 24.dp, 12.dp) {
+                LockBadge(64.dp, 30.dp)
+                Text(title, style = MaterialTheme.typography.titleLarge, color = TextPrimary, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                if (cooking) Text("Check back soon", style = MaterialTheme.typography.bodyMedium, color = TextSecondary) else if (synced) ThursdayCountdown(MaterialTheme.typography.headlineMedium) else Text("Go online once", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
                 if (!PremiumLite.isPremium()) UnlockButton()
             }
         }
+    }
+}
+
+/** The solid panel the lock sits on: white on the light page, a raised violet on the dark one, with a fine violet edge. */
+@Composable
+private fun LockPanel(modifier: Modifier, inset: Dp, gap: Dp, content: @Composable ColumnScope.() -> Unit) {
+    val shape = RoundedCornerShape(18.dp)
+    Column(
+        modifier.clip(shape).background(if (ThemeMode.isLight) Color.White else Color(0xFF30264E))
+            .border(1.dp, Color(0xFF8973C9).copy(alpha = if (ThemeMode.isLight) 0.55f else 0.75f), shape)
+            .padding(inset),
+        horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(gap), content = content
+    )
+}
+
+/** The lock in a filled violet circle. */
+@Composable
+private fun LockBadge(size: Dp, iconSize: Dp) {
+    Box(Modifier.size(size).clip(CircleShape).background(BrandPrimary), contentAlignment = androidx.compose.ui.Alignment.Center) {
+        Icon(Icons.Filled.Lock, contentDescription = "Locked", tint = OnAccent, modifier = Modifier.size(iconSize))
     }
 }
 
@@ -326,14 +347,19 @@ private fun UnlockButton() {
     PrimaryButton("Unlock", onClick = { PremiumLite.openPage = true; PremiumLite.goSettings() })
 }
 
-/** Lines standing in for a slip that is not drawn. */
+/**
+ * A blurred stand-in for a slip that is not drawn: made-up shapes only, so there is nothing to uncover. The blur needs
+ * Android 12 or later; older phones show the same soft shapes without it.
+ */
 @Composable
 private fun Placeholder(modifier: Modifier) {
-    Box(modifier) {
-        Column(Modifier.padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Box(Modifier.fillMaxWidth(0.55f).height(14.dp).clip(RoundedCornerShape(4.dp)).background(OutlineSubtle))
-            Box(Modifier.fillMaxWidth(0.8f).height(12.dp).clip(RoundedCornerShape(4.dp)).background(OutlineSubtle.copy(alpha = 0.7f)))
-            Box(Modifier.fillMaxWidth(0.4f).height(12.dp).clip(RoundedCornerShape(4.dp)).background(OutlineSubtle.copy(alpha = 0.5f)))
+    val light = ThemeMode.isLight
+    val shape = Color(0xFF8973C9)
+    Box(modifier.clip(RoundedCornerShape(16.dp)).background(if (light) Color(0xFFECE9F9) else Color(0xFF282143))) {
+        Column(Modifier.fillMaxSize().blur(4.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            listOf(0.55f to 0.85f, 0.85f to 0.6f, 0.7f to 0.6f, 0.45f to 0.45f).forEach { (width, strength) ->
+                Box(Modifier.fillMaxWidth(width).height(14.dp).clip(RoundedCornerShape(50)).background(shape.copy(alpha = strength)))
+            }
         }
     }
 }
