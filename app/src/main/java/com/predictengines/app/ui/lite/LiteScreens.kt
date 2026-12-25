@@ -85,6 +85,17 @@ internal fun qualifiedSlips(state: AppUiState): Map<String, Set<Int>> {
 
 private const val ALL_SLIPS = 60
 
+/** Lists shared from Priwin (copies with changed markets): they always show, for this week and the coming ones. Name to source. */
+internal fun sharedCopyLists(): List<Pair<String, String>> {
+    val thisMonday = ReportBuilder.weekStartOf(LocalDate.now().toString())?.toString().orEmpty()
+    return com.predictengines.app.data.CustomLists.copies.values.filter { it.shared && it.week >= thisMonday }.sortedBy { it.id }
+        .map { it.name to com.predictengines.app.data.CustomLists.sourceOf(it.id) }
+}
+
+/** The source of every list Priwin Picks shows now: the lists on the Slips tab. */
+internal fun displayedSources(state: AppUiState): Set<String> =
+    qualifiedSlips(state).keys + sharedCopyLists().map { it.second }
+
 /** Lists shown only because they were set to Always show, with no slip that has earned a place yet. */
 internal fun unprovenLists(state: AppUiState, qualified: Map<String, Set<Int>>): Set<String> =
     qualified.filterValues { it.size == ALL_SLIPS }.keys.filter {
@@ -183,9 +194,7 @@ internal fun packStale(state: AppUiState): Int? {
 @Composable
 fun LiteSlipsScreen(state: AppUiState, insights: LiteInsights?, onOpenPick: (TopPick) -> Unit) {
     val qualified = insights?.qualified ?: emptyMap()
-    // lists shared from Priwin (copies with changed markets) always show, for the coming weeks
-    val thisMonday = ReportBuilder.weekStartOf(LocalDate.now().toString())?.toString().orEmpty()
-    val sharedCopies = com.predictengines.app.data.CustomLists.copies.values.filter { it.shared && it.week >= thisMonday }.sortedBy { it.id }.map { it.name to com.predictengines.app.data.CustomLists.sourceOf(it.id) }
+    val sharedCopies = sharedCopyLists()
     val lists = com.predictengines.app.data.LiteLists.ALL.filter { it.second in qualified } + sharedCopies
     var sel by rememberSaveable { mutableIntStateOf(0) }
     val source = lists.getOrNull(sel.coerceIn(0, (lists.size - 1).coerceAtLeast(0)))?.second ?: Trends.SOURCE

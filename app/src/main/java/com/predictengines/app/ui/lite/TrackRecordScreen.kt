@@ -50,7 +50,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.predictengines.app.data.DateUtils
 import com.predictengines.app.data.LiteLabels
-import com.predictengines.app.data.LiteLists
+import com.predictengines.app.data.ListPicksStore
 import com.predictengines.app.data.PredictionRecord
 import com.predictengines.app.ui.components.PillChip
 import com.predictengines.app.ui.components.RowDivider
@@ -75,14 +75,21 @@ private const val HISTORY_MORE = 20
 
 private fun gameId(leagueId: String, date: String, home: String, away: String, key: String) = "$leagueId|$date|$home|$away|$key"
 
-/** The saved results and the played games still waiting, of the lists and leagues the user has not hidden. */
+/**
+ * The saved results and the played games still waiting, only of the lists Priwin Picks shows now (see [displayedSources])
+ * and of leagues that are not hidden. A result whose list cannot be told is left out.
+ */
 private fun gather(state: AppUiState): Pair<List<TrackResult>, List<TrackWaiting>> {
-    val sources = LiteLists.ALL.map { it.second }.filter { LiteLists.mode(state, it) != LiteLists.Mode.NEVER }.toSet()
+    val sources = displayedSources(state)
     val visible = state.leagues.map { it.id }.toSet()
     val entries = state.listEntries.filter { it.source in sources && it.leagueId in visible }
     val names = HashMap<String, Pair<String, String>>()
     for (e in entries) if (e.homeDisplay.isNotBlank() && e.awayDisplay.isNotBlank()) names[gameId(e.leagueId, e.date, e.home, e.away, e.key)] = e.homeDisplay to e.awayDisplay
-    val results = state.marks.values.filter { it.source in sources && it.leagueId in visible }.map { r ->
+    // a Goals mix pick can be marked under the goals list it came from, so also take the marks its games resolve to
+    val borrowed = entries.filter { it.source == ListPicksStore.GOALSMIX }
+        .mapNotNull { PredictionRecord.markOf(state.marks, it.leagueId, it.date, it.home, it.away, it.source, it.key) }
+    val own = state.marks.values.filter { it.source in sources && it.leagueId in visible }
+    val results = (own + borrowed).map { r ->
         val id = gameId(r.leagueId, r.date, r.home, r.away, r.key)
         val shown = names[id]
         TrackResult(
