@@ -1,31 +1,18 @@
 package com.predictengines.app.ui.lite
 
+import androidx.compose.foundation.layout.widthIn
 import com.predictengines.app.ui.theme.SurfaceSecondary
 import com.predictengines.app.ui.theme.BrandPrimary
-import com.predictengines.app.ui.theme.BrandGradient
 import com.predictengines.app.ui.components.SecondaryButton
 import com.predictengines.app.ui.components.RowDivider
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.foundation.layout.width
 import com.predictengines.app.ui.theme.BrandPrimaryText
-import androidx.compose.animation.Crossfade
-import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.ui.platform.LocalDensity
-import kotlinx.coroutines.launch
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import com.predictengines.app.ui.theme.OutlineSubtle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -37,7 +24,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
@@ -68,7 +54,6 @@ import com.predictengines.app.data.SlipShare
 import com.predictengines.app.data.Slips
 import com.predictengines.app.data.TopPick
 import com.predictengines.app.data.Trends
-import com.predictengines.app.ui.components.PillChip
 import com.predictengines.app.ui.components.PrimaryButton
 import com.predictengines.app.ui.screens.LocalBetActions
 import com.predictengines.app.ui.screens.legChance
@@ -77,9 +62,6 @@ import com.predictengines.app.ui.theme.TextPrimary
 import com.predictengines.app.ui.theme.TextSecondary
 import com.predictengines.app.viewmodel.AppUiState
 import kotlin.random.Random
-
-/** The light violet of the palette, for emphasis on the gradient card. */
-private val Lavender = Color(0xFFC1B4F4)
 
 /** The most picks a built slip can hold. */
 private const val MAX_PICKS = 50
@@ -223,32 +205,6 @@ fun LiteBuilderScreen(state: AppUiState, insights: LiteInsights?, mixer: MixerSt
             Text("Only ${cur.size} games are available this week.", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
         }
         item {
-            var topIdx by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
-            val n = mixer.items.size
-            val idx = if (n == 0) 0 else topIdx.coerceIn(0, n - 1)
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(Modifier.fillMaxWidth().height(250.dp), contentAlignment = Alignment.TopCenter) {
-                    for (depth in minOf(2, n - 1) downTo 0) {
-                        val i = (idx + depth) % n
-                        val pick = mixer.items[i]
-                        androidx.compose.runtime.key(pick.id) {
-                            StackCard(
-                                pick = pick, depth = depth, locked = pick.id in mixer.locked,
-                                onOpen = { onOpenPick(pick.tp) },
-                                onLock = { mixer.locked = if (pick.id in mixer.locked) mixer.locked - pick.id else mixer.locked + pick.id },
-                                onSwap = { mixer.swap(pool, i) },
-                                onGone = { topIdx = (idx + 1) % n }
-                            )
-                        }
-                    }
-                }
-                Text(
-                    "Pick ${idx + 1} of $n · swipe for next",
-                    style = MaterialTheme.typography.labelMedium, color = TextSecondary
-                )
-            }
-        }
-        item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 // the one primary action: add the slip to My Bets; Re-mix sits under it as the quieter choice
                 if (bet != null && bets != null) {
@@ -306,7 +262,7 @@ private fun PickRow(number: Int, pick: MixPick, locked: Boolean, onOpen: () -> U
             .clickable { onOpen() }.padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text("$number", style = MaterialTheme.typography.labelLarge, color = TextSecondary, modifier = Modifier.width(32.dp).padding(start = 4.dp))
+        Text("$number", style = MaterialTheme.typography.labelLarge, color = TextSecondary, modifier = Modifier.widthIn(min = 32.dp).padding(start = 4.dp, end = 4.dp))
         Column(Modifier.weight(1f)) {
             Text("${tp.homeDisplay} v ${tp.awayDisplay}", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
             Text(com.predictengines.app.data.LiteLabels.clean(tp.pick.label.substringBefore(" · ")), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold, color = BrandPrimaryText)
@@ -316,66 +272,5 @@ private fun PickRow(number: Int, pick: MixPick, locked: Boolean, onOpen: () -> U
             Icon(if (locked) Icons.Filled.Lock else Icons.Filled.LockOpen, contentDescription = if (locked) "Unlock ${tp.homeDisplay} pick" else "Lock ${tp.homeDisplay} pick", tint = if (locked) BrandPrimaryText else TextSecondary)
         }
         IconButton(onClick = onSwap) { Icon(Icons.Filled.Refresh, contentDescription = "Swap ${tp.homeDisplay} pick", tint = TextSecondary) }
-    }
-}
-
-
-/** One card of the deck. Only the top card (depth 0) can be dragged; a swipe sends it to the back of the deck. */
-@Composable
-private fun StackCard(pick: MixPick, depth: Int, locked: Boolean, onOpen: () -> Unit, onLock: () -> Unit, onSwap: () -> Unit, onGone: () -> Unit) {
-    val tp = pick.tp
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val offset = remember { androidx.compose.animation.core.Animatable(0f) }
-    val d by androidx.compose.animation.core.animateFloatAsState(depth.toFloat(), androidx.compose.animation.core.tween(260), label = "deck")
-    val gone = LocalDensity.current.run { 110.dp.toPx() }
-    Column(
-        Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(214.dp)
-            .graphicsLayer {
-                translationX = if (depth == 0) offset.value else 0f
-                translationY = d * 16.dp.toPx()
-                val sc = 1f - 0.06f * d; scaleX = sc; scaleY = sc
-                alpha = 1f - 0.25f * d
-                rotationZ = if (depth == 0) offset.value / 40f else 0f
-            }
-            .clip(RoundedCornerShape(24.dp))
-            .background(Brush.verticalGradient(BrandGradient))
-            .border(if (locked) 2.dp else 1.dp, if (locked) Lavender else Color.White.copy(alpha = 0.22f), RoundedCornerShape(24.dp))
-            .then(
-                if (depth != 0) Modifier else Modifier
-                    .clickable { onOpen() }
-                    .pointerInput(pick.id) {
-                        detectHorizontalDragGestures(
-                            onDragEnd = {
-                                scope.launch {
-                                    if (Math.abs(offset.value) > gone) {
-                                        offset.animateTo(if (offset.value > 0) 1400f else -1400f, androidx.compose.animation.core.tween(180))
-                                        onGone()
-                                        offset.snapTo(0f)
-                                    } else offset.animateTo(0f, androidx.compose.animation.core.spring())
-                                }
-                            },
-                            onDragCancel = { scope.launch { offset.animateTo(0f) } },
-                            onHorizontalDrag = { change, amount -> change.consume(); scope.launch { offset.snapTo(offset.value + amount) } }
-                        )
-                    }
-            )
-            .padding(18.dp),
-        verticalArrangement = Arrangement.SpaceBetween
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(pick.listLabel, style = MaterialTheme.typography.labelMedium, color = Lavender, modifier = Modifier.weight(1f))
-            if (depth == 0) {
-                IconButton(onClick = onLock) {
-                    Icon(if (locked) Icons.Filled.Lock else Icons.Filled.LockOpen, contentDescription = if (locked) "Unlock this pick" else "Lock this pick", tint = if (locked) Lavender else Color.White.copy(alpha = 0.8f))
-                }
-                IconButton(onClick = onSwap) { Icon(Icons.Filled.Refresh, contentDescription = "Swap this pick", tint = Color.White.copy(alpha = 0.8f)) }
-            }
-        }
-        Column {
-            Text("${tp.homeDisplay} v ${tp.awayDisplay}", style = MaterialTheme.typography.titleLarge, color = Color.White, maxLines = 2)
-            Spacer(Modifier.height(6.dp))
-            Text(com.predictengines.app.data.LiteLabels.clean(tp.pick.label.substringBefore(" · ")), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Lavender)
-        }
-        Text(tp.leagueName + " · " + DateUtils.kickoffLabelWithYear(tp.date, tp.time), style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.8f))
     }
 }

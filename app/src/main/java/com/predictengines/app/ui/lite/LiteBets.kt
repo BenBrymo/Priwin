@@ -195,6 +195,13 @@ private fun BetCard(
     val done = p.right + p.wrong
     val bar by animateFloatAsState(if (bet.legs.isEmpty()) 0f else done / bet.legs.size.toFloat(), tween(600, easing = FastOutSlowInEasing), label = "betBar")
     val color = statusColor(status)
+    val tight = tightLayout()
+    val badge: @Composable (Modifier) -> Unit = { m ->
+        Text(
+            status.label, style = MaterialTheme.typography.labelLarge, color = statusTextColor(status),
+            modifier = m.clip(RoundedCornerShape(50)).background(color.copy(alpha = 0.12f)).padding(horizontal = 10.dp, vertical = 4.dp)
+        )
+    }
     Column(Modifier.fillMaxWidth().animateContentSize()) {
         HorizontalDivider(color = OutlineSubtle)
         Column(
@@ -212,11 +219,10 @@ private fun BetCard(
                     Text("${p.right} right · ${p.wrong} lost · ${p.waiting} to play", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
                     val entered = listOfNotNull(bet.stake?.let { "Stake ${numText(it)}" }, bet.odds?.let { "Odds ${numText(it)}" })
                     if (entered.isNotEmpty()) Text(entered.joinToString(" · "), style = MaterialTheme.typography.labelMedium, color = TextPrimary)
+                    // under the title when a badge beside it would squeeze the text
+                    if (tight) badge(Modifier.padding(top = 4.dp))
                 }
-                Text(
-                    status.label, style = MaterialTheme.typography.labelLarge, color = statusTextColor(status),
-                    modifier = Modifier.padding(start = 8.dp).clip(RoundedCornerShape(50)).background(color.copy(alpha = 0.12f)).padding(horizontal = 10.dp, vertical = 4.dp)
-                )
+                if (!tight) badge(Modifier.padding(start = 8.dp))
                 if (!selecting) androidx.compose.material3.Icon(
                     if (open) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
                     contentDescription = if (open) "Hide games" else "Show games", tint = TextSecondary
@@ -287,17 +293,26 @@ private fun MoneyFields(bet: Bet, onMoney: (String, Double?, Double?) -> Unit) {
     var stake by remember(bet.id) { mutableStateOf(numText(bet.stake)) }
     var odds by remember(bet.id) { mutableStateOf(numText(bet.odds)) }
     fun save(s: String, o: String) = onMoney(bet.id, s.replace(',', '.').toDoubleOrNull()?.takeIf { it > 0 }, o.replace(',', '.').toDoubleOrNull()?.takeIf { it > 1.0 })
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    val stakeField: @Composable (Modifier) -> Unit = { m ->
         OutlinedTextField(
             value = stake, onValueChange = { stake = it.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(10); save(stake, odds) },
-            label = { Text("Stake (optional)") }, singleLine = true, modifier = Modifier.weight(1f),
+            label = { Text("Stake (optional)") }, singleLine = true, modifier = m,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
         )
+    }
+    val oddsField: @Composable (Modifier) -> Unit = { m ->
         OutlinedTextField(
             value = odds, onValueChange = { odds = it.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(8); save(stake, odds) },
-            label = { Text("Odds (optional)") }, singleLine = true, modifier = Modifier.weight(1f),
+            label = { Text("Odds (optional)") }, singleLine = true, modifier = m,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
         )
+    }
+    if (tightLayout()) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        stakeField(Modifier.fillMaxWidth())
+        oddsField(Modifier.fillMaxWidth())
+    } else Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        stakeField(Modifier.weight(1f))
+        oddsField(Modifier.weight(1f))
     }
     val s = stake.replace(',', '.').toDoubleOrNull(); val o = odds.replace(',', '.').toDoubleOrNull()
     if (s != null && o != null && o > 1.0) {

@@ -1,5 +1,7 @@
 package com.predictengines.app.ui.lite
 
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -79,8 +81,7 @@ private fun gameId(leagueId: String, date: String, home: String, away: String, k
  * The saved results and the played games still waiting, only of the lists Priwin Picks shows now (see [displayedSources])
  * and of leagues that are not hidden. A result whose list cannot be told is left out.
  */
-private fun gather(state: AppUiState): Pair<List<TrackResult>, List<TrackWaiting>> {
-    val sources = displayedSources(state)
+internal fun gather(state: AppUiState, sources: Set<String> = displayedSources(state)): Pair<List<TrackResult>, List<TrackWaiting>> {
     val visible = state.leagues.map { it.id }.toSet()
     val entries = state.listEntries.filter { it.source in sources && it.leagueId in visible }
     val names = HashMap<String, Pair<String, String>>()
@@ -136,7 +137,7 @@ internal fun TrackRecordScreen(state: AppUiState) {
         } else {
             item { Overview(summary, period) }
             item { SectionTitle("Trend") }
-            item { Trend(summary.buckets, periodIndex) }
+            item { CappedText { Trend(summary.buckets, periodIndex) } }
             item { HorizontalDivider(color = OutlineSubtle) }
             item { SectionTitle("By pick type") }
             item {
@@ -188,13 +189,20 @@ private fun Overview(s: TrackSummary, period: TrackPeriod) {
         Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(SurfaceSecondary).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Ring(accuracy)
-            Column(Modifier.weight(1f).padding(start = 20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        val figures: @Composable (Modifier) -> Unit = { m ->
+            Column(m, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Figure("Won", s.tally.won, StatusSuccessText)
                 Figure("Lost", s.tally.lost, StatusDangerText)
                 Figure("Total", s.tally.total, TextPrimary)
             }
+        }
+        // the figures move under the ring when there is no room beside it
+        if (tightLayout()) {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CappedText { Ring(accuracy) } }
+            figures(Modifier.fillMaxWidth())
+        } else Row(verticalAlignment = Alignment.CenterVertically) {
+            CappedText { Ring(accuracy) }
+            figures(Modifier.weight(1f).padding(start = 20.dp))
         }
         val before = s.previous?.accuracy
         if (before != null) {
@@ -251,12 +259,14 @@ private fun Trend(buckets: List<TrackBucket>, periodIndex: Int) {
     var chosen by rememberSaveable(periodIndex) { mutableIntStateOf(-1) }
     val on = if (chosen in filled) chosen else filled.last()
     val chart = 140.dp
-    val valueRow = 18.dp
+    val valueRow = 22.dp
+    // with a year of bars only the chosen one has room for its figure
+    val crowded = buckets.size > 7
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth()) {
             // the scale: 100 at the top of the bars, 0 at their foot
-            Column(Modifier.width(36.dp).padding(top = valueRow - 8.dp).height(chart + 16.dp), verticalArrangement = Arrangement.SpaceBetween) {
-                listOf("100%", "50%", "0%").forEach { Text(it, style = MaterialTheme.typography.labelSmall, color = TextSecondary) }
+            Column(Modifier.width(40.dp).padding(top = valueRow - 8.dp).height(chart + 16.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                listOf("100%", "50%", "0%").forEach { Text(it, style = MaterialTheme.typography.labelSmall, color = TextSecondary, maxLines = 1, softWrap = false) }
             }
             Box(Modifier.weight(1f)) {
                 Column(Modifier.fillMaxWidth().padding(top = valueRow).height(chart), verticalArrangement = Arrangement.SpaceBetween) {
@@ -273,7 +283,10 @@ private fun Trend(buckets: List<TrackBucket>, periodIndex: Int) {
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Column(Modifier.height(valueRow + chart), verticalArrangement = Arrangement.Bottom, horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(value?.toString() ?: "–", style = MaterialTheme.typography.labelSmall, color = if (i == on) TextPrimary else TextSecondary, maxLines = 1)
+                                if (!crowded || i == on) Text(
+                                    value?.toString() ?: "–", style = MaterialTheme.typography.labelSmall, color = if (i == on) TextPrimary else TextSecondary,
+                                    maxLines = 1, softWrap = false, modifier = Modifier.wrapContentWidth(unbounded = true)
+                                )
                                 if (value != null) Box(
                                     Modifier.width(if (buckets.size > 7) 14.dp else 24.dp)
                                         .height(chart * (value / 100f).coerceAtLeast(0.02f))
@@ -285,7 +298,7 @@ private fun Trend(buckets: List<TrackBucket>, periodIndex: Int) {
                             Text(
                                 if (buckets.size <= 7 || (buckets.size - 1 - i) % 2 == 0) b.label else "",
                                 style = MaterialTheme.typography.labelSmall, color = TextSecondary, maxLines = 1, softWrap = false,
-                                textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp)
+                                textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp).wrapContentWidth(unbounded = true)
                             )
                         }
                     }
@@ -305,7 +318,7 @@ private fun TypeRow(name: String, t: TrackTally) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(name, style = MaterialTheme.typography.titleSmall, color = TextPrimary, modifier = Modifier.weight(1f))
             Text("${t.won} of ${t.total}", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
-            Text("$percent%", style = MaterialTheme.typography.titleSmall, color = TextPrimary, textAlign = TextAlign.End, modifier = Modifier.width(52.dp))
+            Text("$percent%", style = MaterialTheme.typography.titleSmall, color = TextPrimary, textAlign = TextAlign.End, maxLines = 1, softWrap = false, modifier = Modifier.widthIn(min = 52.dp).padding(start = 8.dp))
         }
         Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)).background(OutlineSubtle)) {
             Box(Modifier.fillMaxWidth(percent / 100f).fillMaxHeight().background(BrandPrimary))

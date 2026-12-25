@@ -132,31 +132,11 @@ internal fun singlesFor(trend: List<TopPick>, top: List<TopPick>, today: LocalDa
     return (first + more).take(12)
 }
 
-/**
- * Settled picks right and total over a window, counting only what Priwin Picks shows: the picks in slips 1 to N of each
- * qualifying list (the same slips as the Slips tab).
- */
-internal fun overallRecord(state: AppUiState, window: PerformanceReport.Window, qualified: Map<String, Set<Int>> = qualifiedSlips(state)): Pair<Int, Int> {
-    if (qualified.isEmpty()) return 0 to 0
-    val visible = state.leagues.map { it.id }.toSet()
-    val from = PerformanceReport.cutoff(window, LocalDate.now())
-    var right = 0; var all = 0
-    for ((source, numbers) in qualified) {
-        val top = numbers.maxOrNull() ?: continue
-        for ((week, wk) in state.listEntries.filter { it.source == source && it.leagueId in visible }.groupBy { ReportBuilder.weekStartOf(it.date) }) {
-            if (week == null) continue
-            val seen = HashSet<String>()
-            wk.sortedWith(compareByDescending<com.predictengines.app.data.ListPicksStore.Entry> { it.strength }.thenBy { it.date })
-                .filter { seen.add("${it.leagueId}|${it.date}|${it.home}|${it.away}") }
-                .chunked(com.predictengines.app.data.Slips.SIZE).take(top)
-                .flatten().forEach { e ->
-                    val d = DateUtils.parse(e.date)
-                    val rec = state.marks[e.id]?.correct
-                    if (rec != null && (from == null || (d != null && !d.isBefore(from)))) { all++; if (rec) right++ }
-                }
-        }
-    }
-    return right to all
+/** Settled picks right and total over the last 4 weeks, worked out exactly as Stats does for "Month". */
+private fun monthRecord(state: AppUiState, qualified: Map<String, Set<Int>>): Pair<Int, Int> {
+    val (results, waiting) = gather(state, qualified.keys + sharedCopyLists().map { it.second })
+    val t = TrackRecord.summarize(results, waiting, TrackPeriod.MONTH, LocalDate.now()).tally
+    return t.won to t.total
 }
 
 /** What Home and Slips need that is heavy to work out; worked out once, off the main thread, so scrolling never stalls. */
@@ -165,7 +145,7 @@ class LiteInsights(val qualified: Map<String, Set<Int>>, val record: Pair<Int, I
 private fun computeInsights(state: AppUiState): LiteInsights {
     val q = qualifiedSlips(state)
     return LiteInsights(
-        q, overallRecord(state, PerformanceReport.Window.WEEKS4, q),
+        q, monthRecord(state, q),
         Slips.won(state.listEntries, state.marks, com.predictengines.app.data.LiteLists.candidates(state)).take(12),
         unprovenLists(state, q)
     )

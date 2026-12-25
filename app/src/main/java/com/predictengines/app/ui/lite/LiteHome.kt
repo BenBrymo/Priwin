@@ -272,7 +272,7 @@ private fun RecordStrip(insights: LiteInsights?) {
         LaunchedEffect(pct) { go = true }
         val shown by animateFloatAsState(if (go) pct else 0f, tween(1000, easing = FastOutSlowInEasing), label = "recordPct")
         Row(verticalAlignment = Alignment.Bottom) {
-            Text("${shown.toInt()}%", style = MaterialTheme.typography.headlineLarge, color = if (pct >= 65) WinGreen else if (pct < 50) LossRed else TextPrimary)
+            Text("${Math.round(shown)}%", style = MaterialTheme.typography.headlineLarge, color = if (pct >= 65) WinGreen else if (pct < 50) LossRed else TextPrimary)
             Spacer(Modifier.width(10.dp))
             Text("right · last 4 weeks", style = MaterialTheme.typography.bodyMedium, color = TextSecondary, modifier = Modifier.padding(bottom = 6.dp))
         }

@@ -33,23 +33,26 @@ class LiteBarItem(val label: String, val icon: ImageVector, val iconOff: ImageVe
 fun LiteBottomBar(items: List<LiteBarItem>, selectedIndex: Int, onSelect: (Int) -> Unit) {
     Column {
         Box1dpLine()
-        NavigationBar(containerColor = MidnightSurface, tonalElevation = 0.dp) {
-            items.forEachIndexed { i, item ->
-                val on = i == selectedIndex
-                NavigationBarItem(
-                    selected = on,
-                    onClick = { onSelect(i) },
-                    // the label already names the item, so the icon stays silent for screen readers
-                    icon = { Icon(if (on) item.icon else item.iconOff, contentDescription = null) },
-                    label = { Text(item.label, maxLines = 1, overflow = TextOverflow.Clip, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium) },
-                    alwaysShowLabel = true,
-                    colors = NavigationBarItemDefaults.colors(
-                        // a solid violet pill behind the selected icon, with the label in violet too
-                        selectedIconColor = OnAccent, selectedTextColor = BrandPrimaryText,
-                        indicatorColor = BrandPrimary,
-                        unselectedIconColor = TextMuted, unselectedTextColor = TextMuted
+        // five items share the width, so their labels stop growing before they are cut off
+        CappedText(1.15f) {
+            NavigationBar(containerColor = MidnightSurface, tonalElevation = 0.dp) {
+                items.forEachIndexed { i, item ->
+                    val on = i == selectedIndex
+                    NavigationBarItem(
+                        selected = on,
+                        onClick = { onSelect(i) },
+                        // the label already names the item, so the icon stays silent for screen readers
+                        icon = { Icon(if (on) item.icon else item.iconOff, contentDescription = null) },
+                        label = { Text(item.label, maxLines = 1, overflow = TextOverflow.Clip, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium) },
+                        alwaysShowLabel = true,
+                        colors = NavigationBarItemDefaults.colors(
+                            // a solid violet pill behind the selected icon, with the label in violet too
+                            selectedIconColor = OnAccent, selectedTextColor = BrandPrimaryText,
+                            indicatorColor = BrandPrimary,
+                            unselectedIconColor = TextMuted, unselectedTextColor = TextMuted
+                        )
                     )
-                )
+                }
             }
         }
     }
