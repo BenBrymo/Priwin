@@ -325,11 +325,10 @@ fun LiteRecordScreen(state: AppUiState) {
 fun LiteAboutScreen(state: AppUiState, onCheck: () -> Unit, onReplayIntro: () -> Unit = {}) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         com.predictengines.app.ui.screens.ReleaseNotesCard()
-                AppCard(
-            title = "Picks",
-            subtitle = if (state.packAt > 0L) "Updated ${packDate(state.packAt)}" else "Using the picks that came with the app",
-            accentColor = IndigoPrimary
-        ) {
+        Column(Modifier.fillMaxWidth()) {
+            HorizontalDivider(color = OutlineSubtle)
+            Text("Picks", style = MaterialTheme.typography.titleMedium, color = TextPrimary, modifier = Modifier.padding(top = 8.dp))
+            Text(if (state.packAt > 0L) "Updated ${packDate(state.packAt)}" else "Using the picks that came with the app", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
             Text(
                 if (BuildConfig.PACK_URL.isBlank()) "Updates are not available in this version." else "New picks load when you open the app.",
                 style = MaterialTheme.typography.bodyMedium, color = TextSecondary

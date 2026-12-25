@@ -1,5 +1,8 @@
 package com.predictengines.app.ui.screens
 
+import com.predictengines.app.ui.theme.TextSecondary
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.ColumnScope
 import com.predictengines.app.ui.theme.TextPrimary
 import androidx.compose.ui.semantics.heading
 import com.predictengines.app.ui.theme.OutlineSubtle
@@ -80,11 +83,9 @@ internal fun ContactCard(initialText: String = "", initialKind: String = "Feedba
     var kind by remember { mutableStateOf(initialKind) }
     var text by remember { mutableStateOf(initialText) }
     fun message() = "[$kind] Priwin ${Contact.header()}\n\n${text.trim()}"
-    AppCard(
-        title = "Contact us",
-        subtitle = "Send a request, a complaint or feedback. It opens WhatsApp or Telegram with your message ready.",
-        accentColor = IndigoPrimary
-    ) {
+    val lite = com.predictengines.app.BuildConfig.LITE
+    val intro = "Send a request, a complaint or feedback. It opens WhatsApp or Telegram with your message ready."
+    val body: @Composable ColumnScope.() -> Unit = {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("Request", "Complaint", "Feedback").forEach { k -> PillChip(k, selected = kind == k, onClick = { kind = k }) }
         }
@@ -93,7 +94,7 @@ internal fun ContactCard(initialText: String = "", initialKind: String = "Feedba
             var auto by remember { mutableStateOf(com.predictengines.app.CrashReporter.enabled(ctx)) }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Send crash reports and survey answers automatically", style = MaterialTheme.typography.bodyMedium)
+                    Text("Send crash reports and survey answers automatically", style = MaterialTheme.typography.bodyMedium, color = if (lite) TextPrimary else Color.Unspecified)
                     Text("Crash details, your survey answers, your ID, phone model and app version. No bets.", style = MaterialTheme.typography.labelSmall, color = TextMuted)
                 }
                 androidx.compose.material3.Switch(checked = auto, onCheckedChange = { auto = it; com.predictengines.app.CrashReporter.setAuto(ctx, it) })
@@ -104,6 +105,11 @@ internal fun ContactCard(initialText: String = "", initialKind: String = "Feedba
             SecondaryButton("Telegram", onClick = { Contact.telegram(ctx, message()) }, enabled = text.isNotBlank(), modifier = Modifier.weight(1f))
         }
     }
+    // Priwin Picks sets the form straight on the page; Priwin keeps its card
+    if (lite) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Opens WhatsApp or Telegram with your message ready.", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+        body()
+    } else AppCard(title = "Contact us", subtitle = intro, accentColor = IndigoPrimary, content = body)
 }
 
 private data class Q(val ask: String, val answers: List<String>)

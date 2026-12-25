@@ -43,7 +43,6 @@ import com.predictengines.app.R
 import com.predictengines.app.ui.components.PrimaryButton
 import com.predictengines.app.ui.theme.DeepSpace
 import com.predictengines.app.ui.theme.LossRed
-import com.predictengines.app.ui.theme.TextPrimary
 
 private class IntroPage(val image: Int, val kicker: String, val title: String, val body: String)
 
@@ -96,7 +95,7 @@ fun LiteOnboarding(onDone: () -> Unit) {
         Box(
             Modifier.fillMaxSize().background(
                 Brush.verticalGradient(
-                    0f to Color(0xCC000000), 0.35f to Color(0x33000000), 0.65f to Color(0x00000000), 1f to Color(0xB3000000)
+                    0f to Color(0xD9171426), 0.35f to Color(0x59171426), 0.65f to Color(0x1A171426), 1f to Color(0xD9171426)
                 )
             )
         )
@@ -114,13 +113,13 @@ fun LiteOnboarding(onDone: () -> Unit) {
             }
             Spacer(Modifier.height(28.dp))
             Text(
-                p.kicker, style = MaterialTheme.typography.titleMedium, color = Color.White,
+                p.kicker, style = MaterialTheme.typography.titleMedium, color = Color(0xFFC1B4F4),
                 modifier = Modifier.fillMaxWidth().graphicsLayer { alpha = intro.value; translationY = (1f - intro.value) * 40f },
                 textAlign = TextAlign.Center
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                p.title, style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.ExtraBold, fontStyle = FontStyle.Italic, color = TextPrimary,
+                p.title, style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.ExtraBold, fontStyle = FontStyle.Italic, color = Color.White,
                 modifier = Modifier.fillMaxWidth().graphicsLayer { alpha = intro.value; translationY = (1f - intro.value) * 60f },
                 textAlign = TextAlign.Center
             )

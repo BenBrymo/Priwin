@@ -1,5 +1,9 @@
 package com.predictengines.app.ui.lite
 
+import com.predictengines.app.ui.components.RowDivider
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.material3.HorizontalDivider
 import com.predictengines.app.ui.theme.BrandPrimaryText
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -49,7 +53,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.predictengines.app.BuildConfig
 import com.predictengines.app.data.HelpTopics
-import com.predictengines.app.ui.components.AppCard
 import com.predictengines.app.ui.components.PillChip
 import com.predictengines.app.ui.screens.ContactCard
 import com.predictengines.app.ui.theme.*
@@ -101,12 +104,9 @@ private fun SettingsList(onPremium: () -> Unit, onLook: () -> Unit, onHelp: () -
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
         Text("Settings", style = MaterialTheme.typography.headlineMedium, color = TextPrimary)
         Spacer(Modifier.height(12.dp))
-        Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(CardSurface).padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(Modifier.size(52.dp).clip(CircleShape).background(IndigoPrimary), contentAlignment = Alignment.Center) {
-                Text("P", style = MaterialTheme.typography.titleLarge, color = OnAccent)
+        Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(52.dp).clip(CircleShape).background(Brush.verticalGradient(BrandGradient)), contentAlignment = Alignment.Center) {
+                Text("P", style = MaterialTheme.typography.titleLarge, color = Color.White)
             }
             Spacer(Modifier.size(14.dp))
             Column {
@@ -118,12 +118,13 @@ private fun SettingsList(onPremium: () -> Unit, onLook: () -> Unit, onHelp: () -
             }
         }
         Spacer(Modifier.height(12.dp))
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(CardSurface)) {
-            Row1(Icons.Filled.Star, "Premium", "Early picks on Monday, your user ID and code", onPremium)
-            Row1(Icons.Filled.Palette, "Appearance", "Dark, light or follow your phone", onLook)
-            Row1(Icons.Filled.Help, "Help", "Quick answers to common questions", onHelp)
+        HorizontalDivider(color = OutlineSubtle)
+        Column(Modifier.fillMaxWidth()) {
+            Row1(Icons.Filled.Star, "Premium", "Early picks, user ID and code", onPremium)
+            Row1(Icons.Filled.Palette, "Appearance", "Dark, light or phone setting", onLook)
+            Row1(Icons.Filled.Help, "Help", "Common questions", onHelp)
             Row1(Icons.Filled.Chat, "Contact us", "Request, complaint or feedback", onContact)
-            if (com.predictengines.app.data.Support.visible(LocalContext.current)) Row(Modifier.fillMaxWidth().clickable(onClick = onIndomie).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (com.predictengines.app.data.Support.visible(LocalContext.current)) Row(Modifier.fillMaxWidth().clickable(onClick = onIndomie).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 IndomieImage(Modifier.size(32.dp))
                 Column(Modifier.weight(1f).padding(start = 12.dp)) {
                     Text("Buy me Indomie", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
@@ -131,11 +132,13 @@ private fun SettingsList(onPremium: () -> Unit, onLook: () -> Unit, onHelp: () -
                 }
                 Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = TextMuted)
             }
-            Row1(Icons.Filled.Info, "About", "Picks updates, version and more", onAbout)
+            Row1(Icons.Filled.Info, "About", "Updates and version", onAbout)
         }
         Spacer(Modifier.height(12.dp))
         val pctx = androidx.compose.ui.platform.LocalContext.current
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(CardSurface).padding(16.dp)) {
+        HorizontalDivider(color = OutlineSubtle)
+        Spacer(Modifier.height(12.dp))
+        Column(Modifier.fillMaxWidth()) {
             Text("Push check", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
             Text("Sign-up: " + com.predictengines.app.reminders.PushLog.signupText(pctx), style = MaterialTheme.typography.labelMedium, color = TextMuted)
             Text("Last push: " + com.predictengines.app.reminders.PushLog.lastText(pctx), style = MaterialTheme.typography.labelMedium, color = TextMuted)
@@ -161,8 +164,8 @@ private fun SettingsList(onPremium: () -> Unit, onLook: () -> Unit, onHelp: () -
 
 @Composable
 private fun Row1(icon: ImageVector, title: String, sub: String, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, contentDescription = null, tint = IndigoPrimary)
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, contentDescription = null, tint = BrandPrimaryText)
         Spacer(Modifier.size(16.dp))
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleSmall, color = TextPrimary)
@@ -175,7 +178,9 @@ private fun Row1(icon: ImageVector, title: String, sub: String, onClick: () -> U
 @Composable
 private fun AppearanceContent() {
     val ctx = LocalContext.current
-    AppCard(title = "Appearance", subtitle = "Choose how Priwin Picks looks. Dark is the default.", accentColor = IndigoPrimary) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Theme", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+        Text("Dark is the default.", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PillChip("Dark", selected = ThemeMode.mode == ThemeMode.DARK, onClick = { ThemeMode.set(ctx, ThemeMode.DARK) })
             PillChip("Light", selected = ThemeMode.mode == ThemeMode.LIGHT, onClick = { ThemeMode.set(ctx, ThemeMode.LIGHT) })
@@ -222,14 +227,15 @@ private fun HelpChat(onReport: (String) -> Unit) {
             Text("Nothing matches that yet.", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
             PillChip("Report it to the developer", selected = false, onClick = { onReport(query) })
         } else {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column {
                 hits.forEach { t ->
+                    RowDivider()
                     Box(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(CardSurface)
+                        Modifier.fillMaxWidth()
                             .clickable {
                                 chat = chat + Msg(true, t.question) + Msg(false, t.answer)
                                 last = t.question; rated = false
-                            }.padding(horizontal = 14.dp, vertical = 12.dp)
+                            }.padding(vertical = 14.dp)
                     ) { Text(t.question, style = MaterialTheme.typography.bodyMedium, color = TextPrimary) }
                 }
             }

@@ -1,5 +1,6 @@
 package com.predictengines.app.ui.lite
 
+import com.predictengines.app.ui.theme.SurfaceSecondary
 import com.predictengines.app.ui.theme.OutlineSubtle
 import androidx.compose.material3.HorizontalDivider
 import com.predictengines.app.ui.theme.BrandPrimaryText
@@ -29,14 +30,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.predictengines.app.data.Support
-import com.predictengines.app.ui.components.AppCard
 import com.predictengines.app.ui.components.PillChip
 import com.predictengines.app.ui.components.PrimaryButton
-import com.predictengines.app.ui.theme.CardSurface
-import com.predictengines.app.ui.theme.IndigoPrimary
 import com.predictengines.app.ui.theme.TextMuted
 import com.predictengines.app.ui.theme.TextPrimary
-import com.predictengines.app.ui.theme.WinGreen
 
 /** The Indomie picture (a free stock image) used on the tip card, the Settings row and the tip page. */
 @Composable
@@ -77,8 +74,9 @@ fun IndomieContent() {
     var copied by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxWidth(), contentAlignment = androidx.compose.ui.Alignment.Center) { IndomieImage(Modifier.size(150.dp)) }
     Spacer(Modifier.height(8.dp))
-    AppCard(title = "Buy me Indomie", subtitle = "Priwin Picks is free to read. If it has helped you, a small tip keeps the picks coming.", accentColor = WinGreen) {
-        Spacer(Modifier.height(6.dp))
+    Column(Modifier.fillMaxWidth()) {
+        Text("Priwin Picks is free. A small tip keeps the picks coming.", style = MaterialTheme.typography.bodyLarge, color = TextPrimary)
+        Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("5", "10", "20", "Any").forEach { a -> PillChip(if (a == "Any") "Any amount" else "GHS $a", selected = amount == a, onClick = { amount = a }) }
         }
@@ -90,7 +88,10 @@ fun IndomieContent() {
                 if (amount == "Any") "Send any amount by Mobile Money to:" else "Send GHS $amount by Mobile Money to:",
                 style = MaterialTheme.typography.bodyMedium, color = TextMuted
             )
-            Text(Support.MOMO_NUMBER, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = BrandPrimaryText)
+            Text(
+                Support.MOMO_NUMBER, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = BrandPrimaryText,
+                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).clip(RoundedCornerShape(14.dp)).background(SurfaceSecondary).padding(16.dp)
+            )
             if (Support.MOMO_NAME.isNotBlank()) Text(Support.MOMO_NAME, style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
             TextButton(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(Support.MOMO_NUMBER)); copied = true }) { Text(if (copied) "Number copied" else "Copy number", color = BrandPrimaryText) }
             Spacer(Modifier.height(6.dp))
