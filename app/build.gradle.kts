@@ -123,4 +123,8 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
+
+    // unit tests only; nothing here goes into the app
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
 }
